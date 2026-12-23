@@ -110,8 +110,10 @@ J1 +5V_DIRTY ─ C9 100 µF ─ FB4 ─ +5V ─┬─ U2 AMS1117-3.3 ─ +3V3_DI
 | 6 / 12 | leg A / B FLT (input) |
 | odd | GND |
 
-* They mate through an IDC 2×6 cable with J1 of the **HP-ISO-Channel-v099** board (galvanic
-  isolation, followed by 5 V logic on HP-Channel / HP-Power). Logic level on this connector is 3.3 V.
+* They mate through an IDC 2×6 cable with J1 of the
+  [HP-ISO-Channel](https://github.com/GrandFatherPikhto/HP-ISO-Channel) board (galvanic isolation,
+  followed by 5 V logic on [HP-Channel](https://github.com/GrandFatherPikhto/HP-Channel) /
+  HP-Power). Logic level on this connector is 3.3 V.
 * **CTL and RST** are pulled down (2.2 kΩ at the 74HC14 input). While the FPGA is not configured the
   outputs read "0": switch off, driver in reset.
 * **FLT** is pulled down (10 kΩ, R48–R51). "0" means fault; an unplugged cable also reads as a
@@ -120,7 +122,8 @@ J1 +5V_DIRTY ─ C9 100 µF ─ FB4 ─ +5V ─┬─ U2 AMS1117-3.3 ─ +3V3_DI
 ### CH channels (J8, J9)
 
 Twelve FPGA outputs through 74HC14 buffers. The buffer inputs are pulled down with 2.2 kΩ, so the
-outputs stay "0" while the FPGA is being configured.
+outputs stay "0" while the FPGA is being configured. These outputs go to the
+[ISO-Channel](https://github.com/GrandFatherPikhto/ISO-Channel) isolation board.
 
 ## STM32 (U4)
 
@@ -219,6 +222,19 @@ with a language switcher.
 * [`docs/simulation.md`](docs/simulation.md) — the local `simulation/` scratch area: GHDL
   testbench run, host-side menu checks, the flash-bridge experiment, and what is tracked in git.
 * [`README_ru.md`](README_ru.md) — Russian version of this file (links to the Russian `docs/*.md`).
+
+## Related projects
+
+The power and isolation boards are separate repositories:
+
+* [HP-ISO-Channel](https://github.com/GrandFatherPikhto/HP-ISO-Channel) — galvanic isolation for the
+  HP half-bridge channels (J10/J11): passes CTL and RST to the gate-driver board and reads FLT
+  back. Interfaces the UCC21750QDWRQ1 half-bridge driver board.
+* [HP-Channel](https://github.com/GrandFatherPikhto/HP-Channel) — a pair of UCC21750 gate drivers
+  driving the cathode switches and the anode substrate: cathode on CM200DU-24NFH (Infineon IGBT
+  module), anode substrate on C2M0080120D (Wolfspeed SiC MOSFET).
+* [ISO-Channel](https://github.com/GrandFatherPikhto/ISO-Channel) — galvanic isolation for the
+  remaining outputs (J8/J9): probe control, oscilloscope triggering, Rogowski coils, etc.
 
 ## References
 
