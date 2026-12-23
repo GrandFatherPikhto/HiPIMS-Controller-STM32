@@ -26,6 +26,30 @@ try {
     set n [string length $image]
     set end [expr {(($n + 4095) / 4096) * 4096}]
     if {$n == 0 || $end > 2097152} {error "Invalid image size $n"}
+    # Back up the region about to be changed. The backup is created once and
+    # then reused as the source of the untouched tail bytes, so a rerun after
+    # an interrupted write still preserves the original content. A short or
+    # missing file is (re)created from the flash.
+    set needBackup 1
+    if {[file exists flash-before.bin] && [file size flash-before.bin] == $end} {
+        set needBackup 0
+    }
+    if {$needBackup} {
+        puts "Backing up $end bytes to flash-before.bin"
+        set f [open flash-before.bin {WRONLY CREAT TRUNC}]
+        fconfigure $f -translation binary
+        try {
+            for {set base 0} {$base < $end} {incr base 4096} {
+                puts -nonewline $f [read_sector $base]
+                if {$base % 32768 == 0} {
+                    puts "Backed up [expr {$base + 4096}]/$end bytes"
+                    flush stdout
+                }
+            }
+        } finally {
+            close $f
+        }
+    }
     set f [open flash-before.bin rb]
     set original [read $f]
     close $f

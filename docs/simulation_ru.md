@@ -15,10 +15,11 @@
 * [`simulation/.gitignore`](../firmware/fpga/HiPIMS-Generator/simulation/.gitignore) устроен как
   белый список: `*` (игнорировать всё), `!*/` (заходить в каталоги), затем явные исключения
   тяжёлых/сгенерированных деревьев, затем `!путь/к/файлу` для нужных исходников.
-* **Отслеживаются:** `simulation/.gitignore`; рукописные TCL-сценарии, Verilog-обвязка
-  `Programmer.v`/`RawProgrammer.v`, проекты `Programmer.qpf/.qsf/.sdc` и `RawProgrammer.qpf/.qsf`,
-  `quartus.ini` в `flash-bridge/`; `watchdog/spi.opt`; исходники хостовых проверок
-  `check.c`/`check.cmd` в `lcd-enable-test/`, `lcd-menu-nav/`, `menucraft-review/`.
+* **Отслеживаются:** `simulation/.gitignore`; `update-host-headers.cmd`; `flash-bridge/README.md`,
+  рукописные TCL-сценарии, Verilog-обвязка `Programmer.v`/`RawProgrammer.v`, проекты
+  `Programmer.qpf/.qsf/.sdc` и `RawProgrammer.qpf/.qsf`, `quartus.ini` в `flash-bridge/`;
+  `watchdog/spi.opt`; исходники хостовых проверок `check.c`/`check.cmd` в `lcd-enable-test/`,
+  `lcd-menu-nav/`, `menucraft-review/`.
 * **Не отслеживаются:** скачанный GHDL (`ghdl.tar.zst`, `zlib.tar.zst`, `ucrt64/`), `pio-core/`,
   копии проектов (`menucraft-hp2/`, `stm32-hp2/`), всё сгенерированное (`*_bridge/`, `*.qsys`,
   `*.sopcinfo`, `*.pof`, `*.rpd`, `*.jic`, `*.bin`, `*.exe`, `*.obj`, `work-obj08.cf`, `*.vcd`),
@@ -50,18 +51,38 @@
 
 Отслеживаемый `watchdog/spi.opt` — список сигналов для волновой диаграммы (sck, mosi, miso, cs_n,
 hp0_a, hp0_reset_n). Скачанный GHDL лежит в `ucrt64/bin/ghdl.exe`; если GHDL уже установлен
-системно, можно использовать его.
+системно, можно использовать его (если скачанная копия не стартует, например из-за отсутствующей
+DLL, берите системный GHDL).
+
+Файлы VHDL нужно анализировать **в порядке из `Generator.qsf`**: сначала пакеты
+(`pulse_gen_pkg`, `spi_regs_pkg`), затем их пользователи. Команда вида `rtl\*.vhd` на чистой
+библиотеке падает: по алфавиту первым идёт `anode_channel.vhd`, а `pulse_gen_pkg` ещё не собран.
 
 Из каталога `firmware/fpga/HiPIMS-Generator`:
 
 ```powershell
 $ghdl = 'simulation\ucrt64\bin\ghdl.exe'
-& $ghdl -a --std=08 rtl\*.vhd tb\tb_generator_v099.vhd
+$files = @(
+    'rtl\reset_gen.vhd',
+    'rtl\pulse_gen_pkg.vhd',
+    'rtl\pulse_channel.vhd',
+    'rtl\leg_interlock.vhd',
+    'rtl\driver_fault_guard.vhd',
+    'rtl\anode_channel.vhd',
+    'rtl\pulse_generator.vhd',
+    'rtl\spi_regs_pkg.vhd',
+    'rtl\spi_slave_regs.vhd',
+    'rtl\Generator.vhd',
+    'tb\tb_generator_v099.vhd'
+)
+& $ghdl -a --std=08 @files
 & $ghdl -e --std=08 tb_generator_v099
 & $ghdl -r --std=08 tb_generator_v099 --vcd=simulation\watchdog\spi.vcd `
     --read-wave-opt=simulation\watchdog\spi.opt
 ```
 
+* Список повторяет `set_global_assignment -name VHDL_FILE` из `Generator.qsf`; тестбенч идёт
+  последним.
 * Тестбенч рассчитан на VHDL-2008; в нём watchdog сокращён до 20 мс (в железе 1 с).
 * `work-obj08.cf` создаётся в каталоге запуска и в git не попадает.
 * `spi.vcd` можно открыть в GTKWave; содержимое `spi.opt` — это имена сигналов из
@@ -72,18 +93,29 @@ $ghdl = 'simulation\ucrt64\bin\ghdl.exe'
 ### 3.2. Хостовые проверки меню (без платы)
 
 `lcd-menu-nav/check.cmd` и `lcd-enable-test/check.cmd` собирают `check.c` компилятором MSVC
-(`cl`) из Visual Studio и запускают `check.exe`. Путь к `vcvars64.bat` в `check.cmd` жёстко задан
+(`cl`) из Visual Studio и запускают `check.exe`; `menucraft-review/check.cmd` делает то же на
+своём локальном снимке. Путь к `vcvars64.bat` в `check.cmd` жёстко задан
 (`C:\Program Files\Microsoft Visual Studio\18\Community\...`) — при другой установке поправьте.
 
-* `menucraft-review/` компилирует локальные копии `menu_navigate.c`, `menu_data_tree.c`,
-  `menu_edit.c` и `include/`; это снимок сгенерированного слоя для проверки навигации.
-* `lcd-menu-nav/` берёт исходники из репозитория по пути `..\..\LCD_Menu\...`, `lcd-enable-test/`
-  — по `..\..\LCD_Menu\include` и `..\..\LCD_Menu\src\hipims_menu_glue.c`. Это пути времён, когда
-  `LCD_Menu` лежал рядом с проектом ПЛИС; в текущем дереве их нужно заменить на
-  `..\..\..\..\STM32F103C8T6\LCD_Menu\...` (от `simulation/<проверка>/` до корня четыре уровня
-  вверх).
-* Проверки полезны при правках навигации, возврата по долгому нажатию и генерации значений; после
-  изменения `LCD_Menu/src/menu` копии заголовков/исходников в каталогах проверок нужно обновить.
+В сгенерированных заголовках меню есть пустые структуры-заглушки (`typedef struct ... {}`),
+которые MSVC в режиме C не принимает (C2016). Поэтому `update-host-headers.cmd` копирует
+актуальные заголовки из `firmware/STM32F103C8T6/LCD_Menu/src/menu/include` в
+`lcd-menu-nav/include` и `lcd-enable-test/menu-include` и добавляет `char unused;` в две такие
+структуры; `check.cmd` вызывает его перед сборкой, так что снимки не расходятся с деревом
+прошивки.
+
+* `lcd-menu-nav/` — навигация, возврат по долгому нажатию из веток и направление энкодера
+  (`Off → On → Test`, `Period → Leg A → Leg B`). Собирает актуальные
+  `LCD_Menu/src/menu/menu_navigate.c`, `menu_data_tree.c`, `menu_edit.c`; пути в скриптах ведут на
+  `..\..\..\..\STM32F103C8T6\LCD_Menu`.
+* `lcd-enable-test/` — связка SPI v3 (`hipims_menu_glue.c`): Enable делегируется в
+  `hipims_sync_select()`, а выбранный режим отражается обратно; при отказе переключения меню
+  возвращается в Off; смещение периода применяется при записи и загрузке; теги вне диапазона
+  игнорируются; старое сохранённое Enable при загрузке отбрасывается.
+* `menucraft-review/` — автономный снимок (локальные копии `menu_navigate.c`, `menu_data_tree.c`,
+  `menu_edit.c` и `include/`) для проверки результата генератора MenuCraft.
+* Успешная проверка печатает строку `... passed.`. После правок меню достаточно перезапустить
+  `check.cmd`: снимок заголовков обновится сам. Плата не нужна.
 
 ### 3.3. Эксперимент flash-bridge (доступ к U5 через JTAG ПЛИС)
 
@@ -94,6 +126,9 @@ $ghdl = 'simulation\ucrt64\bin\ghdl.exe'
 `read-id.tcl`, `raw-spi.tcl`, `program-rpd.tcl`, `raw-program.tcl`, `write-byte.tcl`,
 `protection.tcl` и т. д.
 
+Подробности, карта скриптов и две реализации моста — в
+[`flash-bridge/README.md`](../firmware/fpga/HiPIMS-Generator/simulation/flash-bridge/README.md).
+
 Порядок работы (из `simulation/flash-bridge`, Quartus 24.1):
 
 1. Сгенерировать Qsys: `qsys-script --script=create.tcl` (или `raw-create.tcl`), затем
@@ -101,8 +136,10 @@ $ghdl = 'simulation\ucrt64\bin\ghdl.exe'
    заново.
 2. Собрать `Programmer.qpf` (или `RawProgrammer.qpf`) и загрузить `.sof` в ПЛИС по JTAG через J7.
 3. Запускать сценарии через `quartus_stp`/System Console; они работают с мастером JTAG и
-   обращаются к U5 по шине AS. Перед записью `program-rpd.tcl`/`raw-program.tcl` читают текущее
-   содержимое (`flash-before.bin`) и проверяют защиту от записи.
+   обращаются к U5 по шине AS. Оба скрипта записи делают резервную копию изменяемого региона в
+   `flash-before.bin`: `program-rpd.tcl` всегда создаёт новый файл (`CREAT EXCL`, поэтому старую
+   копию нужно убрать или переименовать), а `raw-program.tcl` создаёт копию сам, если её нет или
+   она не того размера, и переиспользует готовую полную копию.
 4. Результаты экспериментов — в `*.log` и `*.bin` рядом (в git не входят).
 
 Важно: это исследовательский путь. **Проверенная процедура записи U5** (`.jic` под EPCQ32A,
