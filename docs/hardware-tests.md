@@ -31,6 +31,8 @@ Confirmed bench results for the v099 board and the recovery test plan. GHDL simu
   NRST is 3.3 V and the board starts.
 * Programming the STM32 over SWD keeps the settings page; after removing and applying power the
   settings are restored from flash.
+* Cold start after the power had been off for 5 minutes: the LCD initialises with no block row,
+  the menu starts and the control of the pulse parameters works.
 * Logic-analyser capture at the 10 ms period (export `signal/2026-12-24_02-07-50.csv`, kept
   locally — `*.csv` is git-ignored): HP0 leg A 200 µs; the anode HP1 burst starts 20 µs after the
   cathode pulse ends, duration 120 µs, PWM period 2.02 µs (`REG_ANODE_PERIOD` = 100), leg pulses
@@ -71,7 +73,6 @@ git-ignored), KingstVIS LA5016. Time is measured from the leg A start.
 
 ## Not yet confirmed on the v3 hardware
 
-* A long cold start after a full power-off.
 * Restoring `Test` after reloading the FPGA without resetting the STM32.
 * The `On` auto-start lock-out: after an FPGA reset the mode must drop to `Off` until a new operator
   command.
