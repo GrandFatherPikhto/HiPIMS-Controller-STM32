@@ -1,0 +1,29 @@
+set_global_assignment -name FAMILY "Cyclone 10 LP"
+set_global_assignment -name DEVICE 10CL006YE144C8G
+set_global_assignment -name TOP_LEVEL_ENTITY Programmer
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name VERILOG_FILE Programmer.v
+set_global_assignment -name QIP_FILE flash_bridge/synthesis/flash_bridge.qip
+set_global_assignment -name SDC_FILE Programmer.sdc
+set_location_assignment PIN_22 -to CLK50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLK50
+set_location_assignment PIN_46 -to HP0_A_CTL
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP0_A_CTL
+set_location_assignment PIN_44 -to HP0_A_RST_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP0_A_RST_N
+set_location_assignment PIN_42 -to HP0_B_CTL
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP0_B_CTL
+set_location_assignment PIN_39 -to HP0_B_RST_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP0_B_RST_N
+set_location_assignment PIN_70 -to HP1_A_CTL
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP1_A_CTL
+set_location_assignment PIN_69 -to HP1_A_RST_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP1_A_RST_N
+set_location_assignment PIN_67 -to HP1_B_CTL
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP1_B_CTL
+set_location_assignment PIN_66 -to HP1_B_RST_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HP1_B_RST_N
+
+set_global_assignment -name LAST_QUARTUS_VERSION "24.1std.0 Standard Edition"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

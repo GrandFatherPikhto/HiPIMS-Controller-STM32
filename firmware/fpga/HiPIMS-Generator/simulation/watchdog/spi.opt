@@ -1,0 +1,7 @@
+$ version 1.1
+/tb_generator_v099/sck
+/tb_generator_v099/mosi
+/tb_generator_v099/miso
+/tb_generator_v099/cs_n
+/tb_generator_v099/hp0_a
+/tb_generator_v099/hp0_reset_n

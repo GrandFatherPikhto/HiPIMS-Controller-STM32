@@ -1,0 +1,22 @@
+package require qsys
+create_system flash_bridge
+set_project_property DEVICE_FAMILY "Cyclone 10 LP"
+set_project_property DEVICE 10CL006YE144C8G
+add_instance clock clock_source
+set_instance_parameter_value clock clockFrequency 50000000
+add_instance jtag altera_jtag_avalon_master
+add_instance flash intel_generic_serial_flash_interface_top
+set_instance_parameter_value flash DEVICE_DENSITY 128
+add_connection clock.clk jtag.clk
+add_connection clock.clk flash.clk
+add_connection clock.clk_reset jtag.clk_reset
+add_connection clock.clk_reset flash.reset
+add_connection jtag.master flash.avl_csr
+set_connection_parameter_value jtag.master/flash.avl_csr baseAddress 0x00000000
+add_connection jtag.master flash.avl_mem
+set_connection_parameter_value jtag.master/flash.avl_mem baseAddress 0x01000000
+add_interface clk clock sink
+set_interface_property clk EXPORT_OF clock.clk_in
+add_interface reset reset sink
+set_interface_property reset EXPORT_OF clock.clk_in_reset
+save_system flash_bridge.qsys

@@ -6,7 +6,12 @@ techdocs/
 db/
 incremental_db/
 output_files/
-simulation/
+# simulation/ is mostly scratch, but keeps a whitelist .gitignore of its own
+# (see simulation/.gitignore): ignore its files here, but let git descend into
+# the subdirectories so the nested whitelist can pick individual files.
+simulation/*
+!simulation/.gitignore
+!simulation/*/
 *.qws
 *.qdf
 *.rpt
