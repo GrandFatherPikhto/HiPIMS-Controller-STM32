@@ -72,6 +72,7 @@ fp-info-cache
 .gitignore
 !/.gitignore
 
+techdocs/
 out/
 junk/
 .claude/
