@@ -73,7 +73,6 @@ fp-info-cache
 !/.gitignore
 
 out/
-docs/
 junk/
 .claude/
 .sfolder/

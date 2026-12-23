@@ -1,124 +1,171 @@
-# HiPiMS-Controller-STM32-v099
+# HiPIMS Controller (STM32 + Cyclone 10 LP) — v099
 
-Плата управления HiPIMS: STM32F103C8 (U4) + Cyclone 10 LP 10CL006YE144 (IC1) с конфигурационным флешем
-W25Q128JVS (U5).
+Control board for a **HiPIMS** pulse generator used in vacuum deposition. HiPIMS (High Power Impulse
+Magnetron Sputtering) is a physical vapour deposition technique in which the magnetron is powered by
+short, high-power pulses instead of a continuous discharge: the pulse shapes the plasma, the average
+power stays low and the coating is denser and better adhered.
 
-Обозначения в этом файле — по схеме после переаннотации 16.11.2026.
+This board is the **digital (timing + operator interface) part** of the generator. It does not switch
+power itself: it produces the gate-control pulses and synchronisation signals, monitors driver fault
+lines, and gives the operator a small front-panel interface. Power stages, isolated channel boards and
+gate drivers are separate assemblies connected through the board connectors.
 
-## Что делает плата
+The timing-critical part is implemented in an FPGA (IC1, Cyclone 10 LP 10CL006YE144), the operator
+interface and configuration storage live on an STM32F103C8 (U4). Both run their own firmware, see
+[`docs/firmware-fpga.md`](docs/firmware-fpga.md) and
+[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
 
-* FPGA формирует сигналы управления: два силовых канала HP (по два плеча A/B, разъёмы J10/J11) и 12 логических
-  каналов CH (J8/J9).
-* STM32 — интерфейс оператора (LCD 1602 по I²C, энкодер с кнопкой), UART наружу и обмен с FPGA по SPI1.
-* Все выходы и входы FPGA к разъёмам проходят через 74HC14 (U6–U13, питание 3.3 В). Каждый сигнал проходит два
-  инвертора подряд, то есть уровень не инвертируется.
+## What the board does
 
-## Плата
+* **Cathode channel HP0 (J10)** — the main process pulse. Two half-bridge legs A/B (leg A is the
+  working one); each leg has its own width, leg B also has a signed delay relative to leg A. Hardware
+  interlock makes it impossible to have both legs on at the same time, with at least 1 µs of dead
+  time; leg A has priority. Period is adjustable from 1 ms up, pulse widths from tens of ns
+  (20 ns resolution, raw 50 MHz cycles).
+* **Anode channel HP1 (J11)** — PWM burst for the anode (SiC) half-bridge. Inside a programmable
+  window (start delay, duration) the FPGA produces a 50 % square wave with a programmable PWM period.
+  Dead time has a fixed 300 ns floor that cannot be reduced from the firmware, plus a programmable
+  extra that saturates at 100 µs. Separate fault/reset lines for both legs.
+* **Twelve synchronisation channels CH0–CH11 (J8/J9)** — for oscilloscope, probes and diagnostics.
+  Each channel has Enable, a signed delay relative to the cathode leg A start (from −500 µs up to
+  period + 500 µs) and a width. Implemented as 12 identical channels from a single parameterised
+  primitive.
+* **Hardware fault handling** — driver FLT inputs are active-low. A fault on an enabled channel
+  blocks its outputs immediately, waits 100 µs, then pulses the driver reset for 2 µs. Restart is
+  only possible by cycling Enable (a new 0→1 edge). A fault on the enabled anode channel also
+  inhibits the cathode and the CH outputs; a fault on HP0 blocks HP0 only.
+* **Operator interface** — 2×16 character LCD (HD44780 over I²C via PCF8574) and a rotary encoder
+  with a push button. Settings are edited in a flat menu, saved to the STM32 internal flash and
+  pushed to the FPGA over SPI.
+* **Safe defaults** — every output is held low until the FPGA is configured and Enable is set:
+  inputs of the output buffers and the FLT lines are pulled down on the board, so an unconfigured
+  FPGA means "switch off, driver in reset".
 
-* 4 слоя, 1.6 мм, около 115 × 94 мм.
-* Зона GND_ALL на всех четырёх слоях, отдельных земель нет.
-* Четыре крепёжных отверстия M3 (Ø 3.2 мм), межосевое 100.43 × 76.32 мм.
+## Repository layout
 
-## Питание
+| Path | Content |
+| --- | --- |
+| `HiPiMS-Controller-STM32-v099.kicad_sch` | root schematic; `mcu`, `fpga`, `power`, `connector` subsheets |
+| `HiPiMS-Controller-STM32-v099*.kicad_pcb` | board layouts (working, `_end`, `_final`) |
+| `HiPiMS-Controller-STM32-v099.net`, `ERC.rpt` | netlist and ERC report |
+| `firmware/fpga/HiPIMS-Generator/` | Quartus project and VHDL RTL of the FPGA |
+| `firmware/fpga/test/` | bring-up and diagnostics projects for the FPGA (pin test, monitor) |
+| `firmware/STM32F103C8T6/LCD_Menu/` | STM32 firmware (PlatformIO, LL) |
+| `docs/` | firmware documentation, see [Documentation](#documentation) |
 
-Вход — **+5 В на J1** (JST VH, 1 = +5 В, 2 = GND). Защиты от переполюсовки нет: разъём полярный.
+## Board
+
+* 4 layers, 1.6 mm, about 115 × 94 mm.
+* One `GND_ALL` zone on all four layers, no split grounds.
+* Four M3 mounting holes (Ø 3.2 mm), 100.43 × 76.32 mm grid.
+
+## Power
+
+Input is **+5 V on J1** (JST VH, 1 = +5 V, 2 = GND). There is no reverse-polarity protection; the
+connector is keyed.
 
 ```text
-J1 +5V_DIRTY ─ C9 100 мкФ ─ FB4 ─ +5V ─┬─ U2 AMS1117-3.3 ─ +3V3_DIRTY ─ FB1 ─ +3V3 ─┬─ FB10 ─ VCCIO FPGA
-                                       │                                           ├─ FB6 ─ VDD MCU
-                                       │                                           ├─ FB5 ─ VDDA MCU
-                                       │                                           ├─ R26 2.2 Ом ─ флеш U5
-                                       │                                           └─ R19 2.2 Ом ─ генератор Y3
-                                       ├─ U1 AMS1117-1.2 ─ +1V2_DIRTY ─ FB2 ─ +1V2 ─┬─ FB7 ─ VCCINT
-                                       │                                           └─ FB8 ─ VCCD_PLL
-                                       ├─ U3 LM317 (R3 = R4 = 240 Ом) ─ +2V5_DIRTY ─ FB3 ─ +2V5 ─ FB9 ─ VCCA
-                                       ├─ J5 (LCD), J6 (энкодер)
-                                       └─ светодиод D6
+J1 +5V_DIRTY ─ C9 100 µF ─ FB4 ─ +5V ─┬─ U2 AMS1117-3.3 ─ +3V3_DIRTY ─ FB1 ─ +3V3 ─┬─ FB10 ─ VCCIO FPGA
+                                      │                                           ├─ FB6 ─ VDD MCU
+                                      │                                           ├─ FB5 ─ VDDA MCU
+                                      │                                           ├─ R26 2.2 Ω ─ flash U5
+                                      │                                           └─ R19 2.2 Ω ─ oscillator Y3
+                                      ├─ U1 AMS1117-1.2 ─ +1V2_DIRTY ─ FB2 ─ +1V2 ─┬─ FB7 ─ VCCINT
+                                      │                                           └─ FB8 ─ VCCD_PLL
+                                      ├─ U3 LM317 (R3 = R4 = 240 Ω) ─ +2V5_DIRTY ─ FB3 ─ +2V5 ─ FB9 ─ VCCA
+                                      ├─ J5 (LCD), J6 (encoder)
+                                      └─ LED D6
 ```
 
-* На входе AMS1117 — 10 мкФ + 100 нФ у вывода 3 (U1: C2/C6, U2: C1/C5).
-* На выходе AMS1117 — тантал 47 мкФ (C3, C4); он даёт ESR, нужный для их устойчивости.
-* У LM317 стоят D3 (выход → вход) и D4 (ADJ → выход) — штатная защита при разряде конденсаторов.
-* Светодиоды питания: D6 синий (+5V), D1 зелёный (+3V3), D5 оранжевый (+2V5), D2 белый (+1V2) — про D2 см.
-  «На проверку».
+* At the AMS1117 inputs: 10 µF + 100 nF at pin 3 (U1: C2/C6, U2: C1/C5).
+* At the AMS1117 outputs: 47 µF tantalum (C3, C4) — it provides the ESR those regulators need for
+  stability.
+* The LM317 has D3 (output → input) and D4 (ADJ → output), the usual protection against capacitor
+  discharge.
+* Power LEDs: D6 blue (+5V), D1 green (+3V3), D5 orange (+2V5), D2 white (+1V2) — see "To verify"
+  about D2.
 
-## Разъёмы
+## Connectors
 
-| Разъём | Тип | Назначение |
+| Connector | Type | Purpose |
 | --- | --- | --- |
-| J1 | JST VH 2P | вход +5 В |
-| J2 | штырь 1×2 | перемычка BOOT0 (STM32) |
-| J3 | штырь 1×5 | SWD (STM32) |
-| J4 | JST XH 4P | UART: 1 GND, 2 TX, 3 GND, 4 RX (через 330 Ом) |
+| J1 | JST VH 2P | +5 V input |
+| J2 | 1×2 pin header | STM32 BOOT0 jumper |
+| J3 | 1×5 pin header | STM32 SWD |
+| J4 | JST XH 4P | UART: 1 GND, 2 TX, 3 GND, 4 RX (through 330 Ω) |
 | J5 | JST XH 4P | LCD 1602 (I²C): 1 GND, 2 +5V, 3 SDA (PB7), 4 SCL (PB6) |
-| J6 | JST XH 5P | энкодер: 1 +5V, 2 A (PA0), 3 B (PA1), 4 кнопка (PA2), 5 GND |
-| J7 | IDC 2×5 | JTAG FPGA (USB-Blaster) |
-| J8 | IDC 2×6 | CH_OUT 0–5 на чётных выводах, нечётные — GND |
-| J9 | IDC 2×6 | CH_OUT 6–11 на чётных выводах, нечётные — GND |
-| J10 | IDC 2×6 | HP-канал 0 (плечи A/B) |
-| J11 | IDC 2×6 | HP-канал 1 (плечи A/B) |
+| J6 | JST XH 5P | encoder: 1 +5V, 2 A (PA0), 3 B (PA1), 4 button (PA2), 5 GND |
+| J7 | IDC 2×5 | FPGA JTAG (USB-Blaster) |
+| J8 | IDC 2×6 | CH_OUT 0–5 on even pins, odd pins are GND |
+| J9 | IDC 2×6 | CH_OUT 6–11 on even pins, odd pins are GND |
+| J10 | IDC 2×6 | HP channel 0 — cathode, legs A/B |
+| J11 | IDC 2×6 | HP channel 1 — anode, legs A/B |
 
-### HP-каналы (J10, J11)
+### HP channels (J10, J11)
 
-| Вывод | Сигнал |
+| Pin | Signal |
 | --- | --- |
-| 2 / 8 | CTL плеча A / B (выход) |
-| 4 / 10 | RST плеча A / B (выход) |
-| 6 / 12 | FLT плеча A / B (вход) |
-| нечётные | GND |
+| 2 / 8 | leg A / B CTL (output) |
+| 4 / 10 | leg A / B RST (output) |
+| 6 / 12 | leg A / B FLT (input) |
+| odd | GND |
 
-* Стыкуются кабелем IDC 2×6 с J1 платы **HP-ISO-Channel-v099** (гальваническая развязка, дальше 5-вольтовая
-  логика на HP-Channel / HP-Power). Логика на этом разъёме — 3.3 В.
-* **CTL и RST** подтянуты к GND (2.2 кОм на входе 74HC14). Пока FPGA не сконфигурирована, на выходах «0»:
-  ключ закрыт, драйвер в сбросе.
-* **FLT** подтянут к GND (10 кОм, R48–R51). «0» = авария; снятый кабель тоже читается как авария. Это совпадает с
-  fail-safe low у ISO7720F на HP-ISO-Channel.
+* They mate through an IDC 2×6 cable with J1 of the **HP-ISO-Channel-v099** board (galvanic
+  isolation, followed by 5 V logic on HP-Channel / HP-Power). Logic level on this connector is 3.3 V.
+* **CTL and RST** are pulled down (2.2 kΩ at the 74HC14 input). While the FPGA is not configured the
+  outputs read "0": switch off, driver in reset.
+* **FLT** is pulled down (10 kΩ, R48–R51). "0" means fault; an unplugged cable also reads as a
+  fault. This matches the fail-safe-low behaviour of the ISO7720F on HP-ISO-Channel.
 
-### CH-каналы (J8, J9)
+### CH channels (J8, J9)
 
-Двенадцать выходов FPGA через 74HC14. На входах буферов подтяжки 2.2 кОм к GND, поэтому во время конфигурации
-FPGA на выходах «0».
+Twelve FPGA outputs through 74HC14 buffers. The buffer inputs are pulled down with 2.2 kΩ, so the
+outputs stay "0" while the FPGA is being configured.
 
 ## STM32 (U4)
 
-* Кварцы: Y2 8 МГц (HSE, 12 пФ), Y1 32.768 кГц (LSE, 6.8 пФ).
-* SPI1 к FPGA: PA4 CS_N (подтяжка 10 кОм вверх), PA5 SCK, PA6 MISO, PA7 MOSI; PB0 — IRQ от FPGA.
-* I²C (LCD): PB6 SCL, PB7 SDA. Выводы 5-вольтовые (FT), подтяжки модуля LCD к +5 В допустимы.
-* Энкодер: PA0, PA1, PA2. Подтяжек на плате нет — нужны внутренние подтяжки МК или подтяжки на модуле энкодера.
-  См. «На проверку».
-* Кнопка сброса SW1 (через 100 Ом на NRST).
+* Crystals: Y2 8 MHz (HSE, 12 pF), Y1 32.768 kHz (LSE, 6.8 pF).
+* SPI1 to the FPGA: PA4 CS_N (10 kΩ pull-up), PA5 SCK, PA6 MISO, PA7 MOSI; PB0 — IRQ from the FPGA.
+* I²C (LCD): PB6 SCL, PB7 SDA. These pins are 5 V tolerant (FT), so pull-ups of the LCD module to
+  +5 V are acceptable.
+* Encoder: PA0, PA1, PA2. No pull-ups on the board — use the MCU internal pull-ups or the ones on
+  the encoder module. See "To verify".
+* Reset button SW1 (through 100 Ω to NRST).
 
 ## FPGA (IC1)
 
-* Тактовая частота — генератор Y3 (корпус 3225), выход через 33 Ом. Вывод ST подтянут к питанию (1 кОм),
-  питание генератора через 2.2 Ом.
-* Конфигурация с флеша U5 — см. «Прошивка».
+* Clock — oscillator Y3 (3225 package), output through 33 Ω. Its ST pin is pulled up to the supply
+  (1 kΩ), the oscillator supply goes through 2.2 Ω.
+* Configuration from flash U5 — see "Firmware".
 
-## На проверку
+## To verify
 
-1. **D2 (белый, +1V2) не загорится.** Прямое напряжение белого светодиода около 3 В, а шина 1.2 В. Даже красному
-   (≈1.8 В) не хватит. Если индикатор 1.2 В нужен — питать светодиод от +3V3 через транзистор, ключом от +1V2;
-   иначе убрать D2 и R2.
-2. **Энкодер на J6 — принято как есть.** Модуль энкодера с подтяжками питается +5 В, сигналы идут на PA0–PA2,
-   которые у STM32F103 не 5-вольтовые (не FT). Ток через защитные диоды около 0.1–0.2 мА (10 кОм к 5 В), такая
-   связка на практике работает. Строго по даташиту это выход за диапазон входа. Если когда-нибудь понадобится
-   чисто — питать J6.1 от +3V3 или перенести сигналы на FT-выводы (PB…).
-3. **Y3: значение в схеме — SG-7050CAN** (корпус 7.0 × 5.0 мм), а стоит генератор 3225. Исправить Value и
-   Datasheet на реальный партномер, чтобы в BOM не ушёл чужой корпус. Предупреждение о фильтре футпринта после
-   этого можно игнорировать.
-4. **TCK подтянут 4.7 кОм** (R15), Intel советует 1 кОм — если JTAG сбоит.
-5. **Площадка CL_NCONFIG** для прошивки флеша клипсой — при следующей доработке (см. «Прошивка»).
-6. **На первой плате** осциллографом: +5V у входа AMS1117 и их выходы при включении и при подключении горячего
-   источника. Затухающий выброс на 1–2 периода — норма. Долгий звон лечится резистором 0.5–1 Ом последовательно
-   с одним из 10 мкФ.
+1. **D2 (white, +1V2) will not light up.** A white LED has about 3 V forward voltage while the rail
+   is 1.2 V. Even a red one (≈ 1.8 V) would not make it. If a 1.2 V indicator is wanted, drive the
+   LED from +3V3 through a transistor keyed by +1V2; otherwise drop D2 and R2.
+2. **Encoder on J6 — accepted as is.** The encoder module with pull-ups is powered from +5 V and its
+   signals go to PA0–PA2, which are not 5 V tolerant on the STM32F103. The current through the
+   protection diodes is about 0.1–0.2 mA (10 kΩ to 5 V), which works in practice, but strictly per
+   the datasheet it is out of the input range. To make it clean, power J6.1 from +3V3 or move the
+   signals to FT pins (PB…).
+3. **Y3: Value is already "50 MHz" and the footprint is 3225**, but the symbol is taken from the
+   `Oscillator:SG-7050CAN` library part (7.0 × 5.0 mm) and the Datasheet field still points to the
+   SG-7050CAN. Update the Datasheet (and the library symbol, if convenient) to the real 3225 part
+   number so that the BOM and the documentation do not reference the wrong package.
+4. **TCK has a 4.7 kΩ pull-down** (R15), Intel recommends 1 kΩ — if JTAG is unreliable.
+5. **A CL_NCONFIG pad** for clip-programming the flash — a candidate for the next board revision (see
+   "Firmware").
+6. **On the first board**, check with a scope: +5V at the AMS1117 inputs and their outputs at
+   power-up and when a hot source is connected. A damped overshoot for 1–2 periods is normal; long
+   ringing is cured by 0.5–1 Ω in series with one of the 10 µF capacitors.
 
-## Прошивка
+## Firmware
 
 ### STM32 (U4)
 
-Основной путь — **SWD, разъём J3**:
+The primary path is **SWD, connector J3**:
 
-| J3 | Цепь |
+| J3 | Signal |
 | --- | --- |
 | 1 | +3V3 |
 | 2 | SWDIO (PA13) |
@@ -126,65 +173,110 @@ FPGA на выходах «0».
 | 4 | NRST |
 | 5 | GND |
 
-* NRST выведен на разъём → можно подключаться с удержанием сброса (connect under reset), даже если прошивка
-  отключила SWD.
-* Если плата питается сама, вывод 3.3V программатора на J3.1 не подключать (у клонов ST-Link это выход). Хватает
-  GND, SWDIO, SWCLK, NRST.
+* NRST is brought out to the connector, so connect-under-reset is possible even if the firmware
+  disabled SWD.
+* If the board is powered from its own supply, do not connect the programmer 3.3 V to J3.1 (on
+  ST-Link clones that pin is an output). GND, SWDIO, SWCLK and NRST are enough.
 
-Запасной путь — **системный загрузчик по UART, разъём J4** (1 GND, 2 TX, 3 GND, 4 RX; линии через 330 Ом):
+The fallback path is the **system bootloader over UART, connector J4** (1 GND, 2 TX, 3 GND, 4 RX;
+lines through 330 Ω):
 
-* BOOT0 подтянут к GND (R7 10 кОм), перемычка **J2** подаёт на него VDD. BOOT1 (PB2) — 10 кОм на GND.
-* Перемычка J2 снята → старт из флеша; установлена → старт из системного загрузчика.
+* BOOT0 is pulled down (R7 10 kΩ); jumper **J2** connects it to VDD. BOOT1 (PB2) has 10 kΩ to GND.
+* Jumper J2 removed — boot from flash; installed — boot into the system bootloader.
 
-### FPGA: загрузка .sof по JTAG (без флеша)
+Build and upload (PlatformIO, project `firmware/STM32F103C8T6/LCD_Menu`):
 
-Разъём **J7**, распиновка USB-Blaster: 1 TCK, 2 GND, 3 TDO, 4 VCC (+3V3), 5 TMS, 9 TDI, 10 GND (6–8 не
-подключены). Загрузка в саму FPGA, флеш не участвует; пропадает при снятии питания.
+```text
+pio run -t upload
+```
 
-TCK подтянут к GND 4.7 кОм (R15). Intel рекомендует 1 кОм; если JTAG сбоит на длинном кабеле — поменять R15
-на 1 кОм.
+Details of the firmware — menu, storage, SPI protocol, fault handling — are in
+[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
 
-### FPGA: конфигурация с флеша
+### FPGA: loading .sof over JTAG (no flash)
 
-Схема конфигурации — **AS ×1, стандартный POR, 3.3 В**: MSEL[2:0] = 010 (MSEL1 на VCCA, MSEL0/MSEL2 на GND),
-nCE на GND, nCONFIG/nSTATUS/CONF_DONE подтянуты 10 кОм к +3V3_VCCIO. Шина AS напрямую к U5; WP и HOLD флеша
-в «1».
+Connector **J7**, USB-Blaster pinout: 1 TCK, 2 GND, 3 TDO, 4 VCC (+3V3), 5 TMS, 9 TDI, 10 GND (6–8
+not connected). This loads the FPGA itself, the flash is not involved; the configuration is lost
+when power is removed.
 
-**Флеш — Winbond, а не Intel EPCS/EPCQ.** Последствия:
+TCK is pulled down with 4.7 kΩ (R15). Intel recommends 1 kΩ; if JTAG is unreliable on a long cable,
+change R15 to 1 kΩ.
 
-1. **Галка Disable EPCS/EPCQ ID check — обязательна.** File → Convert Programming Files → **Advanced…** →
-   **Disable EPCS/EPCQ ID check**. Галка записывается в сам файл прошивки и выключает проверку ID, которую
-   **FPGA делает при загрузке с флеша**. Без неё Cyclone может не загрузиться с W25Q даже при правильно
-   записанных данных. Ставить при генерации **и .jic, и .rpd**.
-   Для `quartus_cpf` из командной строки то же самое — строка `PGMIO_IGNORE_EPCS_ID_CHECK=1` в `quartus.ini`.
-2. **Целевое устройство при генерации — EPCQ128A** (или EPCS128): W25Q128JV в списке Quartus нет.
-3. **Запись .jic через JTAG (J7).** Галка из п. 1 **не** отключает проверку ID, которую делает сам Quartus
-   Programmer при записи. По отчётам W25Q128JV под EPCQ128A записывается, но это проверить на первой плате.
+### FPGA: configuration from flash
 
-Проверка на первой плате:
+The configuration scheme is **AS ×1, standard POR, 3.3 V**: MSEL[2:0] = 010 (MSEL1 to VCCA, MSEL0 and
+MSEL2 to GND), nCE tied to GND, nCONFIG/nSTATUS/CONF_DONE pulled up with 10 kΩ to +3V3_VCCIO. The AS
+bus goes directly to U5; flash WP and HOLD are tied high.
 
-1. Сгенерировать .jic под EPCQ128A с галкой из п. 1.
-2. Записать через JTAG.
-3. Снять и вернуть питание.
-4. Убедиться, что CONF_DONE поднялся.
+**The flash is a Winbond part, not Intel EPCS/EPCQ.** Consequences:
 
-### FPGA: запасной путь — флеш напрямую клипсой
+1. **The "Disable EPCS/EPCQ ID check" checkbox is mandatory.** File → Convert Programming Files →
+   **Advanced…** → **Disable EPCS/EPCQ ID check**. The checkbox is stored in the programming file
+   itself and disables the ID check that the **FPGA performs when booting from flash**. Without it a
+   Cyclone may fail to configure from a W25Q even with correct data. Set it when generating **both
+   .jic and .rpd**.
+   For `quartus_cpf` from the command line the equivalent is `PGMIO_IGNORE_EPCS_ID_CHECK=1` in
+   `quartus.ini`.
+2. **Target device for the conversion is EPCQ128A** (or EPCS128): W25Q128JV is not in Quartus'
+   device list.
+3. **Writing .jic over JTAG (J7).** The checkbox from item 1 does **not** disable the ID check
+   performed by Quartus Programmer itself. W25Q128JV is reported to program as EPCQ128A, but this
+   has to be confirmed on the first board.
 
-Если Quartus Programmer не возьмёт флеш, U5 пишется внешним SPI-программатором.
+Check on the first board:
 
-* **Клипса SOIC-8 208 mil** прямо на U5 (корпус 5.3 мм).
-* **FPGA держать в сбросе:** CL_NCONFIG в «0» на всё время записи, тогда FPGA не выходит на шину AS. Отдельной
-  площадки сейчас нет — только подтяжка R22. При доработке платы стоит добавить площадку CL_NCONFIG рядом с GND.
-  (Поведение шины AS при nCONFIG = 0 и nCE = GND — сверить с Cyclone 10 LP Handbook, раздел AS-программирования.)
-* **Питание — от платы**, VCC программатора не подключать: иначе через R26 (2.2 Ом) он кормит всю шину +3V3
-  вместе с FPGA.
-* **Логика программатора — 3.3 В.** Дешёвый CH341A «из коробки» даёт 5 В на SPI — нужна доработка на 3.3 В или
-  другой программатор (FT2232H, Raspberry Pi, Bus Pirate).
-* **Файл — .rpd**, а не .jic: Convert Programming Files, EPCQ128A, Active Serial, **с галкой Disable EPCS/EPCQ ID
-  check**. Писать с адреса 0 (flashrom, ch341prog). В .rpd биты уже в порядке AS.
-* После записи отпустить CL_NCONFIG или передёрнуть питание → CONF_DONE должен подняться.
+1. Generate .jic for EPCQ128A with the checkbox from item 1.
+2. Program it over JTAG.
+3. Remove and reapply power.
+4. Confirm that CONF_DONE goes high.
 
-### Источники
+### FPGA: fallback — flash programmed directly with a clip
+
+If Quartus Programmer refuses the flash, U5 is programmed with an external SPI programmer.
+
+* **SOIC-8 208 mil clip** directly on U5 (5.3 mm body).
+* **Keep the FPGA in reset:** hold CL_NCONFIG at "0" for the whole write, then the FPGA does not
+  drive the AS bus. There is no dedicated pad yet — only pull-up R22. Add a CL_NCONFIG pad next to
+  GND in the next board revision. (Check the AS bus behaviour with nCONFIG = 0 and nCE = GND against
+  the Cyclone 10 LP Handbook, AS configuration section.)
+* **Power the flash from the board**, do not connect the programmer VCC: otherwise through R26
+  (2.2 Ω) it feeds the whole +3V3 rail together with the FPGA.
+* **Programmer logic must be 3.3 V.** A cheap CH341A outputs 5 V on SPI out of the box — it needs a
+  3.3 V modification, or use another programmer (FT2232H, Raspberry Pi, Bus Pirate).
+* **The file is .rpd, not .jic:** Convert Programming Files, EPCQ128A, Active Serial, with the
+  "Disable EPCS/EPCQ ID check" checkbox. Write it starting at address 0 (flashrom, ch341prog). In
+  .rpd the bits are already in AS order.
+* After the write release CL_NCONFIG or cycle power → CONF_DONE must go high.
+
+### FPGA RTL
+
+Quartus project `firmware/fpga/HiPIMS-Generator/Generator.qpf`, device
+`10CL006YE144C8G`, pins in `Generator.qsf`, timing constraints in `Generator.sdc`:
+
+```text
+quartus_sh --flow compile Generator
+```
+
+The result is `output_files/Generator.sof` for JTAG loading through J7. Architecture, register map,
+SPI protocol and hardware safety interlocks are described in
+[`docs/firmware-fpga.md`](docs/firmware-fpga.md).
+
+## Documentation
+
+* [`docs/firmware-fpga.md`](docs/firmware-fpga.md) — FPGA firmware: clocking and time base, modules,
+  SPI register map and protocol, interlocks and fault handling, build and verification.
+* [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md) — STM32 firmware: menu and LCD,
+  encoder, settings storage in flash, SPI master, Test mode, fault indication, build.
+* [`firmware/fpga/test/README.md`](firmware/fpga/test/README.md) — bring-up and diagnostics
+  projects for the FPGA (pin test, probe, monitor).
+* [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — working note from the
+  v099 FPGA bring-up (half-bridges, SPI v2, Test mode, period on the LCD). It is historical: some
+  wording is already outdated, the current state is in `docs/firmware-fpga.md`.
+* [`docs/hardware-tests.md`](docs/hardware-tests.md) — results of bench tests on real hardware:
+  cold start, programming of U5, SPI and menu checks, protections and Test mode.
+* [`README_ru.md`](README_ru.md) — Russian version of this file.
+
+## References
 
 * [Cyclone 10 LP Handbook — MSEL Pin Settings](https://www.intel.com/content/www/us/en/docs/programmable/683777/current/msel-pin-settings.html)
 * [AN 1013: Using Generic QSPI Flash — Disable Flash ID Check](https://www.intel.com/content/www/us/en/docs/programmable/855235/current/disable-flash-id-check.html)
