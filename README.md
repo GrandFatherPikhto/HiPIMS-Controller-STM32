@@ -52,6 +52,8 @@ interface and configuration storage live on an STM32F103C8 (U4). Both run their 
 | `firmware/fpga/test/` | bring-up and diagnostics projects for the FPGA (pin test, monitor) |
 | `firmware/STM32F103C8T6/LCD_Menu/` | STM32 firmware (PlatformIO, LL) |
 | `docs/` | firmware documentation, see [Documentation](#documentation) |
+| `docs/img/` | SVG figures for the documentation, built by the script below |
+| `scripts/` | Python helper scripts; `make_period_timing.py` regenerates `docs/img/*.svg` |
 
 ## Board
 

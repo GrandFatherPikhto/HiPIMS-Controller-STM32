@@ -79,15 +79,7 @@ flowchart LR
 
 ### 3.1. Period timing diagram
 
-```text
-time_cnt:   0 ─── MARGIN_PRE (500 us) ── leg A start ── ... ── period end ── MARGIN_POST (500 us)
-                                                        (Reg_Period cycles)
-HP0 leg A:  __________________________█████████______________________________
-HP0 leg B:  _______________ (delayed) ████ (optional) ______________________ (A has priority, gap >= 1 us)
-CHi:        ______████___ (delay from leg A start may be negative) __________
-Anode HP1:  ___________▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒__________________________ (window: delay + duration)
-                       └─ PWM burst: period = REG_ANODE_PERIOD, 50 % duty
-```
+![Period timing diagram](img/period-timing.svg)
 
 ## 4. Register map
 

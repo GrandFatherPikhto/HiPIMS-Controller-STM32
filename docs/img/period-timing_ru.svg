@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="296" viewBox="0 0 920 296" font-family="Segoe UI, Arial, Helvetica, sans-serif" role="img" aria-label="Временная диаграмма периода генератора импульсов">
+  <title>Временная диаграмма периода генератора импульсов</title>
+  <rect x="0.5" y="0.5" width="919" height="295" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <line x1="160" y1="30" x2="160" y2="38" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="160" y1="52" x2="160" y2="238" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="220" y1="30" x2="220" y2="38" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="220" y1="52" x2="220" y2="238" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="790" y1="30" x2="790" y2="38" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="790" y1="52" x2="790" y2="238" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="850" y1="30" x2="850" y2="38" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="850" y1="52" x2="850" y2="238" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="160" y1="30" x2="850" y2="30" stroke="#57606a" stroke-width="1"/>
+  <line x1="160" y1="25" x2="160" y2="35" stroke="#57606a" stroke-width="1"/>
+  <line x1="220" y1="25" x2="220" y2="35" stroke="#57606a" stroke-width="1"/>
+  <line x1="790" y1="25" x2="790" y2="35" stroke="#57606a" stroke-width="1"/>
+  <line x1="850" y1="25" x2="850" y2="35" stroke="#57606a" stroke-width="1"/>
+  <text x="14" y="21" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">time_cnt</text>
+  <text x="190" y="19" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">MARGIN_PRE 500 мкс</text>
+  <text x="505" y="19" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">Reg_Period тактов</text>
+  <text x="820" y="19" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">MARGIN_POST 500 мкс</text>
+  <text x="160" y="49" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">0</text>
+  <text x="222" y="49" font-size="9" fill="#57606a" text-anchor="start" font-weight="normal">старт плеча A</text>
+  <text x="788" y="49" font-size="9" fill="#57606a" text-anchor="end" font-weight="normal">конец периода</text>
+  <text x="850" y="49" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">конец</text>
+  <text x="14" y="80" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">HP0 плечо A</text>
+  <path d="M 160 100 H 300 V 80 H 380 V 100 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
+  <text x="14" y="124" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">HP0 плечо B</text>
+  <text x="14" y="136" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">задержка, опционально</text>
+  <path d="M 160 144 H 400 V 124 H 440 V 144 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
+  <text x="14" y="168" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">CHi</text>
+  <text x="14" y="180" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">задержка может быть &lt; 0</text>
+  <path d="M 160 188 H 196 V 168 H 262 V 188 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
+  <text x="14" y="212" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">Анод HP1</text>
+  <text x="14" y="224" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">окно: delay + duration</text>
+  <rect x="320" y="212" width="376" height="20" fill="#ddf4ff" fill-opacity="0.7"/>
+  <path d="M 160 232 H 320 V 212 H 335 V 232 H 350 V 212 H 365 V 232 H 380 V 212 H 395 V 232 H 410 V 212 H 425 V 232 H 440 V 212 H 455 V 232 H 470 V 212 H 485 V 232 H 500 V 212 H 515 V 232 H 530 V 212 H 545 V 232 H 560 V 212 H 575 V 232 H 590 V 212 H 605 V 232 H 620 V 212 H 635 V 232 H 650 V 212 H 665 V 232 H 680 V 212 H 695 V 232 H 850" fill="none" stroke="#0969da" stroke-width="1.4" stroke-linejoin="miter"/>
+  <text x="508" y="252" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">пачка ШИМ: период = REG_ANODE_PERIOD, скважность 50 %</text>
+  <text x="14" y="278" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">Плечо B опционально; при совпадении приоритет у плеча A, пауза ≥ 1 мкс. Все значения — сырые такты 50 МГц.</text>
+</svg>

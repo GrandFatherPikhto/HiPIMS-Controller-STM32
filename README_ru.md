@@ -52,6 +52,8 @@ Impulse Magnetron Sputtering) — метод физического осажде
 | `firmware/fpga/test/` | проекты проверки и диагностики ПЛИС (pin test, monitor) |
 | `firmware/STM32F103C8T6/LCD_Menu/` | прошивка STM32 (PlatformIO, LL) |
 | `docs/` | документация на прошивки, см. [«Документация»](#документация) |
+| `docs/img/` | SVG-рисунки для документации, собираются скриптом ниже |
+| `scripts/` | вспомогательные скрипты на Python; `make_period_timing.py` пересобирает `docs/img/*.svg` |
 
 ## Плата
 
