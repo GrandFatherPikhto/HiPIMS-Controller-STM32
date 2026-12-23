@@ -1,0 +1,66 @@
+# Bench tests on real hardware (v099)
+
+Language: **English** | [Русский](hardware-tests.md)
+
+Confirmed bench results for the v099 board and the recovery test plan. GHDL simulation and the host
+`sync_host.c` test are listed separately at the end and are not bench results.
+
+## Bench setup
+
+* Controller board v099, SPI v3 firmware pair (STM32 + FPGA), flash U5.
+* Power modules disconnected and J10/J11 cables unplugged during the tests. The results cover only
+  the digital part (STM32, FPGA, flash) and do not confirm the power stage.
+* Drivers and loads were not connected during `Test` and test-build checks.
+
+## Confirmed on the bench (2026-12-24, SPI v3 firmware pair)
+
+* STM32 and U5 were programmed (`.jic`, EPCQ32A profile, ID `0x16`). Readback confirmed the STM32
+  image, the intact last settings page and that all 4 MiB of U5 match the JIC image.
+* In `Off`, after two FPGA loads over JTAG, the STM32 re-established the link and stayed in `Off`.
+  Status `0x3F` was read (`ACK`, FLT flags of all legs and `CONFIG_VALID`; with unplugged cables
+  FLT reads as a fault as expected). Through JTAG, a diagnostic build confirmed period 450 000,
+  widths 5000 and 10 000 cycles, and both HP0 pulse counters stayed zero.
+* Between the FPGA loads the STM32 core was halted over SWD for 1.4 s. After resuming, the link
+  loss counter grew from 1 to 2 while the reboot counter `R` stayed at 1. After loading the normal
+  SRAM configuration `R` grew to 2.
+* After an STM32 software reset, USART printed `LCD AC 45 0A OK`.
+* Programming the STM32 over SWD keeps the settings page; after removing and applying power the
+  settings are restored from flash.
+
+## Not yet confirmed on the v3 hardware
+
+* A long cold start after a full power-off.
+* Restoring `Test` after reloading the FPGA without resetting the STM32.
+* The `On` auto-start lock-out: after an FPGA reset the mode must drop to `Off` until a new operator
+  command.
+
+## SPI v3 bench test plan
+
+On a standalone board without power modules and with J10/J11 unplugged, connect an analyser to CS_N,
+SCK, MOSI and MISO. Compare against the [frame format](firmware-fpga_en.md), section 5. Make sure
+both sides run v3. For the initial check load the FPGA into SRAM.
+
+1. On a cold start check `Off`, R0, the CFG1 write, all addresses 2..47 and the mode selection.
+2. In `Test` reload the `.sof` without resetting the STM32. Check that `R` grows by one, CTL return
+   low and no RST_N goes high.
+3. In `On` repeat the reload. Check `Off` and that no new start command appears. With cables
+   unplugged FLT may additionally block pulses — watch bit 7.
+4. Halt the STM32 core over SWD for more than a second in `Test`. Check that CTL, CH and RST_N are
+   all low. After resuming check that `Test` returns without growing `R`. Repeat in `On` and make
+   sure `Off` remains.
+5. Reset the STM32 itself in `Test` and in `On`. Both times `Off` must be set.
+
+## Simulation and host tests (separate from the bench)
+
+These checks need no board and do not replace bench results:
+
+* **GHDL.** Testbench
+  [`tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) (VHDL-2008,
+  watchdog shortened to 20 ms in the testbench). It checks CRC and frame abort on `CS_N`, both legs,
+  dead time, CH11, fault reset and restart, incomplete parameter sets, boot signatures, timeout in
+  both modes and abort of an active pulse.
+* **Host synchronisation test.** `src/hipims_sync.c` + `test/sync_host.c` with substituted SPI and
+  storage (build instructions in
+  [`firmware-stm32-menu_en.md`](firmware-stm32-menu_en.md), section 9). It checks recovery from
+  `Off`, `On` and `Test`, link loss, a single failure of each address 2..47, detection of old
+  firmware and separation of the watchdog from an FPGA reboot.

@@ -1,5 +1,7 @@
 # Прошивка ПЛИС (HiPIMS-Generator)
 
+Язык: **Русский** | [English](firmware-fpga_en.md)
+
 Документ описывает цифровое ядро генератора импульсов на ПЛИС Cyclone 10 LP 10CL006YE144 (IC1):
 тактирование и временную базу, модули RTL, карту SPI-регистров, протокол обмена со STM32,
 аппаратные защиты и порядок сборки/проверки.
@@ -68,7 +70,7 @@
 | Файл | Назначение |
 | --- | --- |
 | [`reset_gen.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/reset_gen.vhd) | формирование внутреннего сброса после конфигурации (255 тактов CLK50 ≈ 5.1 мкс) |
-| [`spi_slave_regs.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_slave_regs.vhd) | SPI-slave, файл регистров, CRC-8, статусный байт, глитч-фильтры на входах |
+| [`spi_slave_regs.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_slave_regs.vhd) | SPI-slave: файл регистров, CRC-8, статусный байт, служебные команды 0xFD–0xFF, маска принятых параметров, watchdog, глитч-фильтры на входах |
 | [`spi_regs_pkg.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_regs_pkg.vhd) | карта регистров (`REG_*`, `NUM_REGS`, `probe_reg_base`) |
 | [`pulse_gen_pkg.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_gen_pkg.vhd) | типы `time_t`/`delay_t`, `TIME_WIDTH`, число каналов, запас `MARGIN_PRE/POST`, `resolve_start_time` |
 | [`pulse_channel.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_channel.vhd) | примитив канала: компараторы старта и конца импульса поверх общего счётчика |
@@ -76,7 +78,7 @@
 | [`pulse_generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_generator.vhd) | ядро: счётчик, плечи A/B, 12 каналов CH, анодный канал |
 | [`driver_fault_guard.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/driver_fault_guard.vhd) | защёлка аварии драйвера, выдержка и импульс сброса |
 | [`anode_channel.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/anode_channel.vhd) | анодный канал: окно пачки, ШИМ, dead time, fault/reset |
-| [`Generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/Generator.vhd) | верхний уровень: порты платы, режим Test, сборка всего |
+| [`Generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/Generator.vhd) | верхний уровень: порты платы, режим Test, формирование `config_valid`/`run_enable` и `drivers_ready`, параметр `WATCHDOG_CYCLES` |
 
 ### 3.1. Временная диаграмма периода
 
@@ -157,6 +159,10 @@ STM32 — мастер, ПЛИС — slave. Режим SPI 0 (CPOL = 0, CPHA = 0
 | 7 | RUN_ACTIVE — запуск разрешён логикой режима. FLT может отдельно блокировать импульсы |
 
 Биты 1..7 отражают состояние **до** исполнения команды. Исключение — ответ на корректный запрос 0xFD.
+ACK (бит 0) означает только совпадение CRC: он не подтверждает ни приём команды, ни пуск генерации.
+Фактический режим подтверждается отдельным опросом (биты 5..7): CONFIG_VALID — загружены все
+46 параметров 2..47, TEST_ACTIVE — выбран Test, RUN_ACTIVE — логика режима разрешила запуск.
+RUN_ACTIVE не гарантирует наличие импульсов: активная авария FLT блокирует выходы канала.
 
 ### Служебные команды
 
@@ -209,9 +215,10 @@ STM32 — мастер, ПЛИС — slave. Режим SPI 0 (CPOL = 0, CPHA = 0
   `driver_reset_n = 0` на `RESET_CYCLES = 100` тактов (2 мкс).
 * Снятие защёлки — только по **фронту 0→1** сигнала `restart` (после того как recovery-счётчик
   дошёл до конца). Это значит: после аварии надо реально снять и снова поднять `REG_ENABLE`
-  (`0 → 1`), причём для HP0 `restart` — это `normal_enable` (то есть в режиме Test защёлка не
-  снимается), а для HP1 `restart` — сырой `REG_ENABLE`, чтобы аварию можно было сбросить даже при
-  выключенном анодном канале.
+  (`0 → 1`). Для HP0 `restart` — это `normal_enable` (`run_enable` без Test), для HP1 — `REG_ENABLE`
+  при выключенном Test (`global_enable and not test_mode`). В режиме Test защёлки обеих пар не
+  снимаются; аварию HP1 можно сбросить при выключенном анодном канале, потому что `restart` не
+  зависит от `anode_enable`.
 * Живые уровни аварии (не защёлкнутые) постоянно выводятся в статусный байт SPI.
 
 ### 6.3. Взаимное влияние каналов
@@ -250,8 +257,9 @@ effective_enable = probe_enable  and (test_mode or not cathode_blocked)
 quartus_sh --flow compile Generator
 ```
 
-Устройство — `10CL006YE144C8G`. Результат — `output_files/Generator.sof`, загружается в ПЛИС по
-JTAG через J7 (см. [`README.md`](../README.md), раздел «Прошивка»). Прошивка флеша U5 — там же.
+Устройство — `10CL006YE144C8G`. Результат — `output_files/Generator.sof` (генерируется, в
+репозиторий не входит). Порядок сборки, загрузки `.sof` по JTAG через J7 и записи флеша U5 —
+в [`firmware-build.md`](firmware-build.md).
 
 Особенности проекта:
 
@@ -266,19 +274,20 @@ JTAG через J7 (см. [`README.md`](../README.md), раздел «Проши
   В тестбенче watchdog сокращён до 20 мс. Проверяются также неполный набор параметров,
   сигнатуры загрузки, тайм-аут в обоих режимах и обрыв активного импульса.
 * **Quartus.** Проверяются размещение выводов (fitter) и внутренняя синхронизация `CLK50` (STA).
-* **Стенд.** Проекты проверки и диагностики лежат в [`firmware/fpga/test/`](../firmware/fpga/test);
-  описания — в [`firmware/fpga/test/README.md`](../firmware/fpga/test/README.md):
-  `test.qpf` (меандр 1 кГц на J10.2/J10.8 при отсоединённых драйверах), `diag.qpf`, `probe.qpf`,
-  а также скрипты наблюдения за `HiPIMS-Generator` через JTAG (`prepare_monitor.py`,
-  `read_monitor.tcl`).
+* **Стенд.** Проекты проверки и диагностики (`test.qpf`, `diag.qpf`, `probe.qpf`, монитор)
+  описаны в [`fpga-diagnostics.md`](fpga-diagnostics.md). Результаты стендовых испытаний —
+  в [`hardware-tests.md`](hardware-tests.md).
 
 ## 9. Ограничения и открытые вопросы
 
 * `SPI_IRQ` всегда `0`; прерывание по событиям от ПЛИС не реализовано.
 * ПЛИС не проверяет диапазоны значений регистров: за корректность периода и задержек отвечает
   прошивка STM32 (и, косвенно, меню).
-* После сброса (255 тактов) ПЛИС ждёт CFG1. STM32 может восстановить Test,
-  для On требуется повторное подтверждение оператора. См. [алгоритм STM32](firmware-stm32-menu.md#7-связка-меню-с-плис).
+* После сброса (255 тактов) ПЛИС ждёт CFG1: регистры, режим и маска принятых параметров
+  сбрасываются. Восстановление режимов: Off остаётся Off; Test восстанавливается с четырьмя
+  RST_N в нуле; On переходит в Off и требует новой команды оператора. Сброс STM32 или полное
+  отключение питания всегда дают Off. См.
+  [алгоритм STM32](firmware-stm32-menu.md#7-связка-меню-с-плис).
 * Рабочая заметка периода переноса на v099 —
   [`docs/notes/2026-12-09-v099-fpga.md`](notes/2026-12-09-v099-fpga.md). Заметка историческая:
   часть формулировок (например, про `REG_START`) уже устарела, актуальное состояние — в этом

@@ -12,8 +12,8 @@ gate drivers are separate assemblies connected through the board connectors.
 
 The timing-critical part is implemented in an FPGA (IC1, Cyclone 10 LP 10CL006YE144), the operator
 interface and configuration storage live on an STM32F103C8 (U4). Both run their own firmware, see
-[`docs/firmware-fpga.md`](docs/firmware-fpga.md) and
-[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
+[`docs/firmware-fpga_en.md`](docs/firmware-fpga_en.md) and
+[`docs/firmware-stm32-menu_en.md`](docs/firmware-stm32-menu_en.md).
 
 ## What the board does
 
@@ -161,125 +161,62 @@ outputs stay "0" while the FPGA is being configured.
 
 ## Firmware
 
-**Update both devices together for SPI v3.** Keep J10/J11 disconnected during bring-up.
-STM32 boots in Off. After an FPGA reset the controller restores parameters and bench Test,
-but On requires a new operator command. The FPGA stops after one second without a valid
-status poll. See the [recovery test plan](docs/hardware-tests.md).
+**Update both firmwares together: the current pair implements SPI v3.** Keep the power modules
+disconnected and J10/J11 unplugged during bench work — neither the firmware nor the test projects
+replace the power-stage protection.
 
+* STM32 starts in `Off`. After an FPGA reset the controller restores the pulse parameters and a
+  bench `Test` session (all four RST_N stay low), while `On` drops to `Off` until the operator gives
+  a new command. An STM32 reset or a full power cycle always leaves the controller in `Off`.
+  Pulse settings live in the STM32 flash and survive both.
+* The FPGA stops generation if no valid status poll arrives for 1 s (50 000 000 CLK50 cycles;
+  20 ms in simulation). The watchdog uses CLK50 and does not protect against a stopped oscillator.
+* Build, programming, the U5 flash image and the checks after a power cycle:
+  [`docs/firmware-build_en.md`](docs/firmware-build_en.md).
+* Bench diagnostics: [`docs/fpga-diagnostics_en.md`](docs/fpga-diagnostics_en.md).
+* Bench results and the recovery test plan: [`docs/hardware-tests_en.md`](docs/hardware-tests_en.md).
 
 ### STM32 (U4)
 
-The primary path is **SWD, connector J3**:
+SWD connector **J3**: 1 +3V3, 2 SWDIO (PA13), 3 SWCLK (PA14), 4 NRST, 5 GND. BOOT0 jumper is
+**J2**; the system bootloader on **J4** (UART) is the fallback. Programming over SWD keeps the
+settings page in the STM32 flash (verified on the v3 board); a full chip erase removes it.
 
-| J3 | Signal |
-| --- | --- |
-| 1 | +3V3 |
-| 2 | SWDIO (PA13) |
-| 3 | SWCLK (PA14) |
-| 4 | NRST |
-| 5 | GND |
+### FPGA (IC1)
 
-* NRST is brought out to the connector, so connect-under-reset is possible even if the firmware
-  disabled SWD.
-* If the board is powered from its own supply, do not connect the programmer 3.3 V to J3.1 (on
-  ST-Link clones that pin is an output). GND, SWDIO, SWCLK and NRST are enough.
+JTAG connector **J7** (USB-Blaster) is used for two different things: loading `.sof` into the FPGA
+SRAM (lost at power-off) and programming the configuration flash U5 for power-on configuration.
+The tested board carries **W25Q32JV** (ID 0x16, 4 MiB, **EPCQ32A** profile), while the schematic
+lists W25Q128JVS: match the image profile to the fitted part, and set "Disable EPCS/EPCQ ID check"
+when generating `.jic`/`.rpd`. TCK has a 4.7 kΩ pull-down (R15); Intel recommends 1 kΩ if JTAG is
+unreliable on a long cable.
 
-The fallback path is the **system bootloader over UART, connector J4** (1 GND, 2 TX, 3 GND, 4 RX;
-lines through 330 Ω):
-
-* BOOT0 is pulled down (R7 10 kΩ); jumper **J2** connects it to VDD. BOOT1 (PB2) has 10 kΩ to GND.
-* Jumper J2 removed — boot from flash; installed — boot into the system bootloader.
-
-Build and upload (PlatformIO, project `firmware/STM32F103C8T6/LCD_Menu`):
-
-```text
-pio run -t upload
-```
-
-Details of the firmware — menu, storage, SPI protocol, fault handling — are in
-[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
-
-### FPGA: loading .sof over JTAG (no flash)
-
-Connector **J7**, USB-Blaster pinout: 1 TCK, 2 GND, 3 TDO, 4 VCC (+3V3), 5 TMS, 9 TDI, 10 GND (6–8
-not connected). This loads the FPGA itself, the flash is not involved; the configuration is lost
-when power is removed.
-
-TCK is pulled down with 4.7 kΩ (R15). Intel recommends 1 kΩ; if JTAG is unreliable on a long cable,
-change R15 to 1 kΩ.
-
-### FPGA: configuration from flash
-
-The configuration scheme is **AS ×1, standard POR, 3.3 V**: MSEL[2:0] = 010 (MSEL1 to VCCA, MSEL0 and
-MSEL2 to GND), nCE tied to GND, nCONFIG/nSTATUS/CONF_DONE pulled up with 10 kΩ to +3V3_VCCIO. The AS
-bus goes directly to U5; flash WP and HOLD are tied high.
-
-**The flash is a Winbond part, not Intel EPCS/EPCQ.** Consequences:
-
-1. **The "Disable EPCS/EPCQ ID check" checkbox is mandatory.** File → Convert Programming Files →
-   **Advanced…** → **Disable EPCS/EPCQ ID check**. The checkbox is stored in the programming file
-   itself and disables the ID check that the **FPGA performs when booting from flash**. Without it a
-   Cyclone may fail to configure from a W25Q even with correct data. Set it when generating **both
-   .jic and .rpd**.
-   For `quartus_cpf` from the command line the equivalent is `PGMIO_IGNORE_EPCS_ID_CHECK=1` in
-   `quartus.ini`.
-2. **Match the profile to U5.** The tested board has W25Q32JV (ID 0x16, 4 MiB).
-   Use EPCQ32A and ASx1. The schematic lists W25Q128JVS. EPCQ128A is a candidate
-   only for that 16 MiB variant and has not been verified here.
-3. **Writing .jic over JTAG (J7).** Quartus Programmer still checks the flash ID.
-
-Boot check
-
-1. Generate a new .jic from the matching .sof using the profile above and the option in item 1.
-2. Program it over JTAG.
-3. Remove and reapply power.
-4. Confirm that CONF_DONE goes high.
-
-### FPGA: fallback — flash programmed directly with a clip
-
-If Quartus Programmer refuses the flash, U5 is programmed with an external SPI programmer.
-
-* **SOIC-8 208 mil clip** directly on U5 (5.3 mm body).
-* **Keep the FPGA in reset:** hold CL_NCONFIG at "0" for the whole write, then the FPGA does not
-  drive the AS bus. There is no dedicated pad yet — only pull-up R22. Add a CL_NCONFIG pad next to
-  GND in the next board revision. (Check the AS bus behaviour with nCONFIG = 0 and nCE = GND against
-  the Cyclone 10 LP Handbook, AS configuration section.)
-* **Power the flash from the board**, do not connect the programmer VCC: otherwise through R26
-  (2.2 Ω) it feeds the whole +3V3 rail together with the FPGA.
-* **Programmer logic must be 3.3 V.** A cheap CH341A outputs 5 V on SPI out of the box — it needs a
-  3.3 V modification, or use another programmer (FT2232H, Raspberry Pi, Bus Pirate).
-* **The file is .rpd, not .jic:** Convert Programming Files, matching U5 profile, Active Serial, with the
-  "Disable EPCS/EPCQ ID check" checkbox. Write it starting at address 0 (flashrom, ch341prog). In
-  .rpd the bits are already in AS order.
-* After the write release CL_NCONFIG or cycle power → CONF_DONE must go high.
-
-### FPGA RTL
-
-Quartus project `firmware/fpga/HiPIMS-Generator/Generator.qpf`, device
-`10CL006YE144C8G`, pins in `Generator.qsf`, timing constraints in `Generator.sdc`:
-
-```text
-quartus_sh --flow compile Generator
-```
-
-The result is `output_files/Generator.sof` for JTAG loading through J7. Architecture, register map,
-SPI protocol and hardware safety interlocks are described in
-[`docs/firmware-fpga.md`](docs/firmware-fpga.md).
+Architecture, register map, SPI protocol and hardware safety interlocks:
+[`docs/firmware-fpga_en.md`](docs/firmware-fpga_en.md). Menu, storage and the STM32 side of the
+protocol: [`docs/firmware-stm32-menu_en.md`](docs/firmware-stm32-menu_en.md).
 
 ## Documentation
 
-* [`docs/firmware-fpga.md`](docs/firmware-fpga.md) — FPGA firmware: clocking and time base, modules,
-  SPI register map and protocol, interlocks and fault handling, build and verification.
-* [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md) — STM32 firmware: menu and LCD,
-  encoder, settings storage in flash, SPI master, Test mode, fault indication, build.
-* [`firmware/fpga/test/README.md`](firmware/fpga/test/README.md) — bring-up and diagnostics
-  projects for the FPGA (pin test, probe, monitor).
-* [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — working note from the
-  v099 FPGA bring-up (half-bridges, SPI v2, Test mode, period on the LCD). It is historical: some
-  wording is already outdated, the current state is in `docs/firmware-fpga.md`.
-* [`docs/hardware-tests.md`](docs/hardware-tests.md) — results of bench tests on real hardware:
-  cold start, programming of U5, SPI and menu checks, protections and Test mode.
-* [`README_ru.md`](README_ru.md) — Russian version of this file.
+Each document under `docs/` exists in English (`*_en.md`) and Russian (`*.md` without the suffix);
+every file starts with a language switcher.
+
+* [`docs/firmware-fpga_en.md`](docs/firmware-fpga_en.md) — FPGA firmware: clocking and time base,
+  modules, SPI v3 register map and protocol, watchdog, interlocks and fault handling, simulation
+  notes.
+* [`docs/firmware-stm32-menu_en.md`](docs/firmware-stm32-menu_en.md) — STM32 firmware: menu and LCD,
+  encoder, settings storage in flash, SPI master and synchronisation, mode recovery, diagnostics,
+  menu generation with MenuCraft.
+* [`docs/firmware-build_en.md`](docs/firmware-build_en.md) — building and programming both firmwares,
+  `.sof` versus the U5 flash image, checks after a power cycle, troubleshooting.
+* [`docs/fpga-diagnostics_en.md`](docs/fpga-diagnostics_en.md) — bench test and monitor projects for
+  the FPGA (pin test, diag, probe, monitor).
+* [`docs/hardware-tests_en.md`](docs/hardware-tests_en.md) — results of bench tests on real hardware
+  and the recovery test plan. Simulation and host-test results are listed separately from bench
+  data.
+* [`docs/notes/2026-12-09-v099-fpga_en.md`](docs/notes/2026-12-09-v099-fpga_en.md) — historical
+  working note from the v099 FPGA bring-up (SPI v2 era): half-bridges, Test mode, period on the
+  LCD. Not a current protocol reference.
+* [`README_ru.md`](README_ru.md) — Russian version of this file (links to the Russian `docs/*.md`).
 
 ## References
 
