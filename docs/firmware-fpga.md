@@ -25,27 +25,25 @@ Configuration comes from the STM32 over SPI1: 32-bit registers whose values are 
 cycles (1 cycle = 20 ns). The FPGA does not convert anything to microseconds; that is done on the
 STM32 side.
 
-```text
-                    ┌───────────────────────────── Generator (top) ─────────────────────────────┐
- CLK50 (Y3, 50 MHz) │  reset_gen (255 cycles)                                                   │
- SPI_SCK/MOSI/MISO  │  spi_slave_regs ── regs[0..47] ──┬────────────────────────────────────┐  │
- SPI_CS_N ─────────▶│                                 │                                    │  │
- SPI_IRQ ◀──────────│  ('0')                          ▼                                    │  │
-                    │                           pulse_generator                            │  │
-                    │   ┌───────────────────┬──────────────────────┬───────────────────┐   │  │
-                    │   │ leg A, leg B      │ CH0..CH11            │ anode_channel     │   │  │
-                    │   │ pulse_channel x2  │ pulse_channel x12    │ pulse_channel     │   │  │
-                    │   │ + leg_interlock   │                      │ + driver_fault_guard│  │  │
-                    │   └───────────────────┴──────────────────────┴───────────────────┘   │  │
- HP0_A/B_CTL ◀──────│   leg_a_out, leg_b_out                                pwm_h, pwm_l   │  │
- HP0_A/B_FLT_N ────▶│   driver_fault_guard (HP0)                           rst_a_n, rst_b_n│  │
- HP0_A/B_RST_N ◀────│                                                                      │  │
- HP1_A/B_FLT_N ────▶│                                                                      │  │
- HP1_A/B_CTL ◀──────│                                                                      │  │
- HP1_A/B_RST_N ◀────│                                                                      │  │
- CH_OUT[11:0] ◀─────│                                                                      │  │
-                    └──────────────────────────────────────────────────────────────────────┘  │
+```mermaid
+flowchart LR
+    subgraph TOP[Generator top level]
+        direction TB
+        RG[reset_gen 255 CLK50 cycles] --> SLV[spi_slave_regs]
+        SLV --> REGS[regs 0..47]
+        REGS --> PG[pulse_generator]
+        PG --> LEG[legs A and B - pulse_channel x2 + leg_interlock]
+        PG --> CH[CH0..CH11 - pulse_channel x12]
+        PG --> AN[anode_channel - pulse_channel + driver_fault_guard]
+    end
+    CLK[CLK50 from Y3 50 MHz] --> TOP
+    MST[STM32 SPI1] -->|SCK MOSI CS_N| TOP
+    TOP -->|MISO status byte| MST
+    FLT[HP0 and HP1 FLT_N in] --> TOP
+    TOP --> OUT[HP0 and HP1 CTL and RST_N, CH_OUT 11..0]
 ```
+
+`SPI_IRQ` is tied low on v099; the STM32 polls the status over SPI.
 
 ## 2. Clocking and time base
 
@@ -143,6 +141,29 @@ One transaction is **7 bytes** while `CS_N` is low:
 | 1..4 | MOSI | 32-bit signed value, big-endian |
 | 5 | MOSI | CRC-8 over bytes 0..4: polynomial `0x07`, init `0x00`, no input/output reflection, no final XOR (SMBus PEC variant) |
 | 6 | MOSI → MISO | master sends a dummy byte and reads the status byte |
+
+One frame and the periodic poll:
+
+```mermaid
+sequenceDiagram
+    participant M as STM32 SPI1 master
+    participant S as FPGA spi_slave_regs
+    loop up to 10 attempts, each under its own CS_N low
+        M->>S: CS_N low
+        M->>S: byte 0 address 0..47 or command 0xFD..0xFF
+        M->>S: bytes 1..4 value, big-endian
+        M->>S: byte 5 CRC-8 over bytes 0..4
+        M->>S: byte 6 dummy
+        S-->>M: status byte on MISO, ACK in bit 0
+        M->>S: CS_N high
+    end
+    Note over M,S: ACK confirms only the CRC, not command acceptance
+    loop every 20 main-loop ticks, about 200 ms
+        M->>S: 0xFF poll
+        S-->>M: status byte, bits 5..7 confirm the mode
+        Note over S: the poll restarts the 1 s watchdog
+    end
+```
 
 Status byte (MISO, updated on the falling edge of SCK so it is stable before the master's rising
 edge):

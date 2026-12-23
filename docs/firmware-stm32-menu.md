@@ -79,6 +79,27 @@ A 16×2 screen: row 0 is the item title, row 1 the value. Rotating the encoder m
 changes the value; a short press enters editing or triggers an action; a long press confirms an edit
 or goes one level up.
 
+Interaction states ([`menu.c`](../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu.c),
+[`menu_navigate.c`](../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_navigate.c)):
+
+```mermaid
+stateDiagram-v2
+    [*] --> NAVIGATION
+    NAVIGATION --> EDIT: short press on a leaf, MENU_EVENT_START_EDIT
+    EDIT --> NAVIGATION: long press confirms, MENU_EVENT_STOP_EDIT
+    NAVIGATION --> NAVIGATION: rotate, enter a branch, or go to the parent
+    EDIT --> EDIT: rotate changes the value or short press runs click_cb
+    note right of NAVIGATION
+        rotate moves to the next or previous item and stops at the list edge;
+        short press on a branch enters the child;
+        long press goes to the parent, the service root has no screen
+    end note
+    note left of EDIT
+        STOP_EDIT saves the value to flash and writes the register to the FPGA;
+        click_cb is the action, for example the fault reset in Errors
+    end note
+```
+
 Menu tree:
 
 ```text
@@ -206,6 +227,25 @@ checks the `0xFD` signature and sends CFG1. It then checks that bits 5..7 are cl
 Test use different start commands, and RUN_ACTIVE is then confirmed by a separate poll. In normal
 operation the status is read every 20 ticks (~200 ms plus processing time). There are no background
 start commands in On.
+
+Mode state machine:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off: hipims_sync_init, configure Off
+    Off --> On: operator selects On, configure passed
+    Off --> Test: operator selects Test, configure passed
+    On --> Test: operator selects Test
+    Test --> On: operator selects On
+    On --> Off: Off selected, link loss or FPGA reset
+    Test --> Off: Off selected, or configure failed
+    Test --> Test: link loss or FPGA reset, Test restored
+    Off --> Off: link loss or FPGA reset
+    note right of Off
+        configure: ENABLE 0, 0xFD signature, CFG1, 46 parameters 2..47,
+        REG_TEST, then verify bits 5..7
+    end note
+```
 
 | Mode before the FPGA reset | Behaviour after the link is restored |
 | --- | --- |

@@ -25,27 +25,25 @@
 (1 такт = 20 нс). ПЛИС ничего не пересчитывает в микросекунды: перевод в человеческие единицы
 делает STM32.
 
-```text
-                    ┌───────────────────────────── Generator (top) ─────────────────────────────┐
- CLK50 (Y3, 50 МГц) │  reset_gen (255 тактов)                                                   │
- SPI_SCK/MOSI/MISO  │  spi_slave_regs ── regs[0..47] ──┬────────────────────────────────────┐  │
- SPI_CS_N ─────────▶│                                 │                                    │  │
- SPI_IRQ ◀──────────│  ('0')                          ▼                                    │  │
-                    │                           pulse_generator                            │  │
-                    │   ┌───────────────────┬──────────────────────┬───────────────────┐   │  │
-                    │   │ leg A, leg B      │ CH0..CH11            │ anode_channel     │   │  │
-                    │   │ pulse_channel x2  │ pulse_channel x12    │ pulse_channel     │   │  │
-                    │   │ + leg_interlock   │                      │ + driver_fault_guard│  │  │
-                    │   └───────────────────┴──────────────────────┴───────────────────┘   │  │
- HP0_A/B_CTL ◀──────│   leg_a_out, leg_b_out                                pwm_h, pwm_l   │  │
- HP0_A/B_FLT_N ────▶│   driver_fault_guard (HP0)                           rst_a_n, rst_b_n│  │
- HP0_A/B_RST_N ◀────│                                                                      │  │
- HP1_A/B_FLT_N ────▶│                                                                      │  │
- HP1_A/B_CTL ◀──────│                                                                      │  │
- HP1_A/B_RST_N ◀────│                                                                      │  │
- CH_OUT[11:0] ◀─────│                                                                      │  │
-                    └──────────────────────────────────────────────────────────────────────┘  │
+```mermaid
+flowchart LR
+    subgraph TOP[Generator верхний уровень]
+        direction TB
+        RG[reset_gen 255 тактов CLK50] --> SLV[spi_slave_regs]
+        SLV --> REGS[regs 0..47]
+        REGS --> PG[pulse_generator]
+        PG --> LEG[плечи A и B - pulse_channel x2 + leg_interlock]
+        PG --> CH[CH0..CH11 - pulse_channel x12]
+        PG --> AN[anode_channel - pulse_channel + driver_fault_guard]
+    end
+    CLK[CLK50 от Y3 50 МГц] --> TOP
+    MST[STM32 SPI1] -->|SCK MOSI CS_N| TOP
+    TOP -->|MISO статусный байт| MST
+    FLT[HP0 и HP1 FLT_N на вход] --> TOP
+    TOP --> OUT[HP0 и HP1 CTL и RST_N, CH_OUT 11..0]
 ```
+
+`SPI_IRQ` в v099 удерживается в нуле; STM32 опрашивает статус по SPI.
 
 ## 2. Тактирование и временная база
 
@@ -144,6 +142,29 @@ STM32 — мастер, ПЛИС — slave. Режим SPI 0 (CPOL = 0, CPHA = 0
 | 1..4 | MOSI | 32-битное знаковое значение, big-endian |
 | 5 | MOSI | CRC-8 по байтам 0..4: полином `0x07`, init `0x00`, без рефлексии входа/выхода, без финального XOR (вариант SMBus PEC) |
 | 6 | MOSI → MISO | мастер шлёт пустышку и одновременно читает статусный байт |
+
+Один кадр и периодический опрос:
+
+```mermaid
+sequenceDiagram
+    participant M as STM32 SPI1 мастер
+    participant S as FPGA spi_slave_regs
+    loop до 10 попыток, каждая со своим CS_N low
+        M->>S: CS_N low
+        M->>S: байт 0 адрес 0..47 или команда 0xFD..0xFF
+        M->>S: байты 1..4 значение, big-endian
+        M->>S: байт 5 CRC-8 по байтам 0..4
+        M->>S: байт 6 пустышка
+        S-->>M: статусный байт на MISO, ACK в бите 0
+        M->>S: CS_N high
+    end
+    Note over M,S: ACK подтверждает только CRC, но не приём команды
+    loop каждый 20-й тик главного цикла, около 200 мс
+        M->>S: опрос 0xFF
+        S-->>M: статусный байт, биты 5..7 подтверждают режим
+        Note over S: опрос перезапускает watchdog 1 с
+    end
+```
 
 Статусный байт (MISO, меняется по спаду SCK, чтобы быть устойчивым к восходящему фронту):
 
