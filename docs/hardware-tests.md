@@ -38,6 +38,37 @@ Confirmed bench results for the v099 board and the recovery test plan. GHDL simu
   first, then anode"; the FPGA does not interlock it — `REG_ANODE_DELAY` is an independent signed
   delay from the leg A start.
 
+## Logic analyzer capture (2026-12-24)
+
+One period at 10 ms, the analyzer on the `CTL` pins of both half-bridges and on the first three
+synchronisation outputs. Export `signal/2026-12-24_02-07-50.csv` (kept locally, `*.csv` is
+git-ignored), KingstVIS LA5016. Time is measured from the leg A start.
+
+![Logic analyzer capture, 10 ms period](img/capture-2026-12-24.svg)
+
+| Channel | Signal | Time, µs | Pulse |
+| --- | --- | --- | --- |
+| ch0 | `HP0_A_CTL` — cathode leg A | 0 .. 200 | 200 µs |
+| ch1 | `HP0_B_CTL` — cathode leg B | −200 .. −100 | 100 µs |
+| ch2 | `HP1_A_CTL` — anode leg A | 220 .. 340 | PWM burst, 60 pulses |
+| ch3 | `HP1_B_CTL` — anode leg B | 221 .. 339 | PWM burst, 59 pulses |
+| ch4 | `CH0` | −80 .. −40 | 40 µs |
+| ch5 | `CH1` | 200 .. 205 | 5 µs |
+| ch6 | `CH2` | −250 .. −240 | 10 µs |
+
+* **The anode substrate signal starts with a delay after the cathode has finished.** The cathode
+  pulse ends at 200 µs (leg A), the anode burst begins at 220 µs — a 20 µs gap. Inside the burst the
+  PWM period is 2.02 µs (`REG_ANODE_PERIOD` = 100), each leg pulse is 0.68–0.70 µs and the dead time
+  between the legs is 0.32 µs. The FPGA does not interlock this order: `REG_ANODE_DELAY` is a signed
+  delay from the leg A start, so the gap is a menu setting (`HP2 - Anode → Delay`) that has to be
+  kept positive relative to the cathode width.
+* **CH0–CH11 are the synchronisation outputs for the bench equipment.** It is a set of channels for
+  firing the test probes and the Rogowski coil ring that watches the installation during a
+  discharge; every channel has its own signed delay and width, so a probe, an oscilloscope or the
+  current integrator can be started before, during or after the pulse. In this capture CH2 (delay
+  −250 µs, width 10 µs), CH0 (−80 µs, 40 µs) and CH1 (+200 µs, 5 µs) are placed around the cathode
+  and anode events.
+
 ## Not yet confirmed on the v3 hardware
 
 * A long cold start after a full power-off.

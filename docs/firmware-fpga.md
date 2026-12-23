@@ -18,7 +18,8 @@ The FPGA generates:
 
 * the cathode pulse (HP0 half-bridge legs A/B, connector J10);
 * the anode PWM burst (HP1 half-bridge, connector J11);
-* 12 synchronisation channels CH0–CH11 (connectors J8/J9);
+* 12 synchronisation channels CH0–CH11 (connectors J8/J9) — triggers for the test probes and the
+  Rogowski coil ring that watches the installation;
 * driver reset outputs RST and fault inputs FLT for both HP channels.
 
 Configuration comes from the STM32 over SPI1: 32-bit registers whose values are raw 50 MHz clock
@@ -258,6 +259,10 @@ effective_enable = probe_enable  and (test_mode or not cathode_blocked)
   anode channel is faulted. The anode channel is controlled by its own `enable` and its own latch.
 * In Test mode the cross-channel fault interlocks are ignored (the channel is checked with the
   drivers disconnected), but `Enable`, burst settings and the leg interlock still apply.
+* There is no hardware interlock between the anode burst and the cathode pulse: `REG_ANODE_DELAY` is
+  a signed delay from the leg A start, so the order "cathode first, then anode" is a setting. On the
+  bench the anode burst starts 20 µs after the cathode pulse ends — see
+  [the capture example](hardware-tests.md#logic-analyzer-capture-2026-12-24).
 
 ## 7. Test mode
 

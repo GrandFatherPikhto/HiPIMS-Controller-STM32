@@ -25,8 +25,12 @@ interface and configuration storage live on an STM32F103C8 (U4). Both run their 
 * **Anode channel HP1 (J11)** — PWM burst for the anode (SiC) half-bridge. Inside a programmable
   window (start delay, duration) the FPGA produces a 50 % square wave with a programmable PWM period.
   Dead time has a fixed 300 ns floor that cannot be reduced from the firmware, plus a programmable
-  extra that saturates at 100 µs. Separate fault/reset lines for both legs.
-* **Twelve synchronisation channels CH0–CH11 (J8/J9)** — for oscilloscope, probes and diagnostics.
+  extra that saturates at 100 µs. Separate fault/reset lines for both legs. In the pulse sequence
+  the anode substrate signal starts **with a delay after the cathode has finished**: the start delay
+  is a menu setting and the FPGA does not interlock the two channels — see
+  [the capture example](docs/hardware-tests.md#logic-analyzer-capture-2026-12-24).
+* **Twelve synchronisation channels CH0–CH11 (J8/J9)** — a set of outputs for firing the test probes
+  and the Rogowski coil ring that watches the installation during a discharge, plus diagnostics.
   Each channel has Enable, a signed delay relative to the cathode leg A start (from −500 µs up to
   period + 500 µs) and a width. Implemented as 12 identical channels from a single parameterised
   primitive.
