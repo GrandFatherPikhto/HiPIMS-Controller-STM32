@@ -134,7 +134,8 @@ the AS bus goes directly to U5, flash WP and HOLD are tied high.
 **The flash is a Winbond part, not Intel EPCS/EPCQ.** Key points:
 
 * **Check the fitted device.** The schematic lists W25Q128JVS (16 MiB), but the tested board
-  carries **W25Q32JVSSIQ** (ID `0x16`, 4 MiB). Use the **EPCQ32A** profile and **ASx1** for it. The
+  carries **W25Q32JVSSIQ** (Quartus silicon ID `0x16`, JEDEC `ef4016`, 4 MiB). Use the **EPCQ32A**
+  profile and **ASx1** for it. The
   EPCQ128A profile applies only to the 16 MiB variant and has not been verified on this board.
 * **Disabling the ID check for FPGA boot is mandatory.** In the GUI: File → Convert Programming
   Files → **Advanced…** → **Disable EPCS/EPCQ ID check**. The checkbox is stored in the image and

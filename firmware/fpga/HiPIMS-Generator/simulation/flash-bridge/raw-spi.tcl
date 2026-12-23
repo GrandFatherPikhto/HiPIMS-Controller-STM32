@@ -37,9 +37,18 @@ proc write_enable {} {
     spi {6}
     if {!([status] & 2)} { error "Winbond did not set WEL" }
 }
-proc identify {} {
+proc jedec_id {} {
     set id [binary format c* [lrange [spi {159 0 0 0}] 1 end]]
-    set idHex [binary encode hex $id]
+    return [string tolower [binary encode hex $id]]
+}
+# Read Unique ID (4Bh): 4 dummy bytes, then 8 UID bytes.
+proc read_uid {} {
+    set rx [spi [concat 75 [lrepeat 12 0]]]
+    return [string tolower [binary encode hex [binary format c* [lrange $rx 5 end]]]]
+}
+proc identify {} {
+    set idHex [jedec_id]
     puts "JEDEC=$idHex SR1=[status] SR2=[lindex [spi {53 0}] 1]"
-    if {$idHex ne "ef4015"} { error "Unexpected Winbond JEDEC ID $idHex" }
+    # Winbond: W25Q16 = ef4015 (2 MiB), W25Q32 = ef4016 (4 MiB).
+    if {$idHex ne "ef4016"} { error "Unexpected Winbond JEDEC ID $idHex (expected ef4016 for W25Q32)" }
 }

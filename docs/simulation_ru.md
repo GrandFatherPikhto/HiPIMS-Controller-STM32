@@ -42,7 +42,7 @@
 | `stm32-boot-failure/` | логи OpenOCD/CMSIS-DAP и снимки (`registers.log`, `samples.log`, `spi-counters.log`, `flash-app.bin`) |
 | `stm32-hp2/` | копия отдельного PlatformIO-проекта прошивки HP2 и её `build.log` |
 | `menucraft-hp2/` | копия генератора MenuCraft, старое описание меню (`hipims.yaml`) и его вывод в `output/` |
-| `lcd-enable-test/`, `lcd-menu-nav/`, `menucraft-review/` | хостовые проверки меню на ПК: `check.c`, `check.cmd`, копии заголовков/исходников, собранные `check.exe` |
+| `lcd-enable-test/`, `lcd-menu-nav/`, `menucraft-review/` | хостовые проверки меню на ПК: `check.c`, `check.cmd`, обновляемые снимки заголовков (генерирует `update-host-headers.cmd`), собранные `check.exe` |
 | `quartus-build.log`, `lcd-menu-build.log` | логи сборки ПЛИС и STM32 (оба скопированы из других рабочих мест) |
 
 ## 3. Как работать
@@ -92,17 +92,18 @@ $files = @(
 
 ### 3.2. Хостовые проверки меню (без платы)
 
-`lcd-menu-nav/check.cmd` и `lcd-enable-test/check.cmd` собирают `check.c` компилятором MSVC
-(`cl`) из Visual Studio и запускают `check.exe`; `menucraft-review/check.cmd` делает то же на
-своём локальном снимке. Путь к `vcvars64.bat` в `check.cmd` жёстко задан
+`lcd-menu-nav/check.cmd`, `lcd-enable-test/check.cmd` и `menucraft-review/check.cmd` собирают
+`check.c` компилятором MSVC (`cl`) из Visual Studio и запускают `check.exe`. Путь к
+`vcvars64.bat` в `check.cmd` жёстко задан
 (`C:\Program Files\Microsoft Visual Studio\18\Community\...`) — при другой установке поправьте.
 
 В сгенерированных заголовках меню есть пустые структуры-заглушки (`typedef struct ... {}`),
 которые MSVC в режиме C не принимает (C2016). Поэтому `update-host-headers.cmd` копирует
 актуальные заголовки из `firmware/STM32F103C8T6/LCD_Menu/src/menu/include` в
-`lcd-menu-nav/include` и `lcd-enable-test/menu-include` и добавляет `char unused;` в две такие
-структуры; `check.cmd` вызывает его перед сборкой, так что снимки не расходятся с деревом
-прошивки.
+`lcd-menu-nav/include`, `lcd-enable-test/menu-include` и `menucraft-review/include` и добавляет
+`char unused;` в две такие структуры; каждый `check.cmd` вызывает его перед сборкой, так что
+никакие локальные копии заголовков и исходников в git не нужны — в чистом клоне достаточно
+отслеживаемых `check.c`, `check.cmd` и `update-host-headers.cmd`.
 
 * `lcd-menu-nav/` — навигация, возврат по долгому нажатию из веток и направление энкодера
   (`Off → On → Test`, `Period → Leg A → Leg B`). Собирает актуальные
@@ -112,8 +113,9 @@ $files = @(
   `hipims_sync_select()`, а выбранный режим отражается обратно; при отказе переключения меню
   возвращается в Off; смещение периода применяется при записи и загрузке; теги вне диапазона
   игнорируются; старое сохранённое Enable при загрузке отбрасывается.
-* `menucraft-review/` — автономный снимок (локальные копии `menu_navigate.c`, `menu_data_tree.c`,
-  `menu_edit.c` и `include/`) для проверки результата генератора MenuCraft.
+* `menucraft-review/` — поведение сгенерированного C-кода меню: направление обхода, границы
+  списков, INT8_MIN/MAX и циклическое переключение Enable. Тоже собирает актуальные исходники
+  `LCD_Menu/src/menu` с обновлёнными заголовками.
 * Успешная проверка печатает строку `... passed.`. После правок меню достаточно перезапустить
   `check.cmd`: снимок заголовков обновится сам. Плата не нужна.
 
@@ -138,8 +140,11 @@ $files = @(
 3. Запускать сценарии через `quartus_stp`/System Console; они работают с мастером JTAG и
    обращаются к U5 по шине AS. Оба скрипта записи делают резервную копию изменяемого региона в
    `flash-before.bin`: `program-rpd.tcl` всегда создаёт новый файл (`CREAT EXCL`, поэтому старую
-   копию нужно убрать или переименовать), а `raw-program.tcl` создаёт копию сам, если её нет или
-   она не того размера, и переиспользует готовую полную копию.
+   копию нужно убрать или переименовать), а `raw-program.tcl` создаёт копию сам вместе с
+   файлом-меткой `flash-before.bin.meta` (JEDEC ID `ef4016`, уникальный ID микросхемы по 0x4Bh
+   и размер региона). Готовая копия используется повторно только при совпадении метки с текущей
+   микросхемой; иначе скрипт останавливается, так что дамп другой платы того же размера не
+   подхватится.
 4. Результаты экспериментов — в `*.log` и `*.bin` рядом (в git не входят).
 
 Важно: это исследовательский путь. **Проверенная процедура записи U5** (`.jic` под EPCQ32A,

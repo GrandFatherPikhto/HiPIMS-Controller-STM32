@@ -25,16 +25,25 @@ try {
     close $f
     set n [string length $image]
     set end [expr {(($n + 4095) / 4096) * 4096}]
-    if {$n == 0 || $end > 2097152} {error "Invalid image size $n"}
-    # Back up the region about to be changed. The backup is created once and
-    # then reused as the source of the untouched tail bytes, so a rerun after
-    # an interrupted write still preserves the original content. A short or
-    # missing file is (re)created from the flash.
-    set needBackup 1
-    if {[file exists flash-before.bin] && [file size flash-before.bin] == $end} {
-        set needBackup 0
+    if {$n == 0 || $end > 4194304} {error "Invalid image size $n"}
+    # Back up the region about to be changed. The backup is reused as the
+    # source of the untouched tail bytes after an interrupted write, but only
+    # if it belongs to this very flash: flash-before.bin.meta records the
+    # JEDEC ID, the Winbond unique ID (4Bh) and the region size.
+    set meta [format "jedec=%s uid=%s size=%d" [jedec_id] [read_uid] $end]
+    set reuse 0
+    if {[file exists flash-before.bin]} {
+        if {[file exists flash-before.bin.meta] && [file size flash-before.bin] == $end} {
+            set mf [open flash-before.bin.meta r]
+            set saved [string trim [read $mf]]
+            close $mf
+            if {$saved eq $meta} { set reuse 1 }
+        }
+        if {!$reuse} {
+            error "flash-before.bin does not match this flash ($meta); move it away and rerun"
+        }
     }
-    if {$needBackup} {
+    if {!$reuse} {
         puts "Backing up $end bytes to flash-before.bin"
         set f [open flash-before.bin {WRONLY CREAT TRUNC}]
         fconfigure $f -translation binary
@@ -49,6 +58,9 @@ try {
         } finally {
             close $f
         }
+        set mf [open flash-before.bin.meta w]
+        puts $mf $meta
+        close $mf
     }
     set f [open flash-before.bin rb]
     set original [read $f]
