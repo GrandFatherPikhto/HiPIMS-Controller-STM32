@@ -1,0 +1,51 @@
+# Internal working notes / design log -- not published documentation,
+# not tracked here on purpose.
+techdocs/
+
+# Quartus Prime: generated/regenerable build artifacts
+db/
+incremental_db/
+output_files/
+simulation/
+*.qws
+*.qdf
+*.rpt
+*.summary
+*.smsg
+*.done
+*.jdi
+*.jditmp
+*.pin
+*.sld
+*.qarlog
+*.qarreport
+
+# Programming/bitstream files (regenerate from source, don't version binaries)
+*.sof
+*.pof
+*.jam
+*.jbc
+*.svf
+*.rbf
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+*.bak
+*~
+
+# Local VHDL simulator output
+work/
+work-obj*.cf
+transcript
+vsim.wlf
+
+# Override the parent rule so Git includes this file
+!/.gitignore
+
+# PlatformIO, Quartus flash images and build logs
+.pio/
+*.jic
+*.log
+
+AGENTS.md

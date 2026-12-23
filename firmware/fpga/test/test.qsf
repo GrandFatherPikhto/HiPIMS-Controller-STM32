@@ -1,0 +1,20 @@
+set_global_assignment -name FAMILY "Cyclone 10 LP"
+set_global_assignment -name DEVICE 10CL006YE144C8G
+set_global_assignment -name TOP_LEVEL_ENTITY pin_test
+set_global_assignment -name VERILOG_FILE pin_test.v
+set_global_assignment -name SDC_FILE test.sdc
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to *
+set_location_assignment PIN_22 -to clk
+set_location_assignment PIN_42 -to hp0b_ctl
+set_location_assignment PIN_46 -to hp0a_ctl
+set_location_assignment PIN_67 -to hp1b_ctl
+set_location_assignment PIN_70 -to hp1a_ctl
+set_location_assignment PIN_39 -to hp0b_rst
+set_location_assignment PIN_44 -to hp0a_rst
+set_location_assignment PIN_66 -to hp1b_rst
+set_location_assignment PIN_69 -to hp1a_rst
+
+set_global_assignment -name LAST_QUARTUS_VERSION "24.1std.0 Standard Edition"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

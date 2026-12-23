@@ -1,0 +1,2 @@
+source test.qsf
+set_global_assignment -name VERILOG_MACRO "DIAG_STATIC=1"

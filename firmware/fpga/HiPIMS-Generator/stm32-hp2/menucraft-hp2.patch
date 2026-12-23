@@ -1,0 +1,253 @@
+--- a/menu/hipims.yaml
++++ b/menu/hipims.yaml
+@@ -1,7 +1,7 @@
+ # HIPIMS pulse generator menu tree.
+ #
+ # Mirrors the SPI v2 register map of HIPIMS_Generator (spi_regs_pkg.vhd,
+-# NUM_REGS = 36) as consumed by HiPIMS_Menu (STM32F103C8T6, LL-only). Every
++# NUM_REGS = 48) as consumed by LCD_Menu (STM32F103C8T6, LL-only). Every
+ # leaf below that carries a `# reg = N` comment corresponds 1:1 to that
+ # register address; see D:\Projects\PlatformIO\HiPIMS_Menu\README.md for the
+ # full protocol description.
+@@ -29,7 +29,7 @@
+   default_control: position
+   default_branch_navigate: cyclic
+   root_navigate: cyclic
+-  output_directory: "D:/Projects/PlatformIO/HiPIMS_Menu/src/menu"
++  output_directory: "D:/Projects/KiCad/HiPIMS/HiPiMS-Controller-STM32-v099/firmware/STM32F103C8T6/LCD_Menu/src/menu"
+   include_files:
+   - hipims_spi.h
+   wrap_by_name_functions: true
+@@ -40,21 +40,11 @@
+   title: Enable
+   type: string
+   role: fixed
+-  values: ['Off', 'On']
++  values: ['Off', 'On', 'Test']
+   default_idx: 0
+   navigate: cyclic
+   tag: 0
+-  event_cb: hipims_on_value_changed   # reg = 0 (REG_ENABLE)
+-
+-- id: start
+-  title: Start
+-  type: string
+-  role: fixed
+-  values: ['Off', 'On']
+-  default_idx: 0
+-  navigate: cyclic
+-  tag: 1
+-  event_cb: hipims_on_value_changed    # reg = 1 (REG_START)
++  event_cb: hipims_on_value_changed   # handles REG_ENABLE and REG_TEST
+ 
+ - id: options
+   title: Options
+@@ -62,13 +52,13 @@
+   items:
+ 
+   - id: period
+-    title: Period
++    title: Period (>=1ms)
+     type: dword
+     role: factor
+     draw_value_cb: hipims_draw_time_value_cb
+-    default: 0
+-    min: 0
+-    max: 8338607        # MAX_PERIOD_CYCLES (2^23-1 minus pre/post margin)
++    default: 500000     # 10000us total
++    min: 50000          # Both 500us margins
++    max: 8388607        # Maximum full period in FPGA clocks
+     factors: [50, 500, 5000, 50000]
+     tag: 2
+     event_cb: hipims_on_value_changed # reg = 2 (REG_PERIOD)
+@@ -403,8 +393,148 @@
+       tag: 30
+       event_cb: hipims_on_value_changed  # reg = 30
+ 
++  - id: channel_8
++    title: Channel 8
++    items:
++    - id: ch8_enable
++      title: Enable
++      type: string
++      role: fixed
++      values: ['Off', 'On']
++      default_idx: 0
++      navigate: cyclic
++      tag: 36
++      event_cb: hipims_on_value_changed # reg = 36
++    - id: ch8_delay
++      title: Delay
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: -25000
++      max: 8413607
++      factors: [50, 500, 5000, 50000]
++      tag: 37
++      event_cb: hipims_on_value_changed  # reg = 37
++    - id: ch8_width
++      title: Width
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: 0
++      max: 8388607
++      factors: [50, 500, 5000, 50000]
++      tag: 38
++      event_cb: hipims_on_value_changed  # reg = 38
++
++  - id: channel_9
++    title: Channel 9
++    items:
++    - id: ch9_enable
++      title: Enable
++      type: string
++      role: fixed
++      values: ['Off', 'On']
++      default_idx: 0
++      navigate: cyclic
++      tag: 39
++      event_cb: hipims_on_value_changed # reg = 39
++    - id: ch9_delay
++      title: Delay
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: -25000
++      max: 8413607
++      factors: [50, 500, 5000, 50000]
++      tag: 40
++      event_cb: hipims_on_value_changed  # reg = 40
++    - id: ch9_width
++      title: Width
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: 0
++      max: 8388607
++      factors: [50, 500, 5000, 50000]
++      tag: 41
++      event_cb: hipims_on_value_changed  # reg = 41
++
++  - id: channel_10
++    title: Channel 10
++    items:
++    - id: ch10_enable
++      title: Enable
++      type: string
++      role: fixed
++      values: ['Off', 'On']
++      default_idx: 0
++      navigate: cyclic
++      tag: 42
++      event_cb: hipims_on_value_changed # reg = 42
++    - id: ch10_delay
++      title: Delay
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: -25000
++      max: 8413607
++      factors: [50, 500, 5000, 50000]
++      tag: 43
++      event_cb: hipims_on_value_changed  # reg = 43
++    - id: ch10_width
++      title: Width
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: 0
++      max: 8388607
++      factors: [50, 500, 5000, 50000]
++      tag: 44
++      event_cb: hipims_on_value_changed  # reg = 44
++
++  - id: channel_11
++    title: Channel 11
++    items:
++    - id: ch11_enable
++      title: Enable
++      type: string
++      role: fixed
++      values: ['Off', 'On']
++      default_idx: 0
++      navigate: cyclic
++      tag: 45
++      event_cb: hipims_on_value_changed # reg = 45
++    - id: ch11_delay
++      title: Delay
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: -25000
++      max: 8413607
++      factors: [50, 500, 5000, 50000]
++      tag: 46
++      event_cb: hipims_on_value_changed  # reg = 46
++    - id: ch11_width
++      title: Width
++      type: dword
++      role: factor
++      draw_value_cb: hipims_draw_time_value_cb
++      default: 0
++      min: 0
++      max: 8388607
++      factors: [50, 500, 5000, 50000]
++      tag: 47
++      event_cb: hipims_on_value_changed  # reg = 47
++
+   - id: anode
+-    title: Anode
++    title: HP2 - Anode
+     items:
+     - id: anode_enable
+       title: Enable
+--- a/templates/navigate.c.jinja
++++ b/templates/navigate.c.jinja
+@@ -51,18 +51,17 @@
+     if (ctx == NULL || id >= MENU_ID_COUNT)
+         return;
+ 
+-    if (ctx->nodes[id].child == MENU_ID_COUNT) {
+-        if (ctx->state == MENU_STATE_EDIT) {
+-            ctx->state = MENU_STATE_NAVIGATION;
+-            ctx->dirty = true;
+-            if(ctx->configs[id].event_cb != NULL) {
+-                ctx->configs[id].event_cb(ctx, id, MENU_EVENT_STOP_EDIT);
+-            }
+-        } else if (ctx->state == MENU_STATE_NAVIGATION) {
+-            menu_id_t target_id = ctx->nodes[id].parent;
+-            if (target_id != MENU_ID_COUNT)
+-                menu_navigate_go_to(ctx, target_id);
++    if (ctx->state == MENU_STATE_EDIT) {
++        ctx->state = MENU_STATE_NAVIGATION;
++        ctx->dirty = true;
++        if (ctx->configs[id].event_cb != NULL) {
++            ctx->configs[id].event_cb(ctx, id, MENU_EVENT_STOP_EDIT);
+         }
++    } else if (ctx->state == MENU_STATE_NAVIGATION) {
++        menu_id_t parent = ctx->nodes[id].parent;
++        // The synthetic root links the top-level items and has no screen.
++        if (parent != MENU_ID_ROOT && parent != MENU_ID_COUNT)
++            menu_navigate_go_to(ctx, parent);
+     }
+ }
+ 
+--- a/templates/handle.c.jinja
++++ b/templates/handle.c.jinja
+@@ -53,7 +53,6 @@
+ 
+ void menu_reset(void) {
+     // Пока не реализовано. Сброс к начальным значениям
+-    menu_context_t *ctx = menu_data_get_context();
+ }
+ 
+ void menu_update(void) {
