@@ -64,24 +64,29 @@ interface and configuration storage live on an STM32F103C8 (U4). Both run their 
 Input is **+5 V on J1** (JST VH, 1 = +5 V, 2 = GND). There is no reverse-polarity protection; the
 connector is keyed.
 
-```text
-J1 +5V_DIRTY ─ C9 100 µF ─ FB4 ─ +5V ─┬─ U2 AMS1117-3.3 ─ +3V3_DIRTY ─ FB1 ─ +3V3 ─┬─ FB10 ─ VCCIO FPGA
-                                      │                                           ├─ FB6 ─ VDD MCU
-                                      │                                           ├─ FB5 ─ VDDA MCU
-                                      │                                           ├─ R26 2.2 Ω ─ flash U5
-                                      │                                           └─ R19 2.2 Ω ─ oscillator Y3
-                                      ├─ U1 AMS1117-1.2 ─ +1V2_DIRTY ─ FB2 ─ +1V2 ─┬─ FB7 ─ VCCINT
-                                      │                                           └─ FB8 ─ VCCD_PLL
-                                      ├─ U3 LM317 (R3 = R4 = 240 Ω) ─ +2V5_DIRTY ─ FB3 ─ +2V5 ─ FB9 ─ VCCA
-                                      ├─ J5 (LCD), J6 (encoder)
-                                      └─ LED D6
+```mermaid
+flowchart LR
+    J1[J1 +5V_DIRTY] --> C9[C9 100 µF] --> FB4[FB4] --> P5V[+5V]
+    P5V --> U2[U2 AMS1117-3.3] --> D3V3[+3V3_DIRTY] --> FB1[FB1] --> P3V3[+3V3]
+    P3V3 --> FB10[FB10] --> VCCIO[VCCIO FPGA]
+    P3V3 --> FB6[FB6] --> VDD[VDD MCU]
+    P3V3 --> FB5[FB5] --> VDDA[VDDA MCU]
+    P3V3 --> R26[R26 2.2 Ω] --> U5[flash U5]
+    P3V3 --> R19[R19 2.2 Ω] --> Y3[oscillator Y3]
+    P5V --> U1[U1 AMS1117-1.2] --> D1V2[+1V2_DIRTY] --> FB2[FB2] --> P1V2[+1V2]
+    P1V2 --> FB7[FB7] --> VCCINT[VCCINT]
+    P1V2 --> FB8[FB8] --> VCCD[VCCD_PLL]
+    P5V --> U3[U3 LM317] --> D2V5[+2V5_DIRTY] --> FB3[FB3] --> P2V5[+2V5] --> FB9[FB9] --> VCCA[VCCA]
+    P5V --> J5[J5 LCD]
+    P5V --> J6[J6 encoder]
+    P5V --> D6[LED D6]
 ```
 
 * At the AMS1117 inputs: 10 µF + 100 nF at pin 3 (U1: C2/C6, U2: C1/C5).
 * At the AMS1117 outputs: 47 µF tantalum (C3, C4) — it provides the ESR those regulators need for
   stability.
 * The LM317 has D3 (output → input) and D4 (ADJ → output), the usual protection against capacitor
-  discharge.
+  discharge; R3 = R4 = 240 Ω set its 2.5 V output.
 * Power LEDs: D6 blue (+5V), D1 green (+3V3), D5 orange (+2V5), D2 white (+1V2) — see "To verify"
   about D2.
 
