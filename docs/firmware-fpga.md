@@ -81,6 +81,12 @@ flowchart LR
 
 ![Period timing diagram](img/period-timing.svg)
 
+The figure is schematic, not to scale. `REG_ANODE_DELAY` is a signed delay from the leg A start
+and the FPGA does not interlock it with the cathode: the order "cathode first, then anode" is set
+by the operator. Logic-analyser capture at the 10 ms period (2026-12-24): HP0 leg A 200 µs, the
+anode burst starts 20 µs after the cathode pulse ends, duration 120 µs, PWM period 2.02 µs, dead
+time between the anode legs 0.32 µs. See [bench results](hardware-tests.md).
+
 ## 4. Register map
 
 Addresses are 0-based, `NUM_REGS = 48` (addresses 0..47). Enable registers: `1` means on, anything

@@ -31,6 +31,12 @@ Confirmed bench results for the v099 board and the recovery test plan. GHDL simu
   NRST is 3.3 V and the board starts.
 * Programming the STM32 over SWD keeps the settings page; after removing and applying power the
   settings are restored from flash.
+* Logic-analyser capture at the 10 ms period (export `signal/2026-12-24_02-07-50.csv`, kept
+  locally — `*.csv` is git-ignored): HP0 leg A 200 µs; the anode HP1 burst starts 20 µs after the
+  cathode pulse ends, duration 120 µs, PWM period 2.02 µs (`REG_ANODE_PERIOD` = 100), leg pulses
+  0.68–0.70 µs, dead time between the anode legs 0.32 µs. Confirms the intended order "cathode
+  first, then anode"; the FPGA does not interlock it — `REG_ANODE_DELAY` is an independent signed
+  delay from the leg A start.
 
 ## Not yet confirmed on the v3 hardware
 
