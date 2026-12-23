@@ -161,6 +161,15 @@ outputs stay "0" while the FPGA is being configured. These outputs go to the
 6. **On the first board**, check with a scope: +5V at the AMS1117 inputs and their outputs at
    power-up and when a hot source is connected. A damped overshoot for 1–2 periods is normal; long
    ringing is cured by 0.5–1 Ω in series with one of the 10 µF capacitors.
+7. **An unpowered SWD probe holds the STM32 in reset.** A debugger plugged into J3 but not powered
+   clamps NRST through its protection diode to about 0.8 V — the V_IL maximum of the STM32F1 NRST
+   pin — so the core stays in reset: the firmware never starts, the menu is missing, and the LCD
+   shows a block row with the backlight on (the PCF8574 powers up with BL = P3 high, and the
+   HD44780 is never initialised). Measured: NRST 3.3 V without the probe, 0.8 V with an unpowered
+   probe. Only about 0.25 mA flows through R9, so this is a clamp on the reset line, not a supply
+   sag. Keep the probe powered, unplug it, or use a 4-wire SWD cable without NRST. A stronger NRST
+   pull-up does not help; an open-drain isolator between J3.4 and NRST is a candidate for the next
+   revision.
 
 ## Firmware
 

@@ -25,6 +25,10 @@ Confirmed bench results for the v099 board and the recovery test plan. GHDL simu
   loss counter grew from 1 to 2 while the reboot counter `R` stayed at 1. After loading the normal
   SRAM configuration `R` grew to 2.
 * After an STM32 software reset, USART printed `LCD AC 45 0A OK`.
+* An unpowered SWD probe left connected to J3 keeps the STM32 in reset: NRST reads 0.8 V instead
+  of 3.3 V, because the probe clamps the line through its protection diode; the menu does not
+  start and the LCD shows a block row with the backlight on. With the probe unplugged or powered
+  NRST is 3.3 V and the board starts.
 * Programming the STM32 over SWD keeps the settings page; after removing and applying power the
   settings are restored from flash.
 
