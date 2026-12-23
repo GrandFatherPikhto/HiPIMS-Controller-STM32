@@ -1,33 +1,33 @@
-# Прошивка ПЛИС (HiPIMS-Generator)
+# FPGA firmware (HiPIMS-Generator)
 
-Язык: **Русский** | [English](firmware-fpga_en.md)
+Language: **English** | [Русский](firmware-fpga_ru.md)
 
-Документ описывает цифровое ядро генератора импульсов на ПЛИС Cyclone 10 LP 10CL006YE144 (IC1):
-тактирование и временную базу, модули RTL, карту SPI-регистров, протокол обмена со STM32,
-аппаратные защиты и порядок сборки/проверки.
+This document describes the digital core of the pulse generator on the Cyclone 10 LP 10CL006YE144
+FPGA (IC1): clocking and time base, RTL modules, the SPI register map and protocol, hardware
+interlocks and the build/verification procedure.
 
-Исходники: [`firmware/fpga/HiPIMS-Generator/`](../firmware/fpga/HiPIMS-Generator). Проект Quartus —
-[`Generator.qpf`](../firmware/fpga/HiPIMS-Generator/Generator.qpf), назначение выводов —
-[`Generator.qsf`](../firmware/fpga/HiPIMS-Generator/Generator.qsf), ограничения —
-[`Generator.sdc`](../firmware/fpga/HiPIMS-Generator/Generator.sdc). Верхний уровень —
+Sources: [`firmware/fpga/HiPIMS-Generator/`](../firmware/fpga/HiPIMS-Generator). Quartus project —
+[`Generator.qpf`](../firmware/fpga/HiPIMS-Generator/Generator.qpf), pin assignments —
+[`Generator.qsf`](../firmware/fpga/HiPIMS-Generator/Generator.qsf), constraints —
+[`Generator.sdc`](../firmware/fpga/HiPIMS-Generator/Generator.sdc). Top level —
 [`rtl/Generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/Generator.vhd).
 
-## 1. Назначение и общая схема
+## 1. Purpose and overview
 
-ПЛИС формирует:
+The FPGA generates:
 
-* катодный импульс (плечи A/B полумоста HP0, разъём J10);
-* пачку ШИМ анодного полумоста (HP1, разъём J11);
-* 12 каналов синхронизации CH0–CH11 (разъёмы J8/J9);
-* сигналы сброса драйверов RST и приём линий аварии FLT обоих HP-каналов.
+* the cathode pulse (HP0 half-bridge legs A/B, connector J10);
+* the anode PWM burst (HP1 half-bridge, connector J11);
+* 12 synchronisation channels CH0–CH11 (connectors J8/J9);
+* driver reset outputs RST and fault inputs FLT for both HP channels.
 
-Конфигурация приходит от STM32 по SPI1: 32-битные регистры, значения — «сырые» такты 50 МГц
-(1 такт = 20 нс). ПЛИС ничего не пересчитывает в микросекунды: перевод в человеческие единицы
-делает STM32.
+Configuration comes from the STM32 over SPI1: 32-bit registers whose values are raw 50 MHz clock
+cycles (1 cycle = 20 ns). The FPGA does not convert anything to microseconds; that is done on the
+STM32 side.
 
 ```text
                     ┌───────────────────────────── Generator (top) ─────────────────────────────┐
- CLK50 (Y3, 50 МГц) │  reset_gen (255 тактов)                                                   │
+ CLK50 (Y3, 50 MHz) │  reset_gen (255 cycles)                                                   │
  SPI_SCK/MOSI/MISO  │  spi_slave_regs ── regs[0..47] ──┬────────────────────────────────────┐  │
  SPI_CS_N ─────────▶│                                 │                                    │  │
  SPI_IRQ ◀──────────│  ('0')                          ▼                                    │  │
@@ -47,249 +47,249 @@
                     └──────────────────────────────────────────────────────────────────────┘  │
 ```
 
-## 2. Тактирование и временная база
+## 2. Clocking and time base
 
-* Тактовая частота — 50 МГц от генератора Y3, вывод `CLK50` назначен на `PIN_22`.
-* Все временные регистры — **сырые такты 50 МГц**, 1 LSB = 20 нс.
-* Разрядность времени `TIME_WIDTH = 23` бита (`pulse_gen_pkg.vhd`): максимум 8 388 607 тактов
-  (≈167.77 мс).
-* Временная база — общий счётчик `time_cnt` с расширенным окном: перед стартом плеча A заложен
-  запас `MARGIN_PRE_CYCLES = 25 000` (500 мкс), после конца периода — `MARGIN_POST_CYCLES = 25 000`
-  (500 мкс). Счётчик считает от 0 до `REG_PERIOD + 50 000 − 1`, то есть полный период =
-  `REG_PERIOD + 50 000` тактов.
-* «Условный ноль» (старт плеча A) — момент `time_cnt = MARGIN_PRE_CYCLES`.
-* Отрицательные задержки не реализуются модульной арифметикой: абсолютное время старта канала
-  считается один раз функцией `resolve_start_time(delay)` как `MARGIN_PRE_CYCLES + delay`. Поэтому
-  задержка канала может быть от −500 мкс до «период + 500 мкс».
-* Предел регистра периода — `MAX_PERIOD_CYCLES = 2^23 − 1 − 50 000 = 8 338 607` тактов: сумма
-  «период + запас + запас» должна помещаться в 23 бита. ПЛИС значение не проверяет — за диапазон
-  отвечает прошивка STM32.
+* Clock: 50 MHz oscillator Y3, `CLK50` is assigned to `PIN_22`.
+* All time registers hold **raw 50 MHz cycles**, 1 LSB = 20 ns.
+* Time width `TIME_WIDTH = 23` bits (`pulse_gen_pkg.vhd`): maximum 8 388 607 cycles (≈167.77 ms).
+* Time base: a shared counter `time_cnt` with an extended window. `MARGIN_PRE_CYCLES = 25 000`
+  (500 µs) is reserved before leg A starts and `MARGIN_POST_CYCLES = 25 000` (500 µs) after the
+  period ends. The counter runs from 0 to `REG_PERIOD + 50 000 − 1`, so the full period is
+  `REG_PERIOD + 50 000` cycles.
+* The "conditional zero" (leg A start) is `time_cnt = MARGIN_PRE_CYCLES`.
+* Negative delays are not implemented with modulo arithmetic: the absolute start time of a channel
+  is computed once by `resolve_start_time(delay)` as `MARGIN_PRE_CYCLES + delay`. A channel delay
+  may therefore range from −500 µs to period + 500 µs.
+* Period register limit: `MAX_PERIOD_CYCLES = 2^23 − 1 − 50 000 = 8 338 607` cycles, so that
+  "period + both margins" fits into 23 bits. The FPGA does not validate the value — the STM32
+  firmware is responsible for the range.
 
-## 3. Модули RTL
+## 3. RTL modules
 
-| Файл | Назначение |
+| File | Purpose |
 | --- | --- |
-| [`reset_gen.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/reset_gen.vhd) | формирование внутреннего сброса после конфигурации (255 тактов CLK50 ≈ 5.1 мкс) |
-| [`spi_slave_regs.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_slave_regs.vhd) | SPI-slave: файл регистров, CRC-8, статусный байт, служебные команды 0xFD–0xFF, маска принятых параметров, watchdog, глитч-фильтры на входах |
-| [`spi_regs_pkg.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_regs_pkg.vhd) | карта регистров (`REG_*`, `NUM_REGS`, `probe_reg_base`) |
-| [`pulse_gen_pkg.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_gen_pkg.vhd) | типы `time_t`/`delay_t`, `TIME_WIDTH`, число каналов, запас `MARGIN_PRE/POST`, `resolve_start_time` |
-| [`pulse_channel.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_channel.vhd) | примитив канала: компараторы старта и конца импульса поверх общего счётчика |
-| [`leg_interlock.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/leg_interlock.vhd) | взаимная блокировка плеч полумоста с гарантированной паузой |
-| [`pulse_generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_generator.vhd) | ядро: счётчик, плечи A/B, 12 каналов CH, анодный канал |
-| [`driver_fault_guard.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/driver_fault_guard.vhd) | защёлка аварии драйвера, выдержка и импульс сброса |
-| [`anode_channel.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/anode_channel.vhd) | анодный канал: окно пачки, ШИМ, dead time, fault/reset |
-| [`Generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/Generator.vhd) | верхний уровень: порты платы, режим Test, формирование `config_valid`/`run_enable` и `drivers_ready`, параметр `WATCHDOG_CYCLES` |
+| [`reset_gen.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/reset_gen.vhd) | internal reset after configuration (255 CLK50 cycles ≈ 5.1 µs) |
+| [`spi_slave_regs.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_slave_regs.vhd) | SPI slave: register file, CRC-8, status byte, service commands 0xFD–0xFF, received-parameter mask, watchdog, input glitch filters |
+| [`spi_regs_pkg.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/spi_regs_pkg.vhd) | register map (`REG_*`, `NUM_REGS`, `probe_reg_base`) |
+| [`pulse_gen_pkg.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_gen_pkg.vhd) | `time_t`/`delay_t` types, `TIME_WIDTH`, channel count, `MARGIN_PRE/POST`, `resolve_start_time` |
+| [`pulse_channel.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_channel.vhd) | channel primitive: start/end comparators on top of the shared counter |
+| [`leg_interlock.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/leg_interlock.vhd) | half-bridge leg interlock with a guaranteed dead time |
+| [`pulse_generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/pulse_generator.vhd) | core: counter, legs A/B, 12 CH channels, anode channel |
+| [`driver_fault_guard.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/driver_fault_guard.vhd) | driver fault latch, cool-down and reset pulse |
+| [`anode_channel.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/anode_channel.vhd) | anode channel: burst window, PWM, dead time, fault/reset |
+| [`Generator.vhd`](../firmware/fpga/HiPIMS-Generator/rtl/Generator.vhd) | top level: board ports, Test mode, `config_valid`/`run_enable`/`drivers_ready`, `WATCHDOG_CYCLES` generic |
 
-### 3.1. Временная диаграмма периода
+### 3.1. Period timing diagram
 
 ```text
-time_cnt:   0 ─── MARGIN_PRE (500 мкс) ── старт плеча A ── ... ── конец периода ── MARGIN_POST (500 мкс)
-                                                        (Reg_Period тактов)
+time_cnt:   0 ─── MARGIN_PRE (500 us) ── leg A start ── ... ── period end ── MARGIN_POST (500 us)
+                                                        (Reg_Period cycles)
 HP0 leg A:  __________________________█████████______________________________
-HP0 leg B:  _______________ (delayed) ████ (не обязательно) _________________ (приоритет A, пауза ≥1 мкс)
-CHi:        ______████___ (задержка от старта A может быть отрицательной) ___
-Anode HP1:  ___________▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒__________________________ (окно: delay + duration)
-                       └─ пачка ШИМ: период — REG_ANODE_PERIOD, скважность 50 %
+HP0 leg B:  _______________ (delayed) ████ (optional) ______________________ (A has priority, gap >= 1 us)
+CHi:        ______████___ (delay from leg A start may be negative) __________
+Anode HP1:  ___________▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒__________________________ (window: delay + duration)
+                       └─ PWM burst: period = REG_ANODE_PERIOD, 50 % duty
 ```
 
-## 4. Карта регистров
+## 4. Register map
 
-Адреса 0-based, всего `NUM_REGS = 48` (адреса 0..47). Для регистров-enable значение `1` — включено,
-любое другое — выключено. Все значения — сырые такты 50 МГц.
+Addresses are 0-based, `NUM_REGS = 48` (addresses 0..47). Enable registers: `1` means on, anything
+else off. All values are raw 50 MHz cycles.
 
-| Адрес | Имя | Тип | Назначение |
+| Address | Name | Type | Purpose |
 | --- | --- | --- | --- |
-| 0 | `REG_ENABLE` | команда | 0 выключает, 1 запускает On, `0x54455354` запускает Test |
-| 1 | `REG_TEST` | команда | режим Test: значение должно быть равно `TEST_COMMAND = 0x54455354`, иначе штатный режим |
-| 2 | `REG_PERIOD` | беззнаковый | период за вычетом запасов 500+500 мкс; полный период = значение + 50 000 тактов |
-| 3 | `REG_LEGA_WIDTH` | беззнаковый | ширина импульса плеча A |
-| 4 | `REG_LEGB_ENABLE` | 0/1 | разрешение плеча B |
-| 5 | `REG_LEGB_DELAY` | знаковый | задержка плеча B относительно старта плеча A |
-| 6 | `REG_LEGB_WIDTH` | беззнаковый | ширина импульса плеча B |
-| 7 + 3i | `CHi_ENABLE` | 0/1 | канал CHi, i = 0..7 |
-| 8 + 3i | `CHi_DELAY` | знаковый | задержка канала CHi относительно старта плеча A |
-| 9 + 3i | `CHi_WIDTH` | беззнаковый | ширина импульса канала CHi |
-| 31 | `REG_ANODE_ENABLE` | 0/1 | разрешение анодного канала |
-| 32 | `REG_ANODE_PERIOD` | беззнаковый | период ШИМ (top-value): реальный период = значение + 1 такт |
-| 33 | `REG_ANODE_DELAY` | знаковый | задержка начала пачки относительно старта плеча A |
-| 34 | `REG_ANODE_DURATION` | беззнаковый | длительность пачки |
-| 35 | `REG_ANODE_DEADTIME` | беззнаковый | добавка к жёсткому полу dead time 300 нс; 0 — допустимое значение; сумма насыщается на 100 мкс |
-| 36 + 3i | `CH(8+i)_ENABLE` | 0/1 | каналы CH8..CH11, i = 0..3 |
-| 37 + 3i | `CH(8+i)_DELAY` | знаковый | задержка |
-| 38 + 3i | `CH(8+i)_WIDTH` | беззнаковый | ширина |
+| 0 | `REG_ENABLE` | command | 0 stops; 1 starts On; `0x54455354` starts Test |
+| 1 | `REG_TEST` | command | Test mode: must equal `TEST_COMMAND = 0x54455354`, otherwise normal mode |
+| 2 | `REG_PERIOD` | unsigned | period minus the 500+500 µs margins; full period = value + 50 000 cycles |
+| 3 | `REG_LEGA_WIDTH` | unsigned | leg A pulse width |
+| 4 | `REG_LEGB_ENABLE` | 0/1 | leg B enable |
+| 5 | `REG_LEGB_DELAY` | signed | leg B delay relative to leg A start |
+| 6 | `REG_LEGB_WIDTH` | unsigned | leg B pulse width |
+| 7 + 3i | `CHi_ENABLE` | 0/1 | channel CHi, i = 0..7 |
+| 8 + 3i | `CHi_DELAY` | signed | CHi delay relative to leg A start |
+| 9 + 3i | `CHi_WIDTH` | unsigned | CHi pulse width |
+| 31 | `REG_ANODE_ENABLE` | 0/1 | anode channel enable |
+| 32 | `REG_ANODE_PERIOD` | unsigned | PWM period (top value): real period = value + 1 cycle |
+| 33 | `REG_ANODE_DELAY` | signed | burst start delay relative to leg A start |
+| 34 | `REG_ANODE_DURATION` | unsigned | burst duration |
+| 35 | `REG_ANODE_DEADTIME` | unsigned | addition on top of the hard 300 ns dead-time floor; 0 is valid; sum saturates at 100 µs |
+| 36 + 3i | `CH(8+i)_ENABLE` | 0/1 | channels CH8..CH11, i = 0..3 |
+| 37 + 3i | `CH(8+i)_DELAY` | signed | delay |
+| 38 + 3i | `CH(8+i)_WIDTH` | unsigned | width |
 
-Примечания:
+Notes:
 
-* Каналы CH0–CH7 занимают адреса 7..30, анодный канал — 31..35, каналы CH8–CH11 — 36..47. Функция
-  `probe_reg_base(channel)` в `spi_regs_pkg.vhd` возвращает базовый адрес тройки для любого из 12
-  каналов.
-* Регистра `REG_START` больше нет: раньше это был отдельный разрешительный выход, в v099 выделенного
-  выхода START нет. Адрес 1 теперь занят `REG_TEST`, и для включения Test требуется специальная
-  команда `0x54455354`, чтобы старые прошивки и сохранённые значения 0/1 не могли случайно выбрать
-  тестовый режим.
-* `SPI_IRQ` в v099 удерживается в нуле: прерывание от ПЛИС к STM32 не используется, STM32 сам
-  опрашивает статус.
-* Знаковые задержки разумно держать в диапазоне −25 000 .. `REG_PERIOD + 25 000`; ПЛИС значение не
-  валидирует (ACK/NACK проверяет только целостность передачи, а не смысл значения).
+* CH0–CH7 occupy addresses 7..30, the anode channel 31..35, CH8–CH11 36..47. The function
+  `probe_reg_base(channel)` in `spi_regs_pkg.vhd` returns the base address of any of the 12
+  channels.
+* `REG_START` no longer exists: it used to be a separate permit output, and v099 has no dedicated
+  START pin. Address 1 now belongs to `REG_TEST`, and Test requires the dedicated command
+  `0x54455354` so that old firmware and stored 0/1 values cannot select Test mode by accident.
+* `SPI_IRQ` is tied low on v099: the interrupt from the FPGA is not used, the STM32 polls the
+  status over SPI.
+* Keep signed delays within −25 000 .. `REG_PERIOD + 25 000`; the FPGA does not validate values
+  (ACK/NACK only checks transmission integrity, not the meaning of the value).
 
-## 5. SPI-протокол (v3)
+## 5. SPI protocol (v3)
 
-STM32 — мастер, ПЛИС — slave. Режим SPI 0 (CPOL = 0, CPHA = 0), MSB first, полный дуплекс.
+STM32 is the master, the FPGA is the slave. SPI mode 0 (CPOL = 0, CPHA = 0), MSB first, full
+duplex.
 
-Один обмен — **7 байт** при `CS_N` в низком уровне:
+One transaction is **7 bytes** while `CS_N` is low:
 
-| Байт | Направление | Содержимое |
+| Byte | Direction | Content |
 | --- | --- | --- |
-| 0 | MOSI | адрес регистра 0..47 или служебной команды 0xFD..0xFF |
-| 1..4 | MOSI | 32-битное знаковое значение, big-endian |
-| 5 | MOSI | CRC-8 по байтам 0..4: полином `0x07`, init `0x00`, без рефлексии входа/выхода, без финального XOR (вариант SMBus PEC) |
-| 6 | MOSI → MISO | мастер шлёт пустышку и одновременно читает статусный байт |
+| 0 | MOSI | register address 0..47 or a service command 0xFD..0xFF |
+| 1..4 | MOSI | 32-bit signed value, big-endian |
+| 5 | MOSI | CRC-8 over bytes 0..4: polynomial `0x07`, init `0x00`, no input/output reflection, no final XOR (SMBus PEC variant) |
+| 6 | MOSI → MISO | master sends a dummy byte and reads the status byte |
 
-Статусный байт (MISO, меняется по спаду SCK, чтобы быть устойчивым к восходящему фронту):
+Status byte (MISO, updated on the falling edge of SCK so it is stable before the master's rising
+edge):
 
-| Бит | Значение |
+| Bit | Meaning |
 | --- | --- |
-| 0 | ACK подтверждает CRC кадра. Принятие команды проверяется следующим опросом |
-| 1 | `fault_a_live` — текущий уровень аварии плеча A анодного канала |
-| 2 | `fault_b_live` — текущий уровень аварии плеча B анодного канала |
-| 3 | `hp0_fault_a_live` — авария плеча A катодного канала |
-| 4 | `hp0_fault_b_live` — авария плеча B катодного канала |
-| 5 | CONFIG_VALID — получены все параметры 2..47 после начала загрузки |
-| 6 | TEST_ACTIVE — выбран стендовый режим |
-| 7 | RUN_ACTIVE — запуск разрешён логикой режима. FLT может отдельно блокировать импульсы |
+| 0 | ACK confirms the frame CRC. Command acceptance is checked by the next poll |
+| 1 | `fault_a_live` — live fault level of anode leg A |
+| 2 | `fault_b_live` — live fault level of anode leg B |
+| 3 | `hp0_fault_a_live` — cathode leg A fault |
+| 4 | `hp0_fault_b_live` — cathode leg B fault |
+| 5 | CONFIG_VALID — all parameters 2..47 have been received after the configuration start |
+| 6 | TEST_ACTIVE — bench mode is selected |
+| 7 | RUN_ACTIVE — the mode logic allows a run. FLT may still block the pulses |
 
-Биты 1..7 отражают состояние **до** исполнения команды. Исключение — ответ на корректный запрос 0xFD.
-ACK (бит 0) означает только совпадение CRC: он не подтверждает ни приём команды, ни пуск генерации.
-Фактический режим подтверждается отдельным опросом (биты 5..7): CONFIG_VALID — загружены все
-46 параметров 2..47, TEST_ACTIVE — выбран Test, RUN_ACTIVE — логика режима разрешила запуск.
-RUN_ACTIVE не гарантирует наличие импульсов: активная авария FLT блокирует выходы канала.
+Bits 1..7 reflect the state **before** the command is executed. The exception is the response to a
+correct 0xFD request. ACK (bit 0) only means the CRC matched: it confirms neither command acceptance
+nor start of generation. The actual mode is confirmed by a separate poll (bits 5..7): CONFIG_VALID
+means all 46 parameters 2..47 are loaded, TEST_ACTIVE means Test is selected, RUN_ACTIVE means the
+mode logic has allowed a run. RUN_ACTIVE does not guarantee pulses: an active FLT fault blocks the
+channel outputs.
 
-### Служебные команды
+### Service commands
 
-* `0xFD, 0` возвращает `0xA5` после сброса до первой команды начала загрузки, затем `0x5B`.
-  После срабатывания watchdog сохраняется `0x5B`. Обе сигнатуры содержат ACK в бите 0.
-* `0xFE, 0x43464731` (CFG1) останавливает генерацию, сбрасывает выбор режима и маску полученных
-  параметров. До этой команды ПЛИС игнорирует параметры. После неё каждый адрес 2..47
-  с верной CRC устанавливает свой бит маски. Дубликаты не заменяют пропуски.
-* `0xFF, 0` читает состояние и перезапускает сторожевой таймер. После CFG1 даётся
-  50 000 000 тактов CLK50 (1 с) до следующего такого кадра. Иные записи параметров и кадры
-  с неверной CRC таймер не продлевают. На границе тайм-аута приоритет у остановки.
-* По тайм-ауту ПЛИС запрещает CTL и CH, удерживает четыре RST_N в нуле, снимает
-  CONFIG_VALID и требует новую загрузку. Watchdog использует CLK50 и не защищает от
-  остановки самого тактового генератора.
-* После CONFIG_VALID мастер задаёт REG_TEST при выключенной генерации, проверяет режим
-  и только затем передаёт соответствующий REG_ENABLE. Ранний или несовместимый пуск
-  не запоминается. CONFIG_VALID проверяет полноту, диапазоны параметров он не проверяет.
+* `0xFD, 0` returns `0xA5` after reset until the first configuration-start command, then `0x5B`.
+  Both signatures have bit 0 (ACK) set.
+* `0xFE, 0x43464731` (CFG1) stops generation and clears the mode selection and the received-parameter
+  mask. Before this command the FPGA ignores parameters. After it, every address 2..47 with a valid
+  CRC sets its mask bit. Duplicates do not fill gaps.
+* `0xFF, 0` reads the state and restarts the watchdog. After CFG1 there are 50 000 000 CLK50 cycles
+  (1 s) until the next such frame. Other parameter writes and frames with a bad CRC do not extend
+  the timer. On the timeout boundary the stop wins.
+* On timeout the FPGA disables CTL and CH, holds all four RST_N low, clears CONFIG_VALID and
+  requires a new configuration. The watchdog uses CLK50 and does not protect against a stopped
+  oscillator.
+* After CONFIG_VALID the master sets REG_TEST while generation is disabled, checks the mode and
+  only then sends the matching REG_ENABLE. An early or inconsistent start is not latched.
+  CONFIG_VALID checks completeness, not parameter ranges.
 
-Особенности, важные для прошивки STM32:
+Points important for the STM32 firmware:
 
-* `CS_N` можно держать низким на несколько 7-байтных единиц подряд; подъём `CS_N` в любой момент
-  сбрасывает счётчик байт кадра. Поэтому после NACK повторять кадр под тем же `CS_N = 0` нельзя —
-  нужен цикл `CS_N high → пауза → CS_N low → все 7 байт заново`.
-* `SCK`, `MOSI` и `CS_N` проходят двойной синхронизатор (метастабильность) и глитч-фильтр:
-  значение принимается только после 4 подряд тактов CLK50 (80 нс). Короткая помеха не пройдёт как
-  фронт, но и пауза `CS_N high` между ретраями должна быть заметно длиннее 80 нс, иначе она сама
-  будет отфильтрована.
-* Кадр с неправильной CRC получает NACK. Неизвестный адрес с верной CRC получает ACK без записи.
+* `CS_N` may stay low across several 7-byte units in a row; pulling it high at any time resets the
+  byte counter. Therefore a NACKed frame must not be retried under the same `CS_N = 0`: use
+  `CS_N high → pause → CS_N low → all 7 bytes again`.
+* `SCK`, `MOSI` and `CS_N` pass a double synchroniser (metastability) and a glitch filter: a value
+  is accepted only after 4 consecutive CLK50 cycles (80 ns). A short spike will not pass as an edge,
+  but the `CS_N high` gap between retries must also be noticeably longer than 80 ns, otherwise the
+  gap itself is filtered out.
+* A frame with a bad CRC gets NACK. An unknown address with a valid CRC gets ACK without a write.
 
-## 6. Защиты и аварийные сигналы
+## 6. Protection and fault signals
 
-### 6.1. Взаимная блокировка плеч (`leg_interlock`)
+### 6.1. Leg interlock (`leg_interlock`)
 
-Модуль гарантирует по построению, что `leg_a_out` и `leg_b_out` никогда не равны 1 одновременно, а
-плечо включается только после того, как другое было выключено не менее `DEAD_TIME_CYCLES` тактов.
-При совпадении запросов приоритет у плеча A.
+By construction the module guarantees that `leg_a_out` and `leg_b_out` are never 1 at the same time,
+and that a leg turns on only after the other one has been off for at least `DEAD_TIME_CYCLES`
+cycles. On a tie leg A has priority.
 
-* Для катодного полумоста (HP0) пауза фиксированная: `DEAD_TIME_CYCLES = 50` тактов = 1 мкс.
-* Для анодного полумоста (HP1) порог задаётся во время работы: `MIN_DEAD_TIME_CYCLES = 15` тактов
-  (300 нс) — жёсткий пол, который нельзя уменьшить из SPI; `REG_ANODE_DEADTIME` добавляется к полу,
-  сумма насыщается на `MAX_DEAD_TIME_CYCLES = 5000` тактов (100 мкс).
+* Cathode half-bridge (HP0): fixed pause, `DEAD_TIME_CYCLES = 50` cycles = 1 µs.
+* Anode half-bridge (HP1): the threshold is set at run time. `MIN_DEAD_TIME_CYCLES = 15` cycles
+  (300 ns) is a hard floor that cannot be reduced over SPI; `REG_ANODE_DEADTIME` is added to the
+  floor and the sum saturates at `MAX_DEAD_TIME_CYCLES = 5000` cycles (100 µs).
 
-### 6.2. Защёлка аварии драйвера (`driver_fault_guard`)
+### 6.2. Driver fault latch (`driver_fault_guard`)
 
-* Линии `FLT_N` активны в нуле; авария = `not (fault_a_n and fault_b_n)`, то есть обрыв кабеля
-  (вход подтянут к земле) тоже читается как авария.
-* После обнаружения аварии при `armed = 1` сигнал `blocked` поднимается и остаётся до снятия
-  защёлки: выходы канала немедленно запрещаются.
-* По истечении `COOL_CYCLES = 5000` тактов (100 мкс) формируется импульс сброса драйверов
-  `driver_reset_n = 0` на `RESET_CYCLES = 100` тактов (2 мкс).
-* Снятие защёлки — только по **фронту 0→1** сигнала `restart` (после того как recovery-счётчик
-  дошёл до конца). Это значит: после аварии надо реально снять и снова поднять `REG_ENABLE`
-  (`0 → 1`). Для HP0 `restart` — это `normal_enable` (`run_enable` без Test), для HP1 — `REG_ENABLE`
-  при выключенном Test (`global_enable and not test_mode`). В режиме Test защёлки обеих пар не
-  снимаются; аварию HP1 можно сбросить при выключенном анодном канале, потому что `restart` не
-  зависит от `anode_enable`.
-* Живые уровни аварии (не защёлкнутые) постоянно выводятся в статусный байт SPI.
+* `FLT_N` lines are active low; fault = `not (fault_a_n and fault_b_n)`, so an unplugged cable
+  (input pulled down) also reads as a fault.
+* When a fault is detected with `armed = 1`, `blocked` rises and stays until the latch is cleared:
+  the channel outputs are inhibited immediately.
+* After `COOL_CYCLES = 5000` cycles (100 µs) a driver reset pulse `driver_reset_n = 0` is produced
+  for `RESET_CYCLES = 100` cycles (2 µs).
+* The latch is cleared only by a **0→1 edge** of `restart` (after the recovery counter has
+  expired). In practice this means `REG_ENABLE` must be really cleared and set again (`0 → 1`).
+  For HP0 `restart` is `normal_enable` (`run_enable` without Test); for HP1 it is `REG_ENABLE` with
+  Test off (`global_enable and not test_mode`). In Test mode the latches of both pairs are not
+  cleared; the HP1 fault can be cleared with the anode channel disabled because `restart` does not
+  depend on `anode_enable`.
+* Live (non-latched) fault levels are continuously reported in the SPI status byte.
 
-### 6.3. Взаимное влияние каналов
+### 6.3. Interaction between channels
 
-В `pulse_generator.vhd`:
+In `pulse_generator.vhd`:
 
 ```text
 probe_enable     = global_enable and (test_mode or not (anode_enable and anode_blocked))
 effective_enable = probe_enable  and (test_mode or not cathode_blocked)
 ```
 
-* Авария **включённого** анодного канала (`anode_enable = 1` и `anode_blocked = 1`) гасит катод и
-  все CH.
-* Выключенный анодный канал (или снятый кабель на HP1, читаемый как авария) катод и CH не
-  блокирует.
-* Авария HP0 (`cathode_blocked`) блокирует только HP0 (плечи A/B); каналы CH продолжают работать,
-  если анодный канал не в аварии. Анодный канал управляется своим `enable` и своей защёлкой.
-* В режиме Test взаимные аварийные блокировки игнорируются (канал проверяется с отключёнными
-  драйверами), но `Enable` и настройки пачек/блокировки плеч действуют.
+* A fault of the **enabled** anode channel (`anode_enable = 1` and `anode_blocked = 1`) disables the
+  cathode and all CH channels.
+* A disabled anode channel (or an unplugged HP1 cable, which reads as a fault) does not block the
+  cathode and CH channels.
+* An HP0 fault (`cathode_blocked`) blocks only HP0 (legs A/B); CH channels keep working unless the
+  anode channel is faulted. The anode channel is controlled by its own `enable` and its own latch.
+* In Test mode the cross-channel fault interlocks are ignored (the channel is checked with the
+  drivers disconnected), but `Enable`, burst settings and the leg interlock still apply.
 
-## 7. Режим Test
+## 7. Test mode
 
-Предназначен для проверки выходов CTL с отсоединёнными драйверами и низким уровнем FLT.
+Intended for checking CTL outputs with the drivers disconnected and FLT low.
 
-* При отключённой генерации записать `0x54455354` в REG_TEST, проверить TEST_ACTIVE,
-  затем записать тот же ключ в REG_ENABLE. При несовпадении запрошенного и выбранного
-  режима генерация блокируется. Для штатного запуска выбирать режим при снятом Enable.
-* В Test все четыре `RST_N` удерживаются в нуле (драйверы в сбросе), CTL-выходы работают.
-* После сброса ПЛИС режим Test выключен.
+* With generation disabled write `0x54455354` to REG_TEST, check TEST_ACTIVE, then write the same
+  key to REG_ENABLE. If the requested and selected modes differ, generation is blocked. For a
+  normal start select the mode with Enable off.
+* In Test all four `RST_N` are held low (drivers in reset); CTL outputs work.
+* After an FPGA reset Test mode is off.
 
-## 8. Сборка и проверка
+## 8. Build and verification
 
-Сборка из каталога `firmware/fpga/HiPIMS-Generator`:
+Build from `firmware/fpga/HiPIMS-Generator`:
 
 ```text
 quartus_sh --flow compile Generator
 ```
 
-Устройство — `10CL006YE144C8G`. Результат — `output_files/Generator.sof` (генерируется, в
-репозиторий не входит). Порядок сборки, загрузки `.sof` по JTAG через J7 и записи флеша U5 —
-в [`firmware-build.md`](firmware-build.md).
+Device: `10CL006YE144C8G`. Result: `output_files/Generator.sof` (generated, not part of the
+repository). Building, loading `.sof` over JTAG via J7 and programming flash U5 are described in
+[`firmware-build.md`](firmware-build.md).
 
-Особенности проекта:
+Project specifics:
 
-* Вывод `PIN_101` используется как CH9, поэтому `nCEO` переведён в режим обычного GPIO.
-* Выводы FLT оставлены с внешними подтяжками платы к нулю — обрыв кабеля читается как авария.
+* `PIN_101` is used as CH9, so `nCEO` is switched to a regular GPIO after configuration.
+* FLT pins keep the board pull-downs, so an unplugged cable reads as a fault.
 
-Проверка:
+Verification:
 
-* **Симуляция.** Тестбенч [`tb/tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd)
-  прогоняется в GHDL в режиме VHDL-2008. Проверяются CRC и прерывание кадра по `CS_N`, оба плеча
-  каждой пары, dead time, каналы CH (включая CH11), аварийный сброс и повторный пуск.
-  В тестбенче watchdog сокращён до 20 мс. Проверяются также неполный набор параметров,
-  сигнатуры загрузки, тайм-аут в обоих режимах и обрыв активного импульса.
-* **Quartus.** Проверяются размещение выводов (fitter) и внутренняя синхронизация `CLK50` (STA).
-* **Стенд.** Проекты проверки и диагностики (`test.qpf`, `diag.qpf`, `probe.qpf`, монитор)
-  описаны в [`fpga-diagnostics.md`](fpga-diagnostics.md). Результаты стендовых испытаний —
-  в [`hardware-tests.md`](hardware-tests.md).
+* **Simulation.** Testbench
+  [`tb/tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) is run in
+  GHDL in VHDL-2008 mode. It checks CRC and frame abort on `CS_N`, both legs of each pair, dead
+  time, CH channels (including CH11), fault reset and restart. The watchdog is shortened to 20 ms
+  in the testbench. Incomplete parameter sets, boot signatures, timeout in both modes and abort of
+  an active pulse are checked as well.
+* **Quartus.** Pin placement (fitter) and internal `CLK50` timing (STA) are checked.
+* **Bench.** The test and monitor projects (`test.qpf`, `diag.qpf`, `probe.qpf`, monitor) are
+  described in [`fpga-diagnostics.md`](fpga-diagnostics.md). Bench results are in
+  [`hardware-tests.md`](hardware-tests.md).
 
-## 9. Ограничения и открытые вопросы
+## 9. Limitations and open questions
 
-* `SPI_IRQ` всегда `0`; прерывание по событиям от ПЛИС не реализовано.
-* ПЛИС не проверяет диапазоны значений регистров: за корректность периода и задержек отвечает
-  прошивка STM32 (и, косвенно, меню).
-* После сброса (255 тактов) ПЛИС ждёт CFG1: регистры, режим и маска принятых параметров
-  сбрасываются. Восстановление режимов: Off остаётся Off; Test восстанавливается с четырьмя
-  RST_N в нуле; On переходит в Off и требует новой команды оператора. Сброс STM32 или полное
-  отключение питания всегда дают Off. См.
-  [алгоритм STM32](firmware-stm32-menu.md#7-связка-меню-с-плис).
-* Рабочая заметка периода переноса на v099 —
-  [`docs/notes/2026-12-09-v099-fpga.md`](notes/2026-12-09-v099-fpga.md). Заметка историческая:
-  часть формулировок (например, про `REG_START`) уже устарела, актуальное состояние — в этом
-  документе.
-* Результаты стендовых испытаний на реальном железе — [`docs/hardware-tests.md`](hardware-tests.md).
+* `SPI_IRQ` is always `0`; event interrupts from the FPGA are not implemented.
+* The FPGA does not validate register ranges: period and delay ranges are the STM32 firmware's
+  responsibility (and, indirectly, the menu's).
+* After reset (255 cycles) the FPGA waits for CFG1: registers, mode and the received-parameter mask
+  are cleared. Mode recovery: Off stays Off; Test is restored with all four RST_N low; On drops to
+  Off and requires a new operator command. An STM32 reset or a full power cycle always gives Off.
+  See the [STM32 algorithm](firmware-stm32-menu.md#7-menu-and-fpga-synchronisation).
+* The historical working note from the v099 bring-up is
+  [`docs/notes/2026-12-09-v099-fpga.md`](notes/2026-12-09-v099-fpga.md). It is historical:
+  some wording (for example about `REG_START`) is outdated, the current state is in this document.
+* Bench results on real hardware: [`docs/hardware-tests.md`](hardware-tests.md).

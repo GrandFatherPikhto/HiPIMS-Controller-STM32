@@ -1,31 +1,31 @@
-# Сборка и прошивка (STM32 и ПЛИС)
+# Building and programming (STM32 and FPGA)
 
-Язык: **Русский** | [English](firmware-build_en.md)
+Language: **English** | [Русский](firmware-build_ru.md)
 
-Единое руководство по сборке и загрузке прошивок HiPIMS-контроллера v099. Команды PowerShell
-выполняются из корня репозитория, если не сказано иное.
+Single guide for building and programming the HiPIMS Controller v099 firmware. PowerShell commands
+are run from the repository root unless stated otherwise.
 
-> **Стендовая безопасность.** Прошивки и диагностические проекты не являются частью контура
-> силовой защиты. На время стендовых работ отключите силовые модули и отсоедините кабели J10/J11
-> (и при необходимости J8/J9). Режим `Test` и тестовые сборки ПЛИС допустимы только на отдельной
-> плате контроллера с отсоединёнными драйверами.
+> **Bench safety.** The firmware and the test projects are not part of the power-stage protection
+> loop. Disconnect the power modules and unplug J10/J11 (and J8/J9 if needed) for bench work.
+> `Test` mode and FPGA test builds are allowed only on a standalone controller board with the
+> drivers disconnected.
 
-**Прошивки ПЛИС и STM32 должны соответствовать друг другу.** Текущая пара реализует SPI v3
-(см. [`firmware-fpga.md`](firmware-fpga.md), раздел 5). Прошивка STM32 старой версии с новой
-ПЛИС (и наоборот) работать не будет.
+**The FPGA and STM32 firmwares must match.** The current pair implements SPI v3 (see
+[`firmware-fpga.md`](firmware-fpga.md), section 5). Old STM32 firmware with new FPGA firmware
+(and vice versa) will not work.
 
-## 1. Что нужно
+## 1. Prerequisites
 
-* PlatformIO, окружение `bluepill_f103c8` (проект `firmware/STM32F103C8T6/LCD_Menu`).
-* Quartus Prime Standard 24.1 (ниже путь `C:\altera\24.1std\quartus\bin64`; если установлено в
-  другое место, поправьте переменную `$quartusBin`).
-* USB-Blaster к J7 (JTAG ПЛИС), CMSIS-DAP или ST-Link к J3 (SWD STM32).
-* Сгенерированные файлы (`output_files/Generator.sof`, `.jic`, `db/` и т. п.) в репозиторий не
-  входят — их нужно собрать самому, см. раздел 2.
+* PlatformIO, environment `bluepill_f103c8` (project `firmware/STM32F103C8T6/LCD_Menu`).
+* Quartus Prime Standard 24.1 (the path below is `C:\altera\24.1std\quartus\bin64`; adjust
+  `$quartusBin` if installed elsewhere).
+* USB-Blaster on J7 (FPGA JTAG), CMSIS-DAP or ST-Link on J3 (STM32 SWD).
+* Generated files (`output_files/Generator.sof`, `.jic`, `db/` etc.) are not part of the repository
+  — build them as shown in section 2.
 
-## 2. Сборка из нуля
+## 2. Building from scratch
 
-ПЛИС (из каталога проекта Quartus):
+FPGA (from the Quartus project directory):
 
 ```powershell
 Push-Location firmware/fpga/HiPIMS-Generator
@@ -36,24 +36,23 @@ try {
 }
 ```
 
-Результат — `firmware/fpga/HiPIMS-Generator/output_files/Generator.sof`. Устройство
-`10CL006YE144C8G`, назначение выводов в `Generator.qsf`, ограничения в `Generator.sdc`.
+Result: `firmware/fpga/HiPIMS-Generator/output_files/Generator.sof`. Device `10CL006YE144C8G`, pin
+assignments in `Generator.qsf`, constraints in `Generator.sdc`.
 
-STM32 (сборка без загрузки):
+STM32 (build only):
 
 ```powershell
 pio run -d firmware/STM32F103C8T6/LCD_Menu -e bluepill_f103c8
 ```
 
-Если `pio` не в `PATH`, используется полный путь:
+If `pio` is not in `PATH`, use the full path:
 `& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe" run -d ... -e bluepill_f103c8`.
 
-## 3. STM32: загрузка через SWD (J3)
+## 3. STM32: programming over SWD (J3)
 
-Подключите программатор к J3 при снятом питании платы, затем подайте питание +5 В на J1 штатным
-способом.
+Connect the programmer to J3 with the board unpowered, then apply +5 V to J1 as usual.
 
-| J3 | Цепь |
+| J3 | Signal |
 | --- | --- |
 | 1 | +3V3 |
 | 2 | SWDIO (PA13) |
@@ -61,54 +60,53 @@ pio run -d firmware/STM32F103C8T6/LCD_Menu -e bluepill_f103c8
 | 4 | NRST |
 | 5 | GND |
 
-* NRST выведен на разъём, поэтому возможен `connect under reset`, даже если прошивка отключила SWD.
-* Если плата питается сама, вывод 3.3 В программатора к J3.1 не подключайте (у клонов ST-Link это
-  выход). Достаточно GND, SWDIO, SWCLK, NRST.
-* Перемычка BOOT0 (J2) снята — запуск из flash.
+* NRST is brought out, so connect-under-reset works even if the firmware disabled SWD.
+* If the board is self-powered, do not connect the programmer 3.3 V to J3.1 (on ST-Link clones it is
+  an output). GND, SWDIO, SWCLK and NRST are enough.
+* BOOT0 jumper (J2) removed — boot from flash.
 
-Загрузка (в окружении задан `upload_protocol = cmsis-dap`):
+Upload (the environment sets `upload_protocol = cmsis-dap`):
 
 ```powershell
 pio run -d firmware/STM32F103C8T6/LCD_Menu -e bluepill_f103c8 -t upload
 ```
 
-Для ST-Link/другого щупа поменяйте `upload_protocol`/`upload_port` в `platformio.ini` или
-запустите OpenOCD/ST-LINK_CLI напрямую. После записи OpenOCD должен вывести `Verified OK` и
-`Resetting Target`. После сброса на LCD появляется меню, работает энкодер.
+For ST-Link or another probe change `upload_protocol`/`upload_port` in `platformio.ini`, or run
+OpenOCD/ST-LINK_CLI directly. After programming OpenOCD should print `Verified OK` and
+`Resetting Target`. After reset the menu appears on the LCD and the encoder works.
 
-**Настройки во flash STM32 сохраняются при прошивке через SWD.** Журнал настроек занимает
-последнюю 1 КБ страницу (`0x0800FC00`), обычная загрузка её не трогает — это проверено на стенде
-v3. Полное стирание чипа (mass erase) настройки удалит. После снятия питания параметры
-восстанавливаются из flash, а режим `Enable` всегда сбрасывается в `Off` (см.
-[`firmware-stm32-menu.md`](firmware-stm32-menu.md), раздел 7).
+**Settings in the STM32 flash survive programming over SWD.** The settings log occupies the last
+1 KB page (`0x0800FC00`) and a normal download does not touch it — verified on the v3 board. A full
+chip erase removes the settings. After a power cycle the parameters are restored from flash, while
+the `Enable` mode always resets to `Off` (see
+[`firmware-stm32-menu.md`](firmware-stm32-menu.md), section 7).
 
-Проверка после записи:
+Post-programming check:
 
-1. На LCD — меню, строка `Enable` со значениями `Off / On / Test`; подтверждение выбора — долгое
-   нажатие энкодера.
-2. Покрутите энкодер: пункты листаются, значения правятся, длинное нажатие подтверждает правку
-   или возвращает на уровень вверх.
-3. `Test` включайте только с отсоединёнными J10/J11.
+1. The LCD shows the menu with the `Enable` item (`Off / On / Test`); a long press confirms the
+   selection.
+2. Rotating the encoder scrolls the items and edits values; a long press confirms an edit or goes
+   back one level.
+3. Enable `Test` only with J10/J11 unplugged.
 
-Запасной путь — **системный загрузчик по UART, разъём J4** (1 GND, 2 TX, 3 GND, 4 RX; линии через
-330 Ω): перемычка J2 установлена (BOOT0 = VDD), BOOT1 (PB2) подтянут к GND, перемычка J2 снята —
-старт из flash. USART1: 115200 8N1. Номер COM-порта зависит от ПК (смотрите в Диспетчере устройств).
+Fallback: the **system bootloader over UART, connector J4** (1 GND, 2 TX, 3 GND, 4 RX; lines through
+330 Ω). Jumper J2 installed (BOOT0 = VDD), BOOT1 (PB2) pulled to GND; J2 removed — boot from flash.
+USART1: 115200 8N1. The COM port number depends on the PC (check Device Manager).
 
-## 4. ПЛИС: временная загрузка .sof по JTAG (без флеша)
+## 4. FPGA: temporary .sof load over JTAG (no flash)
 
-Разъём **J7**, распиновка USB-Blaster: 1 TCK, 2 GND, 3 TDO, 4 VCC (+3V3), 5 TMS, 9 TDI, 10 GND
-(6–8 не подключены). Загрузка идёт в SRAM ПЛИС: флеш U5 не участвует, конфигурация теряется при
-снятии питания или новой загрузке. **J7 не путать с J3**: туда подключается программатор STM32
-(SWD), а не USB-Blaster.
+Connector **J7**, USB-Blaster pinout: 1 TCK, 2 GND, 3 TDO, 4 VCC (+3V3), 5 TMS, 9 TDI, 10 GND
+(6–8 not connected). The load goes into FPGA SRAM: flash U5 is not involved, and the configuration
+is lost at power-off or on the next load. **Do not confuse J7 with J3**: J3 is the STM32 SWD
+connector, not USB-Blaster.
 
-Узнать имя кабеля:
+Find the cable name:
 
 ```powershell
 & "$quartusBin\jtagconfig.exe"
 ```
 
-В цепочке ожидается одна ПЛИС; имя кабеля в проверенной конфигурации — `USB-Blaster [USB-0]`.
-Загрузка:
+One FPGA is expected in the chain; the tested cable name is `USB-Blaster [USB-0]`. Load:
 
 ```powershell
 Push-Location firmware/fpga/HiPIMS-Generator
@@ -120,49 +118,48 @@ try {
 }
 ```
 
-TCK подтянут к GND 4.7 кОм (R15); Intel рекомендует 1 кОм — если JTAG сбоит на длинном кабеле,
-замените R15 на 1 кОм.
+TCK has a 4.7 kΩ pull-down (R15); Intel recommends 1 kΩ — if JTAG is unreliable on a long cable,
+replace R15 with 1 kΩ.
 
-После загрузки STM32 заметит перезагрузку ПЛИС: в заголовке пункта `Errors` увеличится счётчик `R`,
-режим `On` сбросится в `Off` до новой команды оператора (см.
-[`firmware-stm32-menu.md`](firmware-stm32-menu.md), раздел 7).
+After the load the STM32 notices an FPGA reboot: the `R` counter in the `Errors` title increments and
+`On` drops to `Off` until the operator issues a new command (see
+[`firmware-stm32-menu.md`](firmware-stm32-menu.md), section 7).
 
-## 5. ПЛИС: запись U5 для загрузки при включении питания
+## 5. FPGA: programming U5 for power-on configuration
 
-Схема конфигурации — **AS ×1, стандартный POR, 3.3 В**: MSEL[2:0] = 010 (MSEL1 на VCCA, MSEL0 и
-MSEL2 на GND), nCE на GND, nCONFIG/nSTATUS/CONF_DONE подтянуты 10 кОм к +3V3_VCCIO, шина AS
-напрямую к U5, WP и HOLD флеша в «1».
+The configuration scheme is **AS ×1, standard POR, 3.3 V**: MSEL[2:0] = 010 (MSEL1 to VCCA, MSEL0
+and MSEL2 to GND), nCE tied to GND, nCONFIG/nSTATUS/CONF_DONE pulled up with 10 kΩ to +3V3_VCCIO,
+the AS bus goes directly to U5, flash WP and HOLD are tied high.
 
-**Флеш — Winbond, а не Intel EPCS/EPCQ.** Существенно:
+**The flash is a Winbond part, not Intel EPCS/EPCQ.** Key points:
 
-* **Сверьте установленную микросхему.** В схеме указана W25Q128JVS (16 МиБ), но на проверенной
-  плате стоит **W25Q32JVSSIQ** (ID `0x16`, 4 МиБ). Для неё используется профиль **EPCQ32A** и
-  режим **ASx1**. Профиль EPCQ128A относится только к варианту на 16 МиБ и на этой плате не
-  проверен.
-* **Отключение проверки ID при загрузке ПЛИС обязательно.** В GUI: File → Convert Programming
-  Files → **Advanced…** → **Disable EPCS/EPCQ ID check**. Галка записывается в сам файл и
-  отключает проверку ID, которую ПЛИС делает при загрузке с флеша; без неё Cyclone может не
-  загрузиться с W25Q даже при верных данных. Для `quartus_cpf` то же самое задаётся строкой
-  `PGMIO_IGNORE_EPCS_ID_CHECK=1` в локальном `quartus.ini` (см. команды ниже).
-* **Programmer проверяет ID сам.** Отключение проверки при загрузке ПЛИС не отключает проверку ID,
-  которую делает Quartus Programmer при записи. Для проверенной платы ожидается `silicon ID is
+* **Check the fitted device.** The schematic lists W25Q128JVS (16 MiB), but the tested board
+  carries **W25Q32JVSSIQ** (ID `0x16`, 4 MiB). Use the **EPCQ32A** profile and **ASx1** for it. The
+  EPCQ128A profile applies only to the 16 MiB variant and has not been verified on this board.
+* **Disabling the ID check for FPGA boot is mandatory.** In the GUI: File → Convert Programming
+  Files → **Advanced…** → **Disable EPCS/EPCQ ID check**. The checkbox is stored in the image and
+  disables the ID check the FPGA performs when booting from flash; without it a Cyclone may fail to
+  configure from a W25Q even with correct data. For `quartus_cpf` the equivalent is
+  `PGMIO_IGNORE_EPCS_ID_CHECK=1` in a local `quartus.ini` (see the commands below).
+* **The Programmer checks the ID itself.** Disabling the boot-time check does not disable the ID
+  check performed by Quartus Programmer when writing. The tested board reports `silicon ID is
   0x16`.
 
-Генерация `.jic` (PowerShell, из корня репозитория):
+Generating the `.jic` (PowerShell, from the repository root):
 
 ```powershell
 $quartusBin = 'C:\altera\24.1std\quartus\bin64'
 Push-Location firmware/fpga/HiPIMS-Generator
 try {
     $sof = (Resolve-Path 'output_files/Generator.sof').Path
-    $jic = Join-Path (Resolve-Path 'output_files').Path 'Generator-v099-EPCQ32A.jic'
+    $jic = Join-Path (Resolve-Path 'output_files').Path 'Generator-v099-SPIv3-EPCQ32A.jic'
     $convertDir = (New-Item -ItemType Directory -Force 'output_files/jic-convert').FullName
     Set-Content (Join-Path $convertDir 'quartus.ini') 'PGMIO_IGNORE_EPCS_ID_CHECK=1' -Encoding ascii
 
     Push-Location $convertDir
     try {
         & "$quartusBin\quartus_cpf.exe" -c -d EPCQ32A -s 10CL006YE144 -m ASx1 $sof $jic
-        if ($LASTEXITCODE -ne 0) { throw 'Quartus не создал JIC' }
+        if ($LASTEXITCODE -ne 0) { throw 'Quartus did not create the JIC' }
     } finally {
         Pop-Location
     }
@@ -171,61 +168,63 @@ try {
 }
 ```
 
-После изменений RTL `.jic` нужно пересоздать из нового `.sof`.
+The current SPI v3 image is `Generator-v099-SPIv3-EPCQ32A.jic`; a `.jic` with the older name
+(without `SPIv3`) belongs to the previous firmware revision and must not be used with the current
+pair. Recreate the `.jic` from the new `.sof` after every RTL change.
 
-Запись флеша и проверка CRC:
+Programming the flash and verifying the CRC:
 
 ```powershell
 Push-Location firmware/fpga/HiPIMS-Generator
 try {
     & "$quartusBin\quartus_pgm.exe" -c 'USB-Blaster [USB-0]' -m JTAG `
-        -o 'ipv;output_files/Generator-v099-EPCQ32A.jic@1'
+        -o 'ipv;output_files/Generator-v099-SPIv3-EPCQ32A.jic@1'
 } finally {
     Pop-Location
 }
 ```
 
-В логе проверенной записи должны быть строки `silicon ID is 0x16`, `Programming device(s)`,
-`Performing CRC verification` и `Successfully performed operation(s)`.
+The log of a successful write contains `silicon ID is 0x16`, `Programming device(s)`,
+`Performing CRC verification` and `Successfully performed operation(s)`.
 
-Проверка после снятия питания:
+Checks after a power cycle:
 
-1. Выключите и снова включите питание платы.
-2. Убедитесь, что CONF_DONE поднялся, а ПЛИС отвечает по SPI **до** любой новой загрузки по JTAG:
-   с прошивкой STM32 v3 в пункте `Errors` не должно быть символа `!` (синхронизация установлена).
-3. Счётчик `R` после включения питания не должен расти от каждой загрузки; режим — `Off`.
-4. Настройки периода и каналов, сохранённые ранее, должны остаться на месте.
+1. Power the board off and on again.
+2. Make sure CONF_DONE rises and the FPGA answers over SPI **before** any new JTAG load: with STM32
+   v3 firmware the `Errors` item must not show `!` (synchronisation is established).
+3. The `R` counter must not grow on every power-up; the mode is `Off`.
+4. Previously saved period and channel settings must remain in place.
 
-Если ПЛИС не сконфигурировалась после включения: сверьте профиль `.jic` с маркировкой U5, проверьте
-+3,3 В на выводе 8 U5 и пайку R26 (2.2 Ом в цепи питания флеша).
+If the FPGA does not configure at power-up: match the `.jic` profile to the U5 marking, check
++3.3 V on U5 pin 8 and the R26 solder joint (2.2 Ω in the flash supply).
 
-### Если Quartus Programmer выдаёт Failed
+### If Quartus Programmer reports Failed
 
-* **209031, expected 2 device(s) but found 1.** В GUI оставьте один экземпляр ПЛИС с вложенной
-  строкой `.jic` (отдельная строка `Generator.sof` добавляет лишнее устройство в цепочку). На
-  вложенной строке флеша отметьте **Program/Configure** и **Verify**.
-* **209025, Can't recognize silicon ID.** Сверьте маркировку U5 и профиль образа (`EPCQ32A` для
-  W25Q32JV). Проверьте +3,3 В на выводе 8 U5 и пайку R26.
+* **209031, expected 2 device(s) but found 1.** In the GUI keep a single FPGA instance with the
+  `.jic` as a nested row (a separate `Generator.sof` row adds an extra device to the chain). On the
+  nested flash row enable **Program/Configure** and **Verify**.
+* **209025, Can't recognize silicon ID.** Match the U5 marking and image profile (`EPCQ32A` for
+  W25Q32JV). Check +3.3 V on U5 pin 8 and the R26 solder joint.
 
-## 6. Запасной путь: запись U5 внешним программатором (клипса)
+## 6. Fallback: programming U5 with an external programmer (clip)
 
-Если Quartus Programmer не берёт флеш, U5 пишется внешним SPI-программатором.
+If Quartus Programmer refuses the flash, program U5 with an external SPI programmer.
 
-* **Клипса SOIC-8 208 mil** прямо на U5 (корпус 5.3 мм).
-* **ПЛИС держите в сбросе:** CL_NCONFIG в «0» на всё время записи, тогда ПЛИС не выходит на шину
-  AS. Отдельной площадки сейчас нет — только подтяжка R22; при доработке платы стоит добавить
-  площадку CL_NCONFIG рядом с GND. (Поведение шины AS при nCONFIG = 0 и nCE = GND — сверить с
-  Cyclone 10 LP Handbook, раздел AS-программирования.)
-* **Питание — от платы**, VCC программатора не подключайте: иначе через R26 (2.2 Ом) он кормит
-  всю шину +3V3 вместе с ПЛИС.
-* **Логика программатора — 3.3 В.** Дешёвый CH341A «из коробки» даёт 5 В на SPI — нужна доработка
-  на 3.3 В или другой программатор (FT2232H, Raspberry Pi, Bus Pirate).
-* **Файл — `.rpd`**, а не `.jic`: Convert Programming Files, профиль установленной U5 (EPCQ32A),
-  Active Serial, с галкой Disable EPCS/EPCQ ID check. Писать с адреса 0 (flashrom, ch341prog).
-  В `.rpd` биты уже в порядке AS.
-* После записи отпустите CL_NCONFIG или передёрните питание → CONF_DONE должен подняться.
+* **SOIC-8 208 mil clip** directly on U5 (5.3 mm body).
+* **Hold the FPGA in reset:** keep CL_NCONFIG at "0" during the whole write so the FPGA does not
+  drive the AS bus. There is no dedicated pad yet — only pull-up R22; add a CL_NCONFIG pad next to
+  GND in the next board revision. (Check the AS bus behaviour with nCONFIG = 0 and nCE = GND
+  against the Cyclone 10 LP Handbook, AS configuration section.)
+* **Power the flash from the board**, do not connect the programmer VCC: through R26 (2.2 Ω) it
+  would feed the whole +3V3 rail together with the FPGA.
+* **Programmer logic must be 3.3 V.** A cheap CH341A outputs 5 V on SPI out of the box — it needs a
+  3.3 V modification or another programmer (FT2232H, Raspberry Pi, Bus Pirate).
+* **The file is `.rpd`, not `.jic`:** Convert Programming Files, the profile of the fitted U5
+  (EPCQ32A), Active Serial, with "Disable EPCS/EPCQ ID check". Write it from address 0 (flashrom,
+  ch341prog). In `.rpd` the bits are already in AS order.
+* After the write release CL_NCONFIG or cycle power → CONF_DONE must rise.
 
-## 7. Диагностика ПЛИС на стенде
+## 7. FPGA diagnostics on the bench
 
-Проекты проверки (pin test, diag, probe, monitor) и порядок их запуска описаны в
+Test projects (pin test, diag, probe, monitor) and how to run them are described in
 [`fpga-diagnostics.md`](fpga-diagnostics.md).

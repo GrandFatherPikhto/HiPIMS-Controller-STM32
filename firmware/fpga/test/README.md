@@ -2,8 +2,8 @@
 
 Описание проектов `test.qpf`, `diag.qpf`, `probe.qpf` и наблюдения за `HiPIMS-Generator`
 перенесено в корневой каталог документации:
-[`docs/fpga-diagnostics.md`](../../../docs/fpga-diagnostics.md)
-([English](../../../docs/fpga-diagnostics_en.md)).
+[`docs/fpga-diagnostics_ru.md`](../../../docs/fpga-diagnostics_ru.md)
+([English](../../../docs/fpga-diagnostics.md)).
 
 Все тестовые сборки предназначены только для отдельной платы контроллера с отсоединёнными
 кабелями J10/J11 и обесточенной силовой частью; они игнорируют FLT и не реализуют защит.

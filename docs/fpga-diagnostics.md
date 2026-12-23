@@ -1,19 +1,19 @@
-# Диагностика ПЛИС на стенде
+# FPGA diagnostics on the bench
 
-Язык: **Русский** | [English](fpga-diagnostics_en.md)
+Language: **English** | [Русский](fpga-diagnostics_ru.md)
 
-Проекты проверки и наблюдения за ПЛИС лежат в `firmware/fpga/test/`. Все они предназначены только
-для отдельной платы контроллера: **обесточьте силовую часть и отсоедините кабели J10 и J11** до
-загрузки. Тестовые сборки игнорируют FLT и не реализуют защит, режим конфигурации из U5 не
-используется (загрузка идёт в SRAM по JTAG через J7). Флеш U5 не записывайте.
+Test and monitor projects for the FPGA live in `firmware/fpga/test/`. All of them are intended only
+for a standalone controller board: **power down the power stage and unplug J10 and J11** before
+loading. Test builds ignore FLT and implement no protections; the U5 configuration image is not used
+(loading goes into SRAM over JTAG via J7). Do not program flash U5.
 
-Команды ниже выполняются из корня репозитория; `quartus_sh`, `quartus_pgm` и `quartus_stp` берутся
-из установленного Quartus (в примерах `$quartusBin` — каталог `bin64`, см.
+The commands below are run from the repository root; `quartus_sh`, `quartus_pgm` and `quartus_stp`
+come from the installed Quartus (in the examples `$quartusBin` is the `bin64` directory, see
 [`firmware-build.md`](firmware-build.md)).
 
-## 1. `test.qpf` — меандр на выводах 42 и 46 (HP0)
+## 1. `test.qpf` — square wave on pins 42 and 46 (HP0)
 
-Сборка и загрузка:
+Build and load:
 
 ```powershell
 Push-Location firmware/fpga/test
@@ -26,15 +26,15 @@ try {
 }
 ```
 
-Оба плеча HP0 переключаются синхронно, все четыре HP.RST и остальные HP.CTL в это время равны нулю.
+Both HP0 legs switch synchronously; all four HP.RST and the remaining HP.CTL stay low.
 
-* При Y3 = 50 МГц (IC1.22) ожидается меандр 1 кГц, 0–3,3 В, по 500 мкс на уровень. Частота выхода
-  равна частоте Y3 / 50 000.
-* Измерять на J10.8 (B) и J10.2 (A) относительно J10.7.
-* Если импульсов нет, проверить IC1.42 (B) и IC1.46 (A) до буферов 74HC14. Если нет и там —
-  проверить тактирование IC1.22 и успешность конфигурации.
+* With Y3 = 50 MHz (IC1.22) expect a 1 kHz square wave, 0–3.3 V, 500 µs per level. The output
+  frequency equals the Y3 frequency / 50 000.
+* Measure at J10.8 (B) and J10.2 (A) relative to J10.7.
+* If there are no pulses, check IC1.42 (B) and IC1.46 (A) before the 74HC14 buffers. If they are
+  silent too, check the IC1.22 clock and the configuration result.
 
-## 2. `diag.qpf` — проверка без зависимости от Y3 на выводе 46
+## 2. `diag.qpf` — check independent of Y3 on pin 46
 
 ```powershell
 Push-Location firmware/fpga/test
@@ -47,13 +47,13 @@ try {
 }
 ```
 
-После загрузки `output_files/diag.sof` на IC1.46 и J10.2 ожидается постоянная единица даже при
-остановленном Y3. IC1.42 и J10.8 по-прежнему дают 1 кГц при тактировании 50 МГц. Тактирование
-можно проверить на R27 с обеих сторон (Y3.3 и IC1.22).
+After loading `output_files/diag.sof`, IC1.46 and J10.2 show a steady high even with Y3 stopped.
+IC1.42 and J10.8 still give 1 kHz when clocked at 50 MHz. The clock can be checked on R27 from both
+sides (Y3.3 and IC1.22).
 
-## 3. `probe.qpf` — диагностика двух банков через JTAG
+## 3. `probe.qpf` — two-bank diagnostics over JTAG
 
-Только на отключённом от силовых плат контроллере.
+Only on a controller disconnected from the power boards.
 
 ```powershell
 Push-Location firmware/fpga/test
@@ -67,14 +67,14 @@ try {
 }
 ```
 
-По умолчанию все CTL низкие. С одной платой и одним программатором скрипт `probe.tcl` перебирает
-`0000`, `0101`, `1010` и оставляет меандр на всех четырёх выходах. Порядок `drive` слева направо —
-IC1.70, 67, 46, 42 (внутренние сигналы до выходных буферов). `ticks` считает полупериоды (2000 в
-секунду при 50 МГц). Все HP.RST удерживаются в нуле.
+All CTL are low by default. With one board and one programmer, `probe.tcl` walks through `0000`,
+`0101`, `1010` and leaves a square wave on all four outputs. The `drive` order from left to right is
+IC1.70, 67, 46, 42 (internal signals before the output buffers). `ticks` counts half-periods (2000
+per second at 50 MHz). All HP.RST are held low.
 
-## 4. Наблюдение за `HiPIMS-Generator`
+## 4. Monitoring `HiPIMS-Generator`
 
-С отсоединёнными драйверами подготовьте копию проекта с монитором и соберите её:
+With the drivers disconnected, prepare a copy of the project with the monitor and build it:
 
 ```powershell
 Push-Location firmware/fpga/test
@@ -94,11 +94,11 @@ try {
 }
 ```
 
-Проект использует RTL соседнего `firmware/fpga/HiPIMS-Generator` и добавляет наблюдение за
-сигналами в копии `Generator.vhd`. После изменений исходного проекта подготовку нужно повторить.
+The project uses the RTL of the neighbouring `firmware/fpga/HiPIMS-Generator` and adds signal
+observation to a copy of `Generator.vhd`. Repeat the preparation after changes in the source project.
 
-`read_monitor.tcl` читает счётчики: `CS` считает спады выбора SPI, `A` и `B` — фронты внутренних
-HP0_A_CTL и HP0_B_CTL по модулю 65536. `request` показывает совпадение REG_TEST с TEST_COMMAND,
-`test` — выбранный режим, `running` — разрешение запуска. Период равен
-(period + 50000) / 50 мкс, ширины равны widthA / 50 и widthB / 50 мкс при 50 МГц. Для повторной
-отправки команды подтвердите Off, затем Test долгим нажатием энкодера.
+`read_monitor.tcl` reads the counters: `CS` counts SPI chip-select falls, `A` and `B` count edges of
+the internal HP0_A_CTL and HP0_B_CTL modulo 65536. `request` shows whether REG_TEST equals
+TEST_COMMAND, `test` is the selected mode, `running` is the run permission. Period is
+(period + 50000) / 50 µs, widths are widthA / 50 and widthB / 50 µs at 50 MHz. To resend the
+command, confirm Off and then Test with a long press of the encoder.

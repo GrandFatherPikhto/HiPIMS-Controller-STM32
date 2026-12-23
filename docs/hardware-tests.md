@@ -1,67 +1,67 @@
-# Испытания на реальном железе (v099)
+# Bench tests on real hardware (v099)
 
-Язык: **Русский** | [English](hardware-tests_en.md)
+Language: **English** | [Русский](hardware-tests_ru.md)
 
-Здесь собраны подтверждённые результаты стендовых испытаний платы v099 и план проверки
-восстановления. Симуляция (GHDL) и хостовый тест `sync_host.c` приведены в конце отдельно и
-стендовыми испытаниями не являются.
+Confirmed bench results for the v099 board and the recovery test plan. GHDL simulation and the host
+`sync_host.c` test are listed separately at the end and are not bench results.
 
-## Стенд
+## Bench setup
 
-* Плата контроллера v099, пара прошивок SPI v3 (STM32 + ПЛИС), флеш U5.
-* Силовые модули и кабели J10/J11 на время испытаний отсоединены. Результаты подтверждают только
-  цифровую часть (STM32, ПЛИС, флеш) и не подтверждают работу силовой части.
-* Драйверы и нагрузки при проверках с `Test` и тестовыми сборками не подключались.
+* Controller board v099, SPI v3 firmware pair (STM32 + FPGA), flash U5.
+* Power modules disconnected and J10/J11 cables unplugged during the tests. The results cover only
+  the digital part (STM32, FPGA, flash) and do not confirm the power stage.
+* Drivers and loads were not connected during `Test` and test-build checks.
 
-## Подтверждено на стенде (2026-12-24, пара прошивок SPI v3)
+## Confirmed on the bench (2026-12-24, SPI v3 firmware pair)
 
-* Записаны STM32 и U5 (образ `.jic`, профиль EPCQ32A, ID `0x16`). Чтение подтвердило образ STM32,
-  сохранность последней страницы настроек и совпадение всех 4 МиБ U5 с образом JIC.
-* В режиме `Off` после двух загрузок ПЛИС через JTAG STM32 восстановил связь и остался в `Off`.
-  Получен статус `0x3F` (`ACK`, флаги FLT всех плеч и `CONFIG_VALID`; при снятых кабелях FLT
-  ожидаемо читаются как авария). По JTAG в диагностической сборке подтверждены период 450 000,
-  ширины 5000 и 10 000 тактов, оба счётчика импульсов HP0 остались нулевыми.
-* Между загрузками ПЛИС ядро STM32 остановлено через SWD на 1,4 с. После продолжения счётчик
-  потерь связи увеличился с 1 до 2, счётчик перезагрузок `R` остался равен 1. После загрузки
-  штатной SRAM-конфигурации `R` вырос до 2.
-* После программного сброса STM32 по USART получено `LCD AC 45 0A OK`.
-* Прошивка STM32 по SWD сохраняет страницу настроек; после снятия и подачи питания настройки
-  восстанавливаются из flash.
+* STM32 and U5 were programmed (U5 image `Generator-v099-SPIv3-EPCQ32A.jic`, EPCQ32A profile,
+  ID `0x16`). Readback confirmed the STM32
+  image, the intact last settings page and that all 4 MiB of U5 match the JIC image.
+* In `Off`, after two FPGA loads over JTAG, the STM32 re-established the link and stayed in `Off`.
+  Status `0x3F` was read (`ACK`, FLT flags of all legs and `CONFIG_VALID`; with unplugged cables
+  FLT reads as a fault as expected). Through JTAG, a diagnostic build confirmed period 450 000,
+  widths 5000 and 10 000 cycles, and both HP0 pulse counters stayed zero.
+* Between the FPGA loads the STM32 core was halted over SWD for 1.4 s. After resuming, the link
+  loss counter grew from 1 to 2 while the reboot counter `R` stayed at 1. After loading the normal
+  SRAM configuration `R` grew to 2.
+* After an STM32 software reset, USART printed `LCD AC 45 0A OK`.
+* Programming the STM32 over SWD keeps the settings page; after removing and applying power the
+  settings are restored from flash.
 
-## Пока не подтверждено на железе v3
+## Not yet confirmed on the v3 hardware
 
-* Длительный холодный старт после полного обесточивания.
-* Восстановление режима `Test` после повторной загрузки ПЛИС без сброса STM32.
-* Блокировка автопуска `On`: после сброса ПЛИС режим должен перейти в `Off` до новой команды
-  оператора.
+* A long cold start after a full power-off.
+* Restoring `Test` after reloading the FPGA without resetting the STM32.
+* The `On` auto-start lock-out: after an FPGA reset the mode must drop to `Off` until a new operator
+  command.
 
-## План проверки SPI v3 на стенде
+## SPI v3 bench test plan
 
-На отдельной плате без силовых модулей и кабелей J10/J11 подключить анализатор к CS_N, SCK, MOSI и
-MISO. Сравнить с [форматом кадров](firmware-fpga.md), раздел 5. Убедиться, что установлены обе
-версии v3. При начальной проверке загружать ПЛИС в SRAM.
+On a standalone board without power modules and with J10/J11 unplugged, connect an analyser to CS_N,
+SCK, MOSI and MISO. Compare against the [frame format](firmware-fpga.md), section 5. Make sure
+both sides run v3. For the initial check load the FPGA into SRAM.
 
-1. При холодном старте проверить `Off`, R0, запись CFG1, всех адресов 2..47 и выбор режима.
-2. В `Test` повторно загрузить `.sof` без сброса STM32. Проверить рост `R` на единицу, возврат CTL
-   и отсутствие высокого уровня на всех RST_N.
-3. В `On` повторить перезагрузку. Проверить `Off` и отсутствие новой команды пуска. При снятых
-   кабелях FLT может дополнительно блокировать импульсы — контролировать бит 7.
-4. Остановить ядро STM32 через SWD более чем на секунду в `Test`. Проверить нулевые CTL, CH и
-   RST_N. После возобновления проверить возврат `Test` без роста `R`. Повторить в `On` и
-   убедиться, что сохранился `Off`.
-5. Сбросить сам STM32 в `Test` и `On`. Оба раза должен установиться `Off`.
+1. On a cold start check `Off`, R0, the CFG1 write, all addresses 2..47 and the mode selection.
+2. In `Test` reload the `.sof` without resetting the STM32. Check that `R` grows by one, CTL return
+   low and no RST_N goes high.
+3. In `On` repeat the reload. Check `Off` and that no new start command appears. With cables
+   unplugged FLT may additionally block pulses — watch bit 7.
+4. Halt the STM32 core over SWD for more than a second in `Test`. Check that CTL, CH and RST_N are
+   all low. After resuming check that `Test` returns without growing `R`. Repeat in `On` and make
+   sure `Off` remains.
+5. Reset the STM32 itself in `Test` and in `On`. Both times `Off` must be set.
 
-## Симуляция и хостовые тесты (отдельно от стенда)
+## Simulation and host tests (separate from the bench)
 
-Эти проверки не требуют платы и не заменяют стендовые результаты:
+These checks need no board and do not replace bench results:
 
-* **GHDL.** Тестбенч
-  [`tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd)
-  (VHDL-2008, watchdog в тестбенче сокращён до 20 мс). Проверяются CRC и прерывание кадра по
-  `CS_N`, оба плеча, dead time, CH11, аварийный сброс и повторный пуск, неполный набор
-  параметров, сигнатуры загрузки, тайм-аут в обоих режимах и обрыв активного импульса.
-* **Хостовый тест синхронизации.** `src/hipims_sync.c` + `test/sync_host.c` с подменой SPI и
-  хранилища (сборка — в
-  [`firmware-stm32-menu.md`](firmware-stm32-menu.md), раздел 9). Проверяются возврат из `Off`,
-  `On` и `Test`, обрыв связи, одиночный отказ каждого адреса 2..47, распознавание старой прошивки
-  и разделение watchdog и перезагрузки ПЛИС.
+* **GHDL.** Testbench
+  [`tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) (VHDL-2008,
+  watchdog shortened to 20 ms in the testbench). It checks CRC and frame abort on `CS_N`, both legs,
+  dead time, CH11, fault reset and restart, incomplete parameter sets, boot signatures, timeout in
+  both modes and abort of an active pulse.
+* **Host synchronisation test.** `src/hipims_sync.c` + `test/sync_host.c` with substituted SPI and
+  storage (build instructions in
+  [`firmware-stm32-menu.md`](firmware-stm32-menu.md), section 9). It checks recovery from
+  `Off`, `On` and `Test`, link loss, a single failure of each address 2..47, detection of old
+  firmware and separation of the watchdog from an FPGA reboot.

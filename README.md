@@ -12,8 +12,8 @@ gate drivers are separate assemblies connected through the board connectors.
 
 The timing-critical part is implemented in an FPGA (IC1, Cyclone 10 LP 10CL006YE144), the operator
 interface and configuration storage live on an STM32F103C8 (U4). Both run their own firmware, see
-[`docs/firmware-fpga_en.md`](docs/firmware-fpga_en.md) and
-[`docs/firmware-stm32-menu_en.md`](docs/firmware-stm32-menu_en.md).
+[`docs/firmware-fpga.md`](docs/firmware-fpga.md) and
+[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
 
 ## What the board does
 
@@ -172,9 +172,9 @@ replace the power-stage protection.
 * The FPGA stops generation if no valid status poll arrives for 1 s (50 000 000 CLK50 cycles;
   20 ms in simulation). The watchdog uses CLK50 and does not protect against a stopped oscillator.
 * Build, programming, the U5 flash image and the checks after a power cycle:
-  [`docs/firmware-build_en.md`](docs/firmware-build_en.md).
-* Bench diagnostics: [`docs/fpga-diagnostics_en.md`](docs/fpga-diagnostics_en.md).
-* Bench results and the recovery test plan: [`docs/hardware-tests_en.md`](docs/hardware-tests_en.md).
+  [`docs/firmware-build.md`](docs/firmware-build.md).
+* Bench diagnostics: [`docs/fpga-diagnostics.md`](docs/fpga-diagnostics.md).
+* Bench results and the recovery test plan: [`docs/hardware-tests.md`](docs/hardware-tests.md).
 
 ### STM32 (U4)
 
@@ -192,30 +192,32 @@ when generating `.jic`/`.rpd`. TCK has a 4.7 kΩ pull-down (R15); Intel recommen
 unreliable on a long cable.
 
 Architecture, register map, SPI protocol and hardware safety interlocks:
-[`docs/firmware-fpga_en.md`](docs/firmware-fpga_en.md). Menu, storage and the STM32 side of the
-protocol: [`docs/firmware-stm32-menu_en.md`](docs/firmware-stm32-menu_en.md).
+[`docs/firmware-fpga.md`](docs/firmware-fpga.md). Menu, storage and the STM32 side of the
+protocol: [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
 
 ## Documentation
 
-Each document under `docs/` exists in English (`*_en.md`) and Russian (`*.md` without the suffix);
-every file starts with a language switcher.
+Each document under `docs/` exists in English (`*.md`) and Russian (`*_ru.md`); every file starts
+with a language switcher.
 
-* [`docs/firmware-fpga_en.md`](docs/firmware-fpga_en.md) — FPGA firmware: clocking and time base,
+* [`docs/firmware-fpga.md`](docs/firmware-fpga.md) — FPGA firmware: clocking and time base,
   modules, SPI v3 register map and protocol, watchdog, interlocks and fault handling, simulation
   notes.
-* [`docs/firmware-stm32-menu_en.md`](docs/firmware-stm32-menu_en.md) — STM32 firmware: menu and LCD,
+* [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md) — STM32 firmware: menu and LCD,
   encoder, settings storage in flash, SPI master and synchronisation, mode recovery, diagnostics,
   menu generation with MenuCraft.
-* [`docs/firmware-build_en.md`](docs/firmware-build_en.md) — building and programming both firmwares,
+* [`docs/firmware-build.md`](docs/firmware-build.md) — building and programming both firmwares,
   `.sof` versus the U5 flash image, checks after a power cycle, troubleshooting.
-* [`docs/fpga-diagnostics_en.md`](docs/fpga-diagnostics_en.md) — bench test and monitor projects for
+* [`docs/fpga-diagnostics.md`](docs/fpga-diagnostics.md) — bench test and monitor projects for
   the FPGA (pin test, diag, probe, monitor).
-* [`docs/hardware-tests_en.md`](docs/hardware-tests_en.md) — results of bench tests on real hardware
+* [`docs/hardware-tests.md`](docs/hardware-tests.md) — results of bench tests on real hardware
   and the recovery test plan. Simulation and host-test results are listed separately from bench
   data.
-* [`docs/notes/2026-12-09-v099-fpga_en.md`](docs/notes/2026-12-09-v099-fpga_en.md) — historical
+* [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — historical
   working note from the v099 FPGA bring-up (SPI v2 era): half-bridges, Test mode, period on the
   LCD. Not a current protocol reference.
+* [`docs/simulation.md`](docs/simulation.md) — the local `simulation/` scratch area: GHDL
+  testbench run, host-side menu checks, the flash-bridge experiment, and what is tracked in git.
 * [`README_ru.md`](README_ru.md) — Russian version of this file (links to the Russian `docs/*.md`).
 
 ## References

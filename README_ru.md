@@ -12,8 +12,8 @@ Impulse Magnetron Sputtering) — метод физического осажде
 
 Таймингово-критичная часть реализована в ПЛИС (IC1, Cyclone 10 LP 10CL006YE144), интерфейс
 оператора и хранение настроек — на STM32F103C8 (U4). У каждого своя прошивка, см.
-[`docs/firmware-fpga.md`](docs/firmware-fpga.md) и
-[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
+[`docs/firmware-fpga_ru.md`](docs/firmware-fpga_ru.md) и
+[`docs/firmware-stm32-menu_ru.md`](docs/firmware-stm32-menu_ru.md).
 
 ## Что делает плата
 
@@ -167,9 +167,9 @@ J10/J11 — ни прошивки, ни тестовые проекты не з�
 * Без корректного опроса статуса в течение 1 с (50 000 000 тактов CLK50; в симуляции 20 мс) ПЛИС
   останавливает генерацию. Watchdog работает от CLK50 и не защищает от остановки генератора.
 * Сборка, прошивка, образ флеша U5 и проверка после снятия питания — в
-  [`docs/firmware-build.md`](docs/firmware-build.md).
-* Стендовая диагностика ПЛИС — в [`docs/fpga-diagnostics.md`](docs/fpga-diagnostics.md).
-* Результаты стенда и план проверки восстановления — в [`docs/hardware-tests.md`](docs/hardware-tests.md).
+  [`docs/firmware-build_ru.md`](docs/firmware-build_ru.md).
+* Стендовая диагностика ПЛИС — в [`docs/fpga-diagnostics_ru.md`](docs/fpga-diagnostics_ru.md).
+* Результаты стенда и план проверки восстановления — в [`docs/hardware-tests_ru.md`](docs/hardware-tests_ru.md).
 
 ### STM32 (U4)
 
@@ -187,29 +187,31 @@ W25Q128JVS: профиль образа должен соответствова�
 Intel рекомендует 1 кОм, если JTAG сбоит на длинном кабеле.
 
 Архитектура, карта регистров, SPI-протокол и аппаратные защиты —
-[`docs/firmware-fpga.md`](docs/firmware-fpga.md). Меню, хранение настроек и сторона STM32 —
-[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
+[`docs/firmware-fpga_ru.md`](docs/firmware-fpga_ru.md). Меню, хранение настроек и сторона STM32 —
+[`docs/firmware-stm32-menu_ru.md`](docs/firmware-stm32-menu_ru.md).
 
 ## Документация
 
-У каждого документа в `docs/` есть английская версия (`*_en.md`); в начале каждого файла —
-переключатель языка. Английские ссылки есть в [`README.md`](README.md).
+У каждого документа в `docs/` есть русская (`*_ru.md`) и английская (`*.md`) версии; в начале
+каждого файла — переключатель языка. Английские ссылки есть в [`README.md`](README.md).
 
-* [`docs/firmware-fpga.md`](docs/firmware-fpga.md) — прошивка ПЛИС: тактирование и временная база,
+* [`docs/firmware-fpga_ru.md`](docs/firmware-fpga_ru.md) — прошивка ПЛИС: тактирование и временная база,
   модули, карта регистров и SPI v3, watchdog, блокировки и обработка аварий, заметки по симуляции.
-* [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md) — прошивка STM32: меню и LCD,
+* [`docs/firmware-stm32-menu_ru.md`](docs/firmware-stm32-menu_ru.md) — прошивка STM32: меню и LCD,
   энкодер, хранение настроек во flash, SPI-мастер и синхронизация, восстановление режимов,
   диагностика, генерация меню в MenuCraft.
-* [`docs/firmware-build.md`](docs/firmware-build.md) — сборка и прошивка обеих прошивок, `.sof`
+* [`docs/firmware-build_ru.md`](docs/firmware-build_ru.md) — сборка и прошивка обеих прошивок, `.sof`
   и образ флеша U5, проверка после снятия питания, разбор ошибок.
-* [`docs/fpga-diagnostics.md`](docs/fpga-diagnostics.md) — проекты проверки и диагностики ПЛИС
+* [`docs/fpga-diagnostics_ru.md`](docs/fpga-diagnostics_ru.md) — проекты проверки и диагностики ПЛИС
   (pin test, diag, probe, monitor).
-* [`docs/hardware-tests.md`](docs/hardware-tests.md) — результаты стендовых испытаний на реальном
+* [`docs/hardware-tests_ru.md`](docs/hardware-tests_ru.md) — результаты стендовых испытаний на реальном
   железе и план проверки восстановления. Результаты симуляции и хостовых тестов приведены
   отдельно от стенда.
-* [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — историческая рабочая
+* [`docs/notes/2026-12-09-v099-fpga_ru.md`](docs/notes/2026-12-09-v099-fpga_ru.md) — историческая рабочая
   заметка периода переноса ПЛИС на v099 (эпоха SPI v2): полумосты, режим Test, период на LCD.
   Не является актуальной справкой по протоколу.
+* [`docs/simulation_ru.md`](docs/simulation_ru.md) — рабочий каталог `simulation/`: прогон тестбенча
+  в GHDL, хостовые проверки меню, эксперимент flash-bridge и что из этого попадает в git.
 * [`README.md`](README.md) — английская версия этого файла.
 
 ## Источники
