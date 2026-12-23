@@ -1,8 +1,4 @@
--- Register map shared between the FPGA's SPI slave (spi_slave_regs.vhd) and
--- the STM32 firmware (separate project, not in this repo). See
--- techdocs/notes/2026-08-17-start.md, "STM32 + SPI" for the wire protocol
--- this backs: byte order, transaction framing, timing.
---
+-- Shared with LCD_Menu/include/hipims_spi.h. See docs/firmware-fpga.md (SPI v3).
 -- Register values are raw 50 MHz clock cycles (pulse_gen_pkg convention) --
 -- the STM32 does any human-unit conversion in C, where it's free; the FPGA
 -- side stays exactly as validated on the oscilloscope, untouched by this.
@@ -13,6 +9,10 @@ use work.pulse_gen_pkg.all;
 
 package spi_regs_pkg is
 
+    constant REG_BOOT_INFO    : integer := 253;
+    constant REG_BEGIN_CONFIG : integer := 254;
+    constant BEGIN_CONFIG_KEY : integer := 16#43464731#; -- CFG1
+    constant REG_STATUS       : integer := 255;
     constant REG_ENABLE      : integer := 0;
     constant REG_TEST        : integer := 1;
     -- The former START register accepted 1. Require a distinct command

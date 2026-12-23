@@ -4,11 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Register map v2 — spi_regs_pkg.vhd on the FPGA side. See
+/* Register map v3 — spi_regs_pkg.vhd on the FPGA side. See
  * techdocs/notes/new_prompt.md and techdocs/notes/handoff.md. */
 #define HIPIMS_REG_ENABLE      0
 #define HIPIMS_REG_TEST        1
 #define HIPIMS_TEST_COMMAND    0x54455354L
+#define HIPIMS_REG_BOOT_INFO   0xFDu
+#define HIPIMS_BOOT_FRESH      0xA5u
+#define HIPIMS_BOOT_SEEN       0x5Bu
+#define HIPIMS_REG_BEGIN_CONFIG 0xFEu
+#define HIPIMS_BEGIN_CONFIG_KEY 0x43464731L
 #define HIPIMS_REG_STATUS     0xFFu
 #define HIPIMS_REG_PERIOD      2
 #define HIPIMS_REG_LEGA_WIDTH  3
@@ -44,6 +49,9 @@
 #define HIPIMS_DEFAULT_PERIOD_CYCLES 500000 /* 10000us total */
 
 /* Status byte read back over MISO on byte 6 of every frame. */
+#define HIPIMS_STATUS_CONFIG_VALID (1u << 5)
+#define HIPIMS_STATUS_TEST_ACTIVE  (1u << 6)
+#define HIPIMS_STATUS_RUN_ACTIVE   (1u << 7)
 #define HIPIMS_STATUS_ACK     (1u << 0)
 #define HIPIMS_STATUS_FAULT_A (1u << 1) /* live, not tied to the triggering transaction */
 #define HIPIMS_STATUS_FAULT_B (1u << 2)
@@ -53,14 +61,14 @@ void hipims_spi_init(void);
 /* One CS_N low -> 7-byte frame (addr + 32-bit signed big-endian value +
  * CRC-8) -> dummy byte while reading the status byte back over MISO -> CS_N
  * high. Retries the whole frame up to HIPIMS_SPI_MAX_RETRIES times on NACK.
- * Returns false if the FPGA never ACKed — the register was not written.
+ * Returns false if the FPGA never ACKed — the resulting state is unknown.
  *
  * By default only NACKed attempts are logged to the debug UART (the happy
- * path, including the periodic full resend, stays silent so it cannot stall
+ * path, including the periodic status poll, stays silent so it cannot stall
  * the 10ms main loop). Define HIPIMS_DEBUG_SPI_FULL=1 to log every attempt. */
 bool hipims_spi_write_reg(uint8_t reg_addr, int32_t value);
 
-/* Status byte from the last completed transaction (ACK/NACK + live fault bits). */
+/* Status byte from the last completed transaction (ACK, fault and mode bits, or boot signature). */
 uint8_t hipims_spi_last_status(void);
 
 /* Diagnostics counters — NACKed individual attempts and whole writes that

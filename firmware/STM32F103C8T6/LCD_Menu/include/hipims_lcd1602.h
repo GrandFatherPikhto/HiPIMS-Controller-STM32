@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-bool lcd1602_ready(void);
+bool lcd1602_frame_ok(void);
 bool lcd1602_recover(void);
 
 void lcd1602_init(void);

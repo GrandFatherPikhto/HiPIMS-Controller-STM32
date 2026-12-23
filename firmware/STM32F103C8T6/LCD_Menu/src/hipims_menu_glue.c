@@ -15,38 +15,7 @@
 #include "hipims_spi.h"
 #include "hipims_storage.h"
 
-typedef enum {
-    ENABLE_OFF,
-    ENABLE_ON,
-    ENABLE_TEST
-} enable_mode_t;
-
-static enable_mode_t s_enable_mode;
-
-static void commit_enable_mode(enable_mode_t requested)
-{
-    if (requested == s_enable_mode) { return; }
-
-    /* Enter either running mode only after the FPGA accepts the stop and
-     * mode-select commands. Test is volatile and never restored on boot. */
-    s_enable_mode = ENABLE_OFF;
-    bool stopped = hipims_spi_write_reg(HIPIMS_REG_ENABLE, 0);
-    storage_set(HIPIMS_REG_ENABLE, 0);
-
-    if (!stopped ||
-        !hipims_spi_write_reg(HIPIMS_REG_TEST, requested == ENABLE_TEST ? HIPIMS_TEST_COMMAND : 0) ||
-        (requested != ENABLE_OFF && !hipims_spi_write_reg(HIPIMS_REG_ENABLE, 1)))
-    {
-        hipims_spi_write_reg(HIPIMS_REG_ENABLE, 0);
-        return;
-    }
-
-    s_enable_mode = requested;
-    if (requested == ENABLE_ON)
-    {
-        storage_set(HIPIMS_REG_ENABLE, 1);
-    }
-}
+#include "hipims_sync.h"
 
 /* Each register-backed leaf commits only when the operator exits edit mode. */
 void hipims_on_value_changed(menu_context_t *ctx, menu_id_t id, menu_event_t event)
@@ -67,9 +36,9 @@ void hipims_on_value_changed(menu_context_t *ctx, menu_id_t id, menu_event_t eve
     {
         if (value >= ENABLE_OFF && value <= ENABLE_TEST)
         {
-            commit_enable_mode((enable_mode_t)value);
+            hipims_sync_select((enable_mode_t)value);
         }
-        menu_set_int32(ctx, id, s_enable_mode);
+        menu_set_int32(ctx, id, hipims_sync_mode());
         return;
     }
 
@@ -78,7 +47,7 @@ void hipims_on_value_changed(menu_context_t *ctx, menu_id_t id, menu_event_t eve
         value -= HIPIMS_PERIOD_OFFSET_CYCLES;
     }
     storage_set(reg_addr, value);
-    hipims_spi_write_reg(reg_addr, value);
+    hipims_sync_update(reg_addr);
 }
 
 #define HIPIMS_LCD_ROW_LEN 16
@@ -185,13 +154,17 @@ void hipims_errors_draw_cb(menu_context_t *ctx, menu_id_t id)
     append_str(ctx->value_buf, &pos, " B:");
     append_str(ctx->value_buf, &pos, hipims_fault_b() ? "FLT" : "OK");
 
-    /* Surface the SPI failure counter so a write that never reached the FPGA
-     * is visible instead of being silently swallowed (the ~1.5s resend
-     * re-pushes it, but the operator should know it happened). */
-    if (hipims_spi_tx_failures() != 0)
-    {
+    /* Keep both fault indicators and S! on the value line. */
+    if (hipims_spi_tx_failures() != 0 || !hipims_sync_ready())
         append_str(ctx->value_buf, &pos, " S!");
-    }
+
+    size_t title = 0;
+    append_str(ctx->title_buf, &title, "Errors R");
+    uint32_t count = hipims_sync_reboots();
+    append_uint32(ctx->title_buf, &title, count > 999999 ? 999999 : count, 1);
+    if (count > 999999) ctx->title_buf[title++] = '+';
+    if (!hipims_sync_ready()) ctx->title_buf[title++] = '!';
+    ctx->title_buf[title] = 0;
 
     while (pos < HIPIMS_LCD_ROW_LEN) { ctx->value_buf[pos++] = ' '; }
     ctx->value_buf[HIPIMS_LCD_ROW_LEN] = '\0';
@@ -207,11 +180,8 @@ void hipims_fault_reset_cb(menu_context_t *ctx, menu_id_t id)
 {
     (void)ctx;
     (void)id;
-    if (s_enable_mode == ENABLE_ON) { hipims_fault_reset(); }
-
-    /* The operator just acknowledged the fault state — treat that as the
-     * moment to also clear the SPI failure counters, so a stale "S!" from a
-     * long-since-healed write doesn't linger forever. */
+    hipims_sync_reset_fault();
+    if (!hipims_sync_ready()) return;
     hipims_spi_clear_failures();
 }
 
@@ -225,8 +195,7 @@ void hipims_menu_glue_load_from_storage(void)
     menu_context_t *ctx = menu_data_get_context();
     if (ctx == NULL) { return; }
 
-    s_enable_mode = storage_get(HIPIMS_REG_ENABLE) == 1 ? ENABLE_ON : ENABLE_OFF;
-    menu_set_int32(ctx, MENU_ID_ENABLE, s_enable_mode);
+    menu_set_int32(ctx, MENU_ID_ENABLE, ENABLE_OFF);
     for (uint8_t id = 0; id < MENU_ID_COUNT; id++)
     {
         uint32_t tag = ctx->configs[id].tag;
@@ -244,34 +213,28 @@ void hipims_menu_glue_load_from_storage(void)
     }
 }
 
-#define HIPIMS_MENU_RESYNC_INTERVAL_TICKS 150 /* ~1.5s at the 10ms main-loop cadence */
-static uint16_t s_resync_tick_count = 0;
-
-void hipims_menu_glue_resend_all(void)
-{
-    if (s_enable_mode == ENABLE_OFF)
-    {
-        hipims_spi_write_reg(HIPIMS_REG_ENABLE, 0);
-        hipims_spi_write_reg(HIPIMS_REG_TEST, 0);
-    }
-    else if (s_enable_mode == ENABLE_ON && hipims_spi_write_reg(HIPIMS_REG_TEST, 0))
-    {
-        hipims_spi_write_reg(HIPIMS_REG_ENABLE, 1);
-    }
-    for (uint8_t addr = HIPIMS_REG_PERIOD; addr < HIPIMS_NUM_REGS; addr++)
-    {
-        hipims_spi_write_reg(addr, storage_get(addr));
-    }
-}
-
 void hipims_menu_glue_tick(void)
 {
-    s_resync_tick_count++;
-    if (s_resync_tick_count >= HIPIMS_MENU_RESYNC_INTERVAL_TICKS)
+    static enable_mode_t displayed;
+    static uint32_t losses, reboots;
+    static uint8_t errors;
+    menu_context_t *ctx = menu_data_get_context();
+    if (displayed != hipims_sync_mode() || losses != hipims_sync_losses())
     {
-        s_resync_tick_count = 0;
-        hipims_menu_glue_resend_all();
+        displayed = hipims_sync_mode();
+        losses = hipims_sync_losses();
+        menu_set_int32(ctx, MENU_ID_ENABLE, displayed);
+        menu_set_dirty();
     }
+    if (reboots != hipims_sync_reboots())
+    {
+        reboots = hipims_sync_reboots();
+        if (ctx->current == MENU_ID_ERRORS) menu_set_dirty();
+    }
+    uint8_t flags = hipims_fault_a() | (hipims_fault_b() << 1) |
+                    (hipims_sync_ready() << 2) | ((hipims_spi_tx_failures() != 0) << 3);
+    if (flags != errors && ctx->current == MENU_ID_ERRORS) menu_set_dirty();
+    errors = flags;
 }
 
 /* Copies up to 16 visible chars from `in` into `out`, space-padded to
@@ -289,7 +252,7 @@ static void pad_to_lcd_row(const char *in, char out[HIPIMS_LCD_ROW_LEN + 1])
 
 void hipims_menu_glue_draw(void)
 {
-    if (!lcd1602_ready())
+    if (!lcd1602_frame_ok())
     {
         if (!lcd1602_recover()) return;
         menu_set_dirty();

@@ -5,7 +5,8 @@
 -- Wire protocol, per register write, MSB-first throughout, CS held low for
 -- the whole burst (multiple 7-byte units may follow back-to-back under one
 -- CS assertion; CS high at any point aborts/resets the current byte):
---   byte 0     : register address (0..NUM_REGS-1; out-of-range address is
+--   byte 0     : register address (0..NUM_REGS-1; 0xFD reads boot info, 0xFE starts configuration,
+--                0xFF polls status. Other unmapped addresses are
 --                accepted for framing -- all 7 bytes are still consumed --
 --                but the write is never committed)
 --   bytes 1..4 : 32-bit signed value, big-endian (byte1=MSB .. byte4=LSB)
@@ -21,7 +22,7 @@
 --                  bit1 = fault_a_live (from the anode channel, continuous,
 --                               not tied to this transaction)
 --                  bit2 = fault_b_live
---                  bit3/4 = HP0 fault A/B; bits5..7 = reserved, 0
+--                  bit3/4 = HP0 fault A/B; bits5..7 = configured, test, run (before write)
 --                On NACK the caller is expected to resend the same 7-byte
 --                unit -- this slave never retries anything itself.
 --
@@ -42,6 +43,7 @@ use ieee.numeric_std.all;
 use work.spi_regs_pkg.all;
 
 entity spi_slave_regs is
+    generic (WATCHDOG_CYCLES : positive := 50_000_000);
     port (
         clk      : in  std_logic;
         rst_n    : in  std_logic;
@@ -56,6 +58,8 @@ entity spi_slave_regs is
         hp0_fault_a_live : in std_logic;
         hp0_fault_b_live : in std_logic;
 
+        test_active, run_active : in std_logic;
+        config_valid, mode_selected : out std_logic;
         regs     : out reg_array_t := (others => 0)
     );
 end entity spi_slave_regs;
@@ -92,15 +96,23 @@ architecture rtl of spi_slave_regs is
     signal status_byte : std_logic_vector(7 downto 0);
     signal miso_shift   : std_logic_vector(7 downto 0) := (others => '0');
 
+    signal received : std_logic_vector(NUM_REGS-1 downto REG_PERIOD) := (others => '0');
+    signal fresh_boot : std_logic := '1';
+    signal session, configured, selected : std_logic := '0';
+    signal elapsed : natural range 0 to WATCHDOG_CYCLES-1 := 0;
     signal regs_i : reg_array_t := (others => 0);
 
 begin
 
+    configured <= '1' when received = (received'range => '1') else '0';
+    config_valid <= configured;
+    mode_selected <= selected;
     regs     <= regs_i;
     spi_miso <= miso_shift(7);
 
     status_byte <= (1 => fault_a_live, 2 => fault_b_live, 3 => hp0_fault_a_live,
-                    4 => hp0_fault_b_live, others => '0');
+                    4 => hp0_fault_b_live, 5 => configured,
+                    6 => test_active, 7 => run_active, others => '0');
 
     -- Stage 1: double-flop metastability sync (mandatory minimum for any
     -- async input crossing into this clock domain).
@@ -175,10 +187,19 @@ begin
             crc_reg       <= (others => '0');
             miso_shift   <= (others => '0');
             regs_i       <= (others => 0);
+            fresh_boot <= '1';
+            received <= (others => '0');
+            selected <= '0';
+            session <= '0';
+            elapsed <= 0;
 
         elsif rising_edge(clk) then
             sck_rising  := (sck_filt = '1') and (sck_prev = '0');
             sck_falling := (sck_filt = '0') and (sck_prev = '1');
+
+            if session = '1' and elapsed < WATCHDOG_CYCLES-1 then
+                elapsed <= elapsed + 1;
+            end if;
 
             if csn_filt = '1' then
                 bit_cnt  <= 0;
@@ -221,14 +242,53 @@ begin
                                 pending_value <= value_upper & next_byte;
                             when 5 =>
                                 if next_byte = crc_reg then
-                                    if addr_reg < NUM_REGS then
+                                    -- A status poll is the heartbeat. Noise, retries of
+                                    -- parameter writes and bad CRCs cannot keep a run alive.
+                                    if addr_reg = REG_STATUS and signed(pending_value) = 0 then
+                                        elapsed <= 0;
+                                    elsif addr_reg = REG_BEGIN_CONFIG and
+                                          signed(pending_value) = BEGIN_CONFIG_KEY then
+                                        regs_i(REG_ENABLE) <= 0;
+                                        regs_i(REG_TEST) <= 0;
+                                        received <= (others => '0');
+                                        selected <= '0';
+                                        session <= '1';
+                                        fresh_boot <= '0';
+                                        elapsed <= 0;
+                                    elsif addr_reg = REG_ENABLE then
+                                        -- Never queue an early start, even during a retry.
+                                        if configured = '1' and selected = '1' and
+                                           ((signed(pending_value) = 1 and regs_i(REG_TEST) = 0) or
+                                            (signed(pending_value) = TEST_COMMAND and
+                                             regs_i(REG_TEST) = TEST_COMMAND)) then
+                                            regs_i(REG_ENABLE) <= 1;
+                                        else
+                                            regs_i(REG_ENABLE) <= 0;
+                                        end if;
+                                    elsif addr_reg = REG_TEST then
+                                        regs_i(REG_TEST) <= to_integer(signed(pending_value));
+                                        if configured = '1' and regs_i(REG_ENABLE) = 0 then
+                                            selected <= '1';
+                                        end if;
+                                    elsif addr_reg < NUM_REGS and session = '1' then
                                         regs_i(addr_reg) <= to_integer(signed(pending_value));
+                                        received(addr_reg) <= '1';
                                     end if;
                                 end if;
                                 crc_reg <= (others => '0');
                                 miso_shift <= status_byte;
                                 if next_byte = crc_reg then
-                                    miso_shift(0) <= '1';
+                                    if addr_reg = REG_BOOT_INFO then
+                                        -- A reset is distinct from watchdog expiry. Both
+                                        -- signatures have ACK set and reject stuck MISO.
+                                        if fresh_boot = '1' then
+                                            miso_shift <= x"A5";
+                                        else
+                                            miso_shift <= x"5B";
+                                        end if;
+                                    else
+                                        miso_shift(0) <= '1';
+                                    end if;
                                 end if;
                             when others =>
                                 null; -- byte 6 consumed, nothing to capture
@@ -254,6 +314,16 @@ begin
                 if sck_falling and byte_cnt = 6 and bit_cnt /= 0 then
                     miso_shift <= miso_shift(6 downto 0) & '0';
                 end if;
+            end if;
+
+            -- Expiry wins over any frame arriving on the same clock.
+            if session = '1' and elapsed = WATCHDOG_CYCLES-1 then
+                session <= '0';
+                received <= (others => '0');
+                selected <= '0';
+                regs_i(REG_ENABLE) <= 0;
+                regs_i(REG_TEST) <= 0;
+                elapsed <= 0;
             end if;
         end if;
     end process;

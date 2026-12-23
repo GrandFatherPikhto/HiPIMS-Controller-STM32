@@ -50,15 +50,7 @@ void hipims_fault_reset_cb(menu_context_t *ctx, menu_id_t id);
  * actually on the FPGA instead of the compiled-in defaults. */
 void hipims_menu_glue_load_from_storage(void);
 
-/* Resends every one of the 36 registers to the FPGA (storage_get -> SPI).
- * Called once at boot and periodically thereafter — see
- * hipims_menu_glue_tick(). The FPGA has no non-volatile memory of its own
- * for registers, so a standalone FPGA reconfigure silently zeroes them
- * without the STM32 knowing; see README.md "Status" section. */
-void hipims_menu_glue_resend_all(void);
-
-/* Call once per main-loop tick (~10ms cadence). Re-runs
- * hipims_menu_glue_resend_all() roughly every 1.5s. */
+/* Refresh mode and diagnostics after status polling. */
 void hipims_menu_glue_tick(void);
 
 /* Runs menu_update() and, if the display actually changed, pushes

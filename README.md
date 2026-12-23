@@ -161,6 +161,12 @@ outputs stay "0" while the FPGA is being configured.
 
 ## Firmware
 
+**Update both devices together for SPI v3.** Keep J10/J11 disconnected during bring-up.
+STM32 boots in Off. After an FPGA reset the controller restores parameters and bench Test,
+but On requires a new operator command. The FPGA stops after one second without a valid
+status poll. See the [recovery test plan](docs/hardware-tests.md).
+
+
 ### STM32 (U4)
 
 The primary path is **SWD, connector J3**:
@@ -217,15 +223,14 @@ bus goes directly to U5; flash WP and HOLD are tied high.
    .jic and .rpd**.
    For `quartus_cpf` from the command line the equivalent is `PGMIO_IGNORE_EPCS_ID_CHECK=1` in
    `quartus.ini`.
-2. **Target device for the conversion is EPCQ128A** (or EPCS128): W25Q128JV is not in Quartus'
-   device list.
-3. **Writing .jic over JTAG (J7).** The checkbox from item 1 does **not** disable the ID check
-   performed by Quartus Programmer itself. W25Q128JV is reported to program as EPCQ128A, but this
-   has to be confirmed on the first board.
+2. **Match the profile to U5.** The tested board has W25Q32JV (ID 0x16, 4 MiB).
+   Use EPCQ32A and ASx1. The schematic lists W25Q128JVS. EPCQ128A is a candidate
+   only for that 16 MiB variant and has not been verified here.
+3. **Writing .jic over JTAG (J7).** Quartus Programmer still checks the flash ID.
 
-Check on the first board:
+Boot check
 
-1. Generate .jic for EPCQ128A with the checkbox from item 1.
+1. Generate a new .jic from the matching .sof using the profile above and the option in item 1.
 2. Program it over JTAG.
 3. Remove and reapply power.
 4. Confirm that CONF_DONE goes high.
@@ -243,7 +248,7 @@ If Quartus Programmer refuses the flash, U5 is programmed with an external SPI p
   (2.2 Ω) it feeds the whole +3V3 rail together with the FPGA.
 * **Programmer logic must be 3.3 V.** A cheap CH341A outputs 5 V on SPI out of the box — it needs a
   3.3 V modification, or use another programmer (FT2232H, Raspberry Pi, Bus Pirate).
-* **The file is .rpd, not .jic:** Convert Programming Files, EPCQ128A, Active Serial, with the
+* **The file is .rpd, not .jic:** Convert Programming Files, matching U5 profile, Active Serial, with the
   "Disable EPCS/EPCQ ID check" checkbox. Write it starting at address 0 (flashrom, ch341prog). In
   .rpd the bits are already in AS order.
 * After the write release CL_NCONFIG or cycle power → CONF_DONE must go high.

@@ -6,7 +6,7 @@
 
 #include "hipims_debug.h"
 
-/* SPI1 default pin mapping, no AFIO remap. Protocol v2: full duplex, FPGA
+/* SPI1 default pin mapping, no AFIO remap. Protocol v3: full duplex, FPGA
  * drives MISO with a status/ACK byte. */
 #define HIPIMS_SPI          SPI1
 #define HIPIMS_CS_PORT      GPIOA
@@ -17,8 +17,8 @@
 
 #define HIPIMS_SPI_MAX_RETRIES 10
 
-/* UART diagnostics policy. The happy path — including the periodic resend
- * of all HIPIMS_NUM_REGS registers every ~1.5s and the ~200ms fault poll —
+/* UART diagnostics policy. The happy path — including configuration
+ * and the ~200ms fault poll —
  * must NOT print anything: each ~50-char line costs ~4-5ms of blocking TXE
  * polling at 115200, and the full resend would stall the 10ms main loop for
  * ~150ms+. So by default only failures (NACKed attempts) are dumped. Define

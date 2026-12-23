@@ -10,6 +10,7 @@
 #include "hipims_lcd1602.h"
 #include "hipims_menu_glue.h"
 #include "hipims_spi.h"
+#include "hipims_sync.h"
 #include "hipims_storage.h"
 
 /* HSE 8MHz crystal x9 PLL -> 72MHz SYSCLK/HCLK, APB1=36MHz, APB2=72MHz. */
@@ -49,7 +50,7 @@ int main(void)
 
     menu_init();                          /* generated: src/menu, in-RAM only, defaults to 0 */
     hipims_menu_glue_load_from_storage(); /* pull the real persisted values in before first draw */
-    hipims_menu_glue_resend_all();        /* and push them to the FPGA, which forgets everything on reset */
+    hipims_sync_init();
     menu_set_dirty();                     /* force the first draw — ctx starts clean */
 
     static int32_t s_encoder_accum = 0;

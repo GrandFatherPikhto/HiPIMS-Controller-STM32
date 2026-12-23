@@ -5,12 +5,13 @@ use work.pulse_gen_pkg.all;
 use work.spi_regs_pkg.all;
 
 entity Generator is
+    generic (WATCHDOG_CYCLES : positive := 50_000_000);
     port (
         CLK50     : in  std_logic; -- 50 MHz oscillator
 
         SPI_SCK   : in  std_logic; -- from STM32 (SPI master), Mode 0
         SPI_MOSI  : in  std_logic;
-        SPI_MISO  : out std_logic; -- status/ACK byte, protocol v2
+        SPI_MISO  : out std_logic; -- status/ACK byte, protocol v3
         SPI_CS_N  : in  std_logic;
 
         SPI_IRQ     : out std_logic;
@@ -38,6 +39,7 @@ architecture rtl of Generator is
     signal hp0_reset_n, hp0_blocked : std_logic;
     signal hp0_fault_a_live, hp0_fault_b_live : std_logic;
 
+    signal config_valid, mode_selected, drivers_ready : std_logic;
     signal rst_n : std_logic;
 
     signal regs : reg_array_t := (others => 0);
@@ -69,6 +71,7 @@ begin
         port map (clk => CLK50, rst_n => rst_n);
 
     u_spi : entity work.spi_slave_regs
+        generic map (WATCHDOG_CYCLES => WATCHDOG_CYCLES)
         port map (
             clk          => CLK50,
             rst_n        => rst_n,
@@ -80,6 +83,8 @@ begin
             fault_b_live => anode_fault_b_live,
             hp0_fault_a_live => hp0_fault_a_live,
             hp0_fault_b_live => hp0_fault_b_live,
+            test_active => test_active, run_active => run_enable,
+            config_valid => config_valid, mode_selected => mode_selected,
             regs         => regs
         );
 
@@ -101,14 +106,15 @@ begin
         end if;
     end process;
 
-    run_enable <= enable_requested when test_active = test_requested else '0';
+    run_enable <= enable_requested and config_valid and mode_selected when test_active = test_requested else '0';
     normal_enable <= run_enable and not test_active;
 
+    drivers_ready <= config_valid and mode_selected and not test_active and not test_requested;
     SPI_IRQ <= '0';
-    HP0_A_RST_N <= hp0_reset_n and not test_active;
-    HP0_B_RST_N <= hp0_reset_n and not test_active;
-    HP1_A_RST_N <= hp1_a_reset_n and not test_active;
-    HP1_B_RST_N <= hp1_b_reset_n and not test_active;
+    HP0_A_RST_N <= hp0_reset_n and drivers_ready;
+    HP0_B_RST_N <= hp0_reset_n and drivers_ready;
+    HP1_A_RST_N <= hp1_a_reset_n and drivers_ready;
+    HP1_B_RST_N <= hp1_b_reset_n and drivers_ready;
 
     u_hp0_guard : entity work.driver_fault_guard
         port map (

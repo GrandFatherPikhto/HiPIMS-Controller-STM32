@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "hipims_lcd1602.h"
 #include "hipims_debug.h"
 
@@ -7,11 +8,11 @@
 #include "stm32f1xx_ll_utils.h"
 
 /* Common PCF8574 "IIC/I2C 1602" backpack: address 0x27 (PCF8574T, all address
- * pins pulled up), bit map RS=P0 RW=P1 EN=P2 BL=P3 D4..D7=P4..P7. RW is
- * always driven low here (write-only), so no busy-flag polling — commands
- * just get a conservative fixed delay instead. */
+ * pins pulled up), bit map RS=P0 RW=P1 EN=P2 BL=P3 D4..D7=P4..P7. Read the
+ * HD44780 address counter at startup to verify the LCD behind the expander. */
 #define LCD_I2C_ADDR   0x27
 #define LCD_BIT_RS     (1U << 0)
+#define LCD_BIT_RW     (1U << 1)
 #define LCD_BIT_EN     (1U << 2)
 #define LCD_BIT_BL     (1U << 3)
 
@@ -32,7 +33,7 @@ static bool wait_flag(volatile uint32_t *reg, uint32_t mask, uint32_t expected)
     return true;
 }
 
-static void i2c1_write_byte(uint8_t dev_addr7, uint8_t data)
+static void i2c1_byte(uint8_t data, uint8_t *rx)
 {
     uint32_t status;
     if (failed) return;
@@ -41,8 +42,20 @@ static void i2c1_write_byte(uint8_t dev_addr7, uint8_t data)
     LL_I2C_GenerateStartCondition(I2C1);
     if (!wait_flag(&I2C1->SR1, I2C_SR1_SB, I2C_SR1_SB)) goto error;
 
-    LL_I2C_TransmitData8(I2C1, (uint8_t)(dev_addr7 << 1));
+    LL_I2C_TransmitData8(I2C1, (uint8_t)(LCD_I2C_ADDR << 1) | (rx != NULL));
     if (!wait_flag(&I2C1->SR1, I2C_SR1_ADDR, I2C_SR1_ADDR)) goto error;
+    if (rx)
+    {
+        /* STM32F1 master, single-byte receive: NACK before clearing ADDR. */
+        LL_I2C_AcknowledgeNextData(I2C1, LL_I2C_NACK);
+        LL_I2C_ClearFlag_ADDR(I2C1);
+        LL_I2C_GenerateStopCondition(I2C1);
+        if (!wait_flag(&I2C1->SR1, I2C_SR1_RXNE, I2C_SR1_RXNE)) goto error;
+        *rx = LL_I2C_ReceiveData8(I2C1);
+        if (!wait_flag(&I2C1->SR2, I2C_SR2_BUSY, 0)) goto error;
+        LL_I2C_AcknowledgeNextData(I2C1, LL_I2C_ACK);
+        return;
+    }
     LL_I2C_ClearFlag_ADDR(I2C1);
 
     if (!wait_flag(&I2C1->SR1, I2C_SR1_TXE, I2C_SR1_TXE)) goto error;
@@ -117,8 +130,10 @@ static void i2c1_init(void)
 static void lcd_write4(uint8_t nibble, uint8_t rs)
 {
     uint8_t data = (nibble & 0xF0) | LCD_BIT_BL | (rs ? LCD_BIT_RS : 0);
-    i2c1_write_byte(LCD_I2C_ADDR, (uint8_t)(data | LCD_BIT_EN));
-    i2c1_write_byte(LCD_I2C_ADDR, data);
+    /* Establish RS, RW and data before the rising edge of EN. */
+    i2c1_byte(data, NULL);
+    i2c1_byte(data | LCD_BIT_EN, NULL);
+    i2c1_byte(data, NULL);
 }
 
 static void lcd_send(uint8_t value, uint8_t rs)
@@ -131,13 +146,29 @@ static void lcd_send(uint8_t value, uint8_t rs)
 #define lcd_command(cmd) lcd_send((cmd), 0)
 #define lcd_data(d)      lcd_send((d), 1)
 
+static uint8_t lcd_read_status(void)
+{
+    /* Release D4..D7 on the quasi-bidirectional PCF8574 before asserting RW. */
+    const uint8_t pins = 0xF0 | LCD_BIT_BL | LCD_BIT_RW;
+    uint8_t hi = 0, lo = 0;
+    i2c1_byte(pins, NULL);
+    i2c1_byte(pins | LCD_BIT_EN, NULL);
+    i2c1_byte(0, &hi);
+    i2c1_byte(pins, NULL);
+    i2c1_byte(pins | LCD_BIT_EN, NULL);
+    i2c1_byte(0, &lo);
+    i2c1_byte(pins, NULL);
+    i2c1_byte(LCD_BIT_BL, NULL);
+    return (hi & 0xF0) | (lo >> 4);
+}
+
 static void lcd_start(void)
 {
     failed = false;
     i2c1_init();
 
     /* PCF8574 powers up with EN and RW high. Establish idle first. */
-    i2c1_write_byte(LCD_I2C_ADDR, LCD_BIT_BL);
+    i2c1_byte(LCD_BIT_BL, NULL);
     if (failed) return;
     LL_mDelay(5);
 
@@ -156,11 +187,43 @@ static void lcd_start(void)
     lcd_command(0x08); /* display off */
     lcd1602_clear();
     lcd_command(0x06); /* entry mode: increment, no shift */
+    lcd_command(0xC5);
+    uint8_t row2 = lcd_read_status();
+    lcd_command(0x8A);
+    uint8_t row1 = lcd_read_status();
+    debug_str("LCD AC ");
+    debug_hex8(row2);
+    debug_str(" ");
+    debug_hex8(row1);
+    if (failed || row2 != 0x45 || row1 != 0x0A)
+    {
+        failed = true;
+        debug_str(" retry\r\n");
+        return;
+    }
+    debug_str(" OK\r\n");
+    lcd_command(0x80);
     lcd_command(0x0C); /* display on, cursor off, blink off */
 }
 
-bool lcd1602_ready(void)
+/* Called once per menu tick before drawing. The previous full frame ends
+ * after 16 characters at DDRAM 0x40, even if the LCD has not changed. */
+bool lcd1602_frame_ok(void)
 {
+    static unsigned ticks;
+    if (failed) return false;
+    if (++ticks >= 100)
+    {
+        ticks = 0;
+        uint8_t address = lcd_read_status();
+        if (failed || address != 0x50)
+        {
+            debug_str("LCD frame AC ");
+            debug_hex8(address);
+            debug_str(" expected 50, reinit\r\n");
+            failed = true;
+        }
+    }
     return !failed;
 }
 
@@ -182,7 +245,7 @@ void lcd1602_init(void)
     /* Keep startup gated on a working panel, as before. Retry the whole
      * handshake since a failed write may leave a half-transferred byte. */
     do {
-        LL_mDelay(150);
+        LL_mDelay(250);
         lcd_start();
     } while (failed);
 }

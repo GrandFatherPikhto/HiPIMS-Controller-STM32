@@ -20,6 +20,7 @@ begin
     clk <= not clk after 10 ns;
 
     dut : entity work.Generator
+        generic map (WATCHDOG_CYCLES => 1_000_000) -- 20 ms for simulation
         port map (
             CLK50 => clk, SPI_SCK => sck, SPI_MOSI => mosi, SPI_MISO => miso,
             SPI_CS_N => cs_n, SPI_IRQ => open,
@@ -83,7 +84,7 @@ begin
         end procedure;
 
         procedure write_reg(addr : natural; value : integer;
-                            expected : byte_t := x"01"; corrupt_crc : boolean := false) is
+                            expected : byte_t := x"21"; corrupt_crc : boolean := false) is
             variable payload : std_logic_vector(39 downto 0);
             variable crc, rx : byte_t := x"00";
         begin
@@ -106,7 +107,7 @@ begin
             end loop;
             transfer(crc, rx);
             transfer(x"00", rx);
-            assert rx = expected report "Unexpected SPI status at register " & integer'image(addr)
+            assert rx = expected report "Got " & to_hstring(rx) & " expected " & to_hstring(expected) & " at register " & integer'image(addr)
                 severity failure;
             wait for 500 ns;
             cs_n <= '1';
@@ -128,6 +129,24 @@ begin
         cs_n <= '1';
         wait for 1 us;
 
+        write_reg(REG_BOOT_INFO, 0, x"A5");
+        write_reg(REG_BEGIN_CONFIG, BEGIN_CONFIG_KEY, x"00", true);
+        write_reg(REG_BOOT_INFO, 0, x"A5");
+        -- Missing even one parameter must inhibit both modes. Repeating
+        -- another address or sending a bad CRC cannot fill the gap.
+        write_reg(REG_BEGIN_CONFIG, BEGIN_CONFIG_KEY, x"01");
+        for addr in REG_PERIOD to NUM_REGS-2 loop
+            write_reg(addr, 0, x"01");
+        end loop;
+        write_reg(2, 0, x"01");
+        write_reg(47, 0, x"00", true);
+        write_reg(REG_ENABLE, 1, x"01");
+        write_reg(47, 0, x"01");
+        write_reg(REG_STATUS, 0, x"21");
+        assert hp0_reset_n = '0' and hp1_b_reset_n = '0' severity failure;
+        write_reg(REG_TEST, 0);
+        write_reg(REG_ENABLE, TEST_COMMAND);
+        write_reg(REG_STATUS, 0, x"21");
         write_reg(2, 10000);
         write_reg(3, 2000);
         write_reg(4, 1);
@@ -148,7 +167,7 @@ begin
         hp0_fa_n <= '0';
         wait for 1 us;
         assert hp0_a = '0' and hp0_b = '0' report "HP0 fault did not stop the outputs" severity failure;
-        write_reg(1, 0, x"09");
+        write_reg(1, 0, x"A9");
         hp0_fa_n <= '1';
         wait until hp0_reset_n = '0' for 100 us;
         assert hp0_reset_n = '0' report "Missing HP0 reset pulse" severity failure;
@@ -160,7 +179,7 @@ begin
                 report "HP0 rearmed without a new enable edge" severity failure;
         end loop;
 
-        write_reg(0, 0);
+        write_reg(0, 0, x"A1");
         write_reg(0, 1);
         wait until hp0_a = '1' for 1300 us;
         assert hp0_a = '1' report "HP0 did not rearm after an explicit enable edge" severity failure;
@@ -168,7 +187,7 @@ begin
         hp1_fb_n <= '0';
         wait for 1 us;
         assert hp1_a = '0' and hp1_b = '0' report "HP1 fault did not stop the outputs" severity failure;
-        write_reg(1, 0, x"05");
+        write_reg(1, 0, x"A5");
         for i in 1 to 60010 loop
             wait until falling_edge(clk);
             assert hp0_a = '0' and hp0_b = '0' and hp1_a = '0' and hp1_b = '0' and ch = x"000"
@@ -176,52 +195,54 @@ begin
         end loop;
         hp0_fa_n <= '0';
         wait for 1 us;
-        write_reg(REG_TEST, 1, x"0D"); -- legacy START On must not enter Test
+        write_reg(REG_TEST, 1, x"AD"); -- legacy START On must not enter Test
         wait for 1300 us;
         assert hp0_reset_n = '1' and hp1_b_reset_n = '1'
             report "Legacy START value entered Test" severity failure;
 
-        write_reg(REG_TEST, TEST_COMMAND, x"0D");
+        write_reg(REG_TEST, TEST_COMMAND, x"AD");
         wait for 1300 us;
-        assert hp0_reset_n = '1' and hp1_b_reset_n = '1'
-            report "Test was selected while Enable was On" severity failure;
-        write_reg(REG_ENABLE, 0, x"0D");
+        assert hp0_reset_n = '0' and hp1_b_reset_n = '0'
+            report "Mode mismatch did not hold drivers in reset"  severity failure;
+        write_reg(REG_ENABLE, 0, x"2D");
         expect_test_resets <= true;
-        write_reg(REG_ENABLE, 1, x"0D");
+        write_reg(REG_ENABLE, TEST_COMMAND, x"6D");
         wait until hp0_a = '1' for 1300 us;
         assert hp0_a = '1' report "Test did not exercise HP1 with FLT low" severity failure;
         wait until hp1_a = '1' for 1300 us;
         assert hp1_a = '1' report "Test did not exercise Anode with FLT low" severity failure;
 
-        write_reg(255, 0, x"0D"); -- status polling must not write to Test
+        write_reg(255, 0, x"ED"); -- status polling must not write to Test
         wait until hp1_b = '1' for 1300 us;
         assert hp1_b = '1' report "Status polling stopped Test" severity failure;
-        write_reg(REG_TEST, 0, x"0D");
+        write_reg(REG_TEST, 0, x"ED");
         for i in 1 to 60010 loop
             wait until falling_edge(clk);
             assert hp0_a = '0' and hp0_b = '0' and hp1_a = '0' and hp1_b = '0'
                 report "Exiting Test must inhibit CTL before releasing RST" severity failure;
         end loop;
         expect_test_resets <= false;
-        write_reg(REG_ENABLE, 0, x"0D");
-        write_reg(REG_ENABLE, 1, x"0D");
+        write_reg(REG_ENABLE, 0, x"6D");
+        write_reg(REG_ENABLE, 1, x"2D");
         for i in 1 to 60010 loop
             wait until falling_edge(clk);
             assert hp0_a = '0' and hp0_b = '0' and hp1_a = '0' and hp1_b = '0'
                 report "FLT must inhibit CTL in normal operation after Test" severity failure;
         end loop;
-        write_reg(REG_ENABLE, 0, x"0D");
-        write_reg(REG_TEST, TEST_COMMAND, x"0D");
-        write_reg(REG_PERIOD, 450000, x"0D"); -- Menu shows the full 10000us
-        write_reg(REG_ENABLE, 1, x"0D");
+        write_reg(REG_ENABLE, 0, x"AD");
+        write_reg(REG_TEST, TEST_COMMAND, x"2D");
+        write_reg(REG_PERIOD, 450000, x"6D"); -- Menu shows the full 10000us
+        write_reg(REG_ENABLE, TEST_COMMAND, x"6D");
+        write_reg(REG_STATUS, 0, x"ED");
         wait until rising_edge(ch(11)) for 11 ms;
         assert ch(11) = '1' report "Missing CH11 pulse at 100Hz" severity failure;
         edge_time := now;
+        write_reg(REG_STATUS, 0, x"ED");
         wait until rising_edge(ch(11)) for 11 ms;
         assert ch(11) = '1' and now - edge_time = 10 ms
             report "Configured 10000us must be exactly 10ms between pulses" severity failure;
 
-        write_reg(REG_PERIOD, 0, x"0D"); -- Minimum full period is 1000us
+        write_reg(REG_PERIOD, 0, x"ED"); -- Minimum full period is 1000us
         wait until rising_edge(ch(11)) for 2 ms;
         assert ch(11) = '1' report "Missing CH11 pulse at minimum period" severity failure;
         edge_time := now;
@@ -229,6 +250,40 @@ begin
         assert ch(11) = '1' and now - edge_time = 1 ms
             report "Minimum full period must be exactly 1ms" severity failure;
 
+        -- Last good poll extends the deadline. Damaged polls do not.
+        write_reg(REG_STATUS, 0, x"ED");
+        wait for 12 ms;
+        write_reg(REG_STATUS, 0, x"EC", true);
+        wait for 9 ms;
+        write_reg(REG_STATUS, 0, x"0D");
+        write_reg(REG_ENABLE, 1, x"0D");
+        write_reg(REG_STATUS, 0, x"0D");
+        assert hp0_a = '0' and hp0_b = '0' and hp1_a = '0' and hp1_b = '0'
+            and ch = x"000" and hp0_reset_n = '0' and hp0_b_reset_n = '0'
+            and hp1_a_reset_n = '0' and hp1_b_reset_n = '0'
+            report "Watchdog failed to shut down" severity failure;
+        expect_test_resets <= false;
+        hp0_fa_n <= '1'; hp1_fb_n <= '1';
+        wait for 1 us;
+        write_reg(REG_BEGIN_CONFIG, BEGIN_CONFIG_KEY, x"01");
+        for addr in REG_PERIOD to NUM_REGS-1 loop
+            write_reg(addr, 0, x"01");
+        end loop;
+        write_reg(REG_LEGA_WIDTH, 10000);
+        write_reg(REG_TEST, 0);
+        write_reg(REG_STATUS, 0, x"21");
+        write_reg(REG_ENABLE, 1);
+        wait until rising_edge(hp0_a) for 2 ms;
+        assert hp0_a = '1' report "Missing On pulse before timeout" severity failure;
+        -- Align the 20 ms deadline with an active 200 us pulse.
+        write_reg(REG_STATUS, 0, x"A1");
+        wait for 19970 us;
+        assert hp0_a = '1' and hp0_reset_n = '1' report "Watchdog early" severity failure;
+        wait for 40 us;
+        assert hp0_a = '0' and hp0_reset_n = '0' report "Live pulse not cut off" severity failure;
+        write_reg(REG_BOOT_INFO, 0, x"5B");
+        write_reg(REG_STATUS, 0, x"01");
+        assert hp0_reset_n = '0' and hp1_a_reset_n = '0' severity failure;
         report "v099 SPI, half-bridges, CH11, Test and period passed" severity note;
         finish;
     end process;
