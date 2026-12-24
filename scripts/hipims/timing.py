@@ -154,45 +154,94 @@ def window_for_end(period_cycles: int, end_cycles: int,
     return clamp_window(period_cycles, start, end - start)
 
 
-def time_ticks(period_cycles: int) -> tuple[float, ...]:
-    """Nice time ruler ticks in microseconds, including 0 and the period end."""
-    period_us = period_cycles / 50.0
-    step = _nice_step(period_us / 8.0)
-    ticks = [0.0]
-    k = 1
-    while True:
-        t = k * step
-        if t >= period_us - 1e-9:
-            break
-        ticks.append(t)
-        k += 1
-    ticks.append(period_us)
-    return tuple(ticks)
+def window_for_start(period_cycles: int, start_cycles: int,
+                     current_end: int, min_span: int) -> tuple[int, int]:
+    """Build a visible window with the requested left edge.
+
+    The current right edge is kept where possible; a span smaller than
+    ``min_span`` keeps the right edge and clamps the left one.
+    """
+    if period_cycles <= 0:
+        return 0, 0
+    min_span = max(1, min(period_cycles, int(round(min_span))))
+    end = max(min_span, min(period_cycles, int(round(current_end))))
+    start = max(0, min(period_cycles - min_span, int(round(start_cycles))))
+    if start > end - min_span:
+        start = end - min_span
+    return clamp_window(period_cycles, start, end - start)
 
 
-def window_ticks(start_cycles: int, span_cycles: int) -> tuple[float, ...]:
-    """Nice absolute microsecond ticks inside a zoomed visible window."""
-    if span_cycles <= 0:
-        return (start_cycles / 50.0,)
-    start_us = start_cycles / 50.0
-    end_us = (start_cycles + span_cycles) / 50.0
+def relative_us(cycles: int) -> float:
+    """Microseconds relative to the Leg A start (0), negative before it."""
+    return (int(cycles) - MARGIN_PRE) / 50.0
+
+
+def relative_cycles(cycles: int) -> int:
+    """Signed cycles relative to the Leg A start (0)."""
+    return int(cycles) - MARGIN_PRE
+
+
+def relative_us_to_cycles(us: float) -> int:
+    """Absolute cycle for a signed microsecond value relative to Leg A."""
+    return MARGIN_PRE + int(round(float(us) * 50.0))
+
+
+def _append_tick(ticks: list[float], value: float) -> None:
+    value = 0.0 if abs(value) < 1e-9 else float(value)
+    if not any(abs(tick - value) < 1e-6 for tick in ticks):
+        ticks.append(value)
+
+
+def _signed_ticks(start_us: float, end_us: float) -> tuple[float, ...]:
+    if end_us < start_us:
+        start_us, end_us = end_us, start_us
+    if end_us - start_us <= 1e-9:
+        return (0.0 if abs(start_us) < 1e-9 else start_us,)
     step = _nice_step((end_us - start_us) / 8.0)
     first = math.ceil((start_us - 1e-9) / step) * step
     ticks: list[float] = []
     t = first
     while t <= end_us + 1e-9:
         if t >= start_us - 1e-9:
-            ticks.append(t)
+            _append_tick(ticks, t)
         t += step
+    _append_tick(ticks, start_us)
+    _append_tick(ticks, end_us)
+    if start_us <= 0.0 <= end_us:
+        _append_tick(ticks, 0.0)
     if len(ticks) < 2:
-        ticks = [start_us, end_us]
+        _append_tick(ticks, 0.0)
+    ticks.sort()
     return tuple(ticks)
+
+
+def time_ticks(period_cycles: int) -> tuple[float, ...]:
+    """Nice signed microsecond ticks for the full period (0 = Leg A start)."""
+    if period_cycles <= 0:
+        return ()
+    return window_ticks(0, int(period_cycles))
+
+
+def window_ticks(start_cycles: int, span_cycles: int) -> tuple[float, ...]:
+    """Nice signed microsecond ticks inside a visible window."""
+    if span_cycles <= 0:
+        return (relative_us(start_cycles),)
+    start_us = relative_us(start_cycles)
+    end_us = relative_us(start_cycles + span_cycles)
+    return _signed_ticks(start_us, end_us)
 
 
 def format_us(value: float) -> str:
     if abs(value - round(value)) < 1e-6:
         return f"{int(round(value))}"
     return f"{value:.3f}".rstrip("0").rstrip(".")
+
+
+def format_signed_us(value: float) -> str:
+    if abs(value) < 1e-9:
+        return "0"
+    sign = "-" if value < 0 else ""
+    return sign + format_us(abs(value))
 
 
 def _safe(regs: dict[int, int], addr: int, default: int = 0) -> int:

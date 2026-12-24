@@ -953,16 +953,16 @@ class TestGuiSim(unittest.TestCase):
             x0, x1, top, bottom = strip._plot_bounds()
             move(x0 + fx * (x1 - x0), top + fy * (bottom - top))
 
-        # Full period: the cursor maps its pixel x to absolute microseconds.
+        # Full period: zero is the Leg A start, left values are negative.
         move_fraction(0.5, 0.5)
         self.assertAlmostEqual(strip.cursor_cycles(), 25000, delta=20)
-        self.assertAlmostEqual(strip.cursor_us(), 500.0, delta=0.3)
+        self.assertAlmostEqual(strip.cursor_us(), 0.0, delta=0.3)
         move_fraction(0.0, 0.0)
         self.assertEqual(strip.cursor_cycles(), 0)
-        self.assertEqual(strip.cursor_us(), 0.0)
+        self.assertEqual(strip.cursor_us(), -500.0)
         move_fraction(1.0, 1.0)
         self.assertEqual(strip.cursor_cycles(), 50000)
-        self.assertEqual(strip.cursor_us(), 1000.0)
+        self.assertEqual(strip.cursor_us(), 500.0)
 
         # Hovering inside the plot adds the cursor line and time badge.
         x0, x1, _top, _bottom = strip._plot_bounds()
@@ -982,17 +982,19 @@ class TestGuiSim(unittest.TestCase):
         painter.end()
         self.assertNotEqual(with_cursor, without_cursor)
 
-        # Zoomed and scrolled window: time stays absolute in the period.
+        # Zoomed and scrolled window: readout is signed relative to Leg A.
         panel.zoom_slider.setValue(10)
         self.app.processEvents()
         self.assertEqual(strip.view_window(), (22500, 5000))
         move_fraction(0.5, 0.5)
         self.assertAlmostEqual(strip.cursor_cycles(), 25000, delta=10)
-        self.assertAlmostEqual(strip.cursor_us(), 500.0, delta=0.2)
+        self.assertAlmostEqual(strip.cursor_us(), 0.0, delta=0.2)
         move_fraction(0.0, 0.0)
         self.assertEqual(strip.cursor_cycles(), 22500)
+        self.assertAlmostEqual(strip.cursor_us(), -50.0, delta=0.2)
         move_fraction(1.0, 1.0)
         self.assertEqual(strip.cursor_cycles(), 27500)
+        self.assertAlmostEqual(strip.cursor_us(), 50.0, delta=0.2)
 
         # The label column and leaving the widget clear the cursor.
         x0, _x1, top, bottom = strip._plot_bounds()
@@ -1004,12 +1006,13 @@ class TestGuiSim(unittest.TestCase):
         self.assertIsNone(strip.cursor_cycles())
         self.assertIsNone(strip.cursor_us())
 
-        # Reset restores the full period; the right edge maps to the period end.
+        # Reset restores the full period; the right edge maps to +500 us.
         panel.reset_btn.click()
         self.app.processEvents()
         self.assertEqual(strip.view_window(), (0, 50000))
         move_fraction(1.0, 1.0)
         self.assertEqual(strip.cursor_cycles(), 50000)
+        self.assertEqual(strip.cursor_us(), 500.0)
 
         # An invalid period never paints a cursor.
         strip.set_registers({p.REG_PERIOD: -1})
@@ -1065,6 +1068,10 @@ class TestGuiSim(unittest.TestCase):
         self.assertEqual(panel.zoom_label.text(), "×1")
         self.assertFalse(panel.scroll.isEnabled())
         self.assertEqual(panel.strip.view_window(), (0, 50000))
+        self.assertEqual(panel.left_slider.value(), -25000)
+        self.assertEqual(panel.right_slider.value(), 25000)
+        self.assertAlmostEqual(panel.left_spin.value(), -500.0)
+        self.assertAlmostEqual(panel.right_spin.value(), 500.0)
 
         panel.zoom_slider.setValue(10)
         self.app.processEvents()
@@ -1074,11 +1081,16 @@ class TestGuiSim(unittest.TestCase):
         self.assertAlmostEqual(panel.strip.zoom, 10.0)
         # Zoom keeps the previous view centre: 50000 / 2 -> window 22500..27500.
         self.assertEqual(panel.strip.view_window(), (22500, 5000))
+        self.assertAlmostEqual(panel.left_spin.value(), -50.0)
+        self.assertAlmostEqual(panel.right_spin.value(), 50.0)
 
         panel.scroll.setValue(250)
         self.app.processEvents()
         self.assertEqual(panel.strip.view_window(), (11250, 5000))
         self.assertAlmostEqual(panel.strip.scroll_fraction, 0.25)
+        # The window is entirely left of Leg A, both boundaries are negative.
+        self.assertAlmostEqual(panel.left_spin.value(), -275.0)
+        self.assertAlmostEqual(panel.right_spin.value(), -175.0)
 
         panel.strip.resize(800, panel.strip.height())
         image = QImage(800, panel.strip.height(), QImage.Format.Format_ARGB32)
@@ -1100,6 +1112,8 @@ class TestGuiSim(unittest.TestCase):
         self.assertEqual(panel.scroll.value(), 0)
         self.assertFalse(panel.scroll.isEnabled())
         self.assertEqual(panel.strip.view_window(), (0, 50000))
+        self.assertAlmostEqual(panel.left_spin.value(), -500.0)
+        self.assertAlmostEqual(panel.right_spin.value(), 500.0)
 
     def test_timing_center_on_start(self):
         window = self.make_window(autoload=False)
@@ -1110,14 +1124,19 @@ class TestGuiSim(unittest.TestCase):
         self.assertEqual(panel.center_btn.text(), "Центр по запуску")
         self.assertEqual(panel.strip.timeline.period_cycles, 500000)
         self.assertEqual(panel.strip.view_window(), (0, 500000))
+        self.assertAlmostEqual(panel.left_us(), -500.0)
+        self.assertAlmostEqual(panel.right_us(), 9500.0)
 
-        # At 1x the button selects the 1000 us window around Leg A start.
+        # At 1x the button selects -500..+500 us around the Leg A start.
         panel.center_btn.click()
         self.app.processEvents()
         self.assertEqual(panel.strip.view_window(), (0, 50000))
         self.assertAlmostEqual(panel.zoom(), 10.0)
         self.assertEqual(panel.zoom_label.text(), "×10")
-        self.assertAlmostEqual(panel.end_us(), 1000.0)
+        self.assertAlmostEqual(panel.left_us(), -500.0)
+        self.assertAlmostEqual(panel.right_us(), 500.0)
+        self.assertAlmostEqual(panel.left_spin.value(), -500.0)
+        self.assertAlmostEqual(panel.right_spin.value(), 500.0)
         self.assertEqual(panel.scroll.value(), 0)
         self.assertAlmostEqual(
             float(self.settings.value("ui/timing_zoom")), 10.0)
@@ -1128,6 +1147,8 @@ class TestGuiSim(unittest.TestCase):
         panel.zoom_slider.setValue(20)
         self.app.processEvents()
         self.assertEqual(panel.strip.view_window(), (12500, 25000))
+        self.assertAlmostEqual(panel.left_us(), -250.0)
+        self.assertAlmostEqual(panel.right_us(), 250.0)
         panel.scroll.setValue(800)
         self.app.processEvents()
         self.assertNotEqual(panel.strip.view_window(), (12500, 25000))
@@ -1149,6 +1170,8 @@ class TestGuiSim(unittest.TestCase):
         panel.center_btn.click()
         self.app.processEvents()
         self.assertEqual(panel.strip.view_window(), (0, 250000))
+        self.assertAlmostEqual(panel.left_us(), -500.0)
+        self.assertAlmostEqual(panel.right_us(), 4500.0)
 
     def test_timing_zoom_settings_persist(self):
         window = self.make_window(autoload=False)
@@ -1158,6 +1181,9 @@ class TestGuiSim(unittest.TestCase):
         self.assertAlmostEqual(
             float(self.settings.value("ui/timing_scroll", 0.0)), 0.25,
             places=3)
+        start, span = window.timing_strip.view_window()
+        left_expected = (start - 25000) / 50.0
+        right_expected = (start + span - 25000) / 50.0
         window.close()
         self.app.processEvents()
         self.window = None
@@ -1168,71 +1194,106 @@ class TestGuiSim(unittest.TestCase):
                                places=2)
         self.assertAlmostEqual(window2.timing_strip.zoom, 16.0)
         self.assertAlmostEqual(window2.timing_strip.scroll_fraction, 0.25)
+        self.assertAlmostEqual(window2.timing_panel.left_us(), left_expected,
+                               places=1)
+        self.assertAlmostEqual(window2.timing_panel.right_us(), right_expected,
+                               places=1)
 
-    def test_timing_end_slider_and_persist(self):
+    def test_timing_signed_bounds_and_persist(self):
         window = self.make_window(autoload=False)
         window.widgets[p.REG_PERIOD].setValue(10000.0)  # 10 ms = 500 000 cycles
         panel = window.timing_panel
         self.assertEqual(panel.strip.view_window(), (0, 500000))
-        self.assertTrue(panel.end_slider.isEnabled())
-        self.assertEqual(panel.end_slider.value(), 500000)
-        self.assertAlmostEqual(panel.end_spin.value(), 10000.0)
+        self.assertTrue(panel.left_slider.isEnabled())
+        self.assertTrue(panel.right_slider.isEnabled())
+        self.assertEqual(panel.left_slider.value(), -25000)
+        self.assertEqual(panel.right_slider.value(), 475000)
+        self.assertAlmostEqual(panel.left_spin.value(), -500.0)
+        self.assertAlmostEqual(panel.right_spin.value(), 9500.0)
+        self.assertAlmostEqual(panel.left_us(), -500.0)
+        self.assertAlmostEqual(panel.right_us(), 9500.0)
 
-        # "До 1200 мкс": exact right edge, fractional zoom ×8.33.
-        panel.end_spin.setValue(1200.0)
+        # "До +1200 мкс": right edge relative to Leg A, fractional zoom.
+        panel.right_spin.setValue(1200.0)
         self.app.processEvents()
-        self.assertEqual(panel.strip.view_window(), (0, 60000))
-        self.assertAlmostEqual(panel.end_us(), 1200.0)
-        self.assertAlmostEqual(panel.zoom(), 500000 / 60000.0, places=4)
-        self.assertEqual(panel.zoom_label.text(), "×8.33")
-        self.assertEqual(panel.zoom_slider.value(), 8)
-        self.assertEqual(panel.end_slider.value(), 60000)
+        self.assertEqual(panel.strip.view_window(), (0, 85000))
+        self.assertAlmostEqual(panel.left_us(), -500.0)
+        self.assertAlmostEqual(panel.right_us(), 1200.0)
+        self.assertAlmostEqual(panel.zoom(), 500000 / 85000.0, places=4)
+        self.assertEqual(panel.zoom_label.text(), "×5.88")
+        self.assertEqual(panel.zoom_slider.value(), 6)
+        self.assertEqual(panel.right_slider.value(), 60000)
 
-        # Scrolling moves the window but keeps its span and updates "До".
+        # "От -200 мкс": left edge relative to zero, right edge preserved.
+        panel.left_spin.setValue(-200.0)
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (15000, 70000))
+        self.assertAlmostEqual(panel.left_us(), -200.0)
+        self.assertAlmostEqual(panel.right_us(), 1200.0)
+        self.assertAlmostEqual(panel.zoom(), 500000 / 70000.0, places=4)
+        self.assertEqual(panel.zoom_label.text(), "×7.14")
+        self.assertEqual(panel.left_slider.value(), -10000)
+        self.assertEqual(panel.left_spin.value(), -200.0)
+
+        # Scrolling moves the window and updates both signed boundaries.
         panel.scroll.setValue(500)
         self.app.processEvents()
-        self.assertEqual(panel.strip.view_window(), (220000, 60000))
-        self.assertAlmostEqual(panel.end_us(), 5600.0)
-        self.assertAlmostEqual(panel.end_spin.value(), 5600.0, places=2)
+        self.assertEqual(panel.strip.view_window(), (215000, 70000))
+        self.assertAlmostEqual(panel.left_us(), 3800.0)
+        self.assertAlmostEqual(panel.right_us(), 5200.0)
+        self.assertAlmostEqual(panel.left_spin.value(), 3800.0, places=2)
+        self.assertAlmostEqual(panel.right_spin.value(), 5200.0, places=2)
 
-        # End left of the current start resets the window to the beginning.
-        panel.end_spin.setValue(2000.0)
+        # Right edge left of the current start resets to the beginning.
+        panel.right_spin.setValue(2000.0)
         self.app.processEvents()
-        self.assertEqual(panel.strip.view_window(), (0, 100000))
-        self.assertAlmostEqual(panel.zoom(), 5.0)
-        self.assertEqual(panel.zoom_label.text(), "×5")
+        self.assertEqual(panel.strip.view_window(), (0, 125000))
+        self.assertAlmostEqual(panel.zoom(), 4.0)
+        self.assertEqual(panel.zoom_label.text(), "×4")
 
-        # Zoom keeps the view centre and updates the end edge.
-        panel.zoom_slider.setValue(10)
+        # Left edge cannot leave less than the minimum span.
+        panel.left_spin.setValue(1900.0)
         self.app.processEvents()
-        self.assertEqual(panel.strip.view_window(), (25000, 50000))
-        self.assertEqual(panel.end_slider.value(), 75000)
-        self.assertAlmostEqual(panel.end_spin.value(), 1500.0)
+        start, span = panel.strip.view_window()
+        self.assertEqual(span, visible_window(500000, 64, 0.0)[1])
+        self.assertEqual(start, 117188)
+        self.assertAlmostEqual(panel.right_us(), 2000.0)
 
-        # Minimum span is 1/64 of the period; "До" clamps to it.
-        panel.end_spin.setValue(1.0)
+        # "До" clamps to the minimum span and its minimum signed value.
+        panel.reset_btn.click()
+        self.app.processEvents()
+        panel.right_spin.setValue(-400.0)
         self.app.processEvents()
         start, span = panel.strip.view_window()
         self.assertEqual(span, visible_window(500000, 64, 0.0)[1])
         self.assertEqual(start, 0)
-        self.assertEqual(panel.end_slider.value(), span)
+        self.assertAlmostEqual(panel.right_spin.value(), -343.76, places=2)
 
-        # Fractional zoom and the derived end survive a restart.
-        panel.end_spin.setValue(1200.0)
+        # Fractional zoom and signed boundaries survive a restart.
+        panel.reset_btn.click()
         self.app.processEvents()
+        panel.right_spin.setValue(1200.0)
+        panel.left_spin.setValue(-200.0)
+        self.app.processEvents()
+        expected_start, expected_span = 15000, 70000
         window.close()
         self.app.processEvents()
         self.window = None
         self.assertAlmostEqual(
-            float(self.settings.value("ui/timing_zoom")), 500000 / 60000.0,
-            places=4)
+            float(self.settings.value("ui/timing_zoom")),
+            500000 / expected_span, places=4)
         window2 = self.make_window(autoload=False)
         window2.widgets[p.REG_PERIOD].setValue(10000.0)
         self.app.processEvents()
-        self.assertEqual(window2.timing_panel.end_cycles(), 60000)
-        self.assertAlmostEqual(window2.timing_panel.end_us(), 1200.0)
+        start2, span2 = window2.timing_strip.view_window()
+        self.assertAlmostEqual(start2, expected_start, delta=2)
+        self.assertAlmostEqual(span2, expected_span, delta=2)
+        self.assertAlmostEqual(window2.timing_panel.left_us(), -200.0,
+                               places=1)
+        self.assertAlmostEqual(window2.timing_panel.right_us(), 1200.0,
+                               places=1)
         self.assertAlmostEqual(window2.timing_panel.zoom(),
-                               500000 / 60000.0, places=4)
+                               500000 / expected_span, places=3)
 
     def test_leg_a_enable_controls_strip_and_toml(self):
         window = self.make_window(autoload=False)

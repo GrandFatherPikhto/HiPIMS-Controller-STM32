@@ -30,11 +30,15 @@ from hipims.timing import (
     clamp_zoom,
     clip_segment,
     cycles_at_pixel,
-    format_us,
+    format_signed_us,
+    relative_cycles,
+    relative_us,
+    relative_us_to_cycles,
     time_ticks,
     visible_window,
     window_for_center,
     window_for_end,
+    window_for_start,
     window_ticks,
 )
 
@@ -173,7 +177,7 @@ class TimingStrip(QWidget):
 
     def cursor_us(self) -> float | None:
         cycles = self.cursor_cycles()
-        return None if cycles is None else cycles / 50.0
+        return None if cycles is None else relative_us(cycles)
 
     def _update_cursor(self, x: float, y: float) -> None:
         new_x: float | None = None
@@ -251,12 +255,12 @@ class TimingStrip(QWidget):
         def px(cycles: int) -> float:
             return x0 + (cycles - start_cycles) * scale
 
-        # Time ruler and vertical guides.
+        # Signed time ruler: 0 is the Leg A (cathode) start, left is negative.
         full_view = start_cycles == 0 and span_cycles == period
         ticks = time_ticks(period) if full_view else window_ticks(
             start_cycles, span_cycles)
         for tick_us in ticks:
-            x = px(int(round(tick_us * 50.0)))
+            x = px(relative_us_to_cycles(tick_us))
             if x < x0 - 0.5 or x > x1 + 0.5:
                 continue
             painter.setPen(QPen(QColor(GRID), 1))
@@ -265,10 +269,10 @@ class TimingStrip(QWidget):
             painter.drawText(
                 QRectF(x - 34, 2, 68, 16),
                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
-                format_us(tick_us),
+                format_signed_us(tick_us),
             )
 
-        # Leg A start guide (only when it falls into the visible window).
+        # Zero guide = Leg A start (only when it falls into the window).
         if start_cycles <= MARGIN_PRE <= window_end:
             x_a = px(MARGIN_PRE)
             pen = QPen(QColor(245, 185, 66, 110), 1)
@@ -381,7 +385,7 @@ class TimingStrip(QWidget):
                 cx = self.cursor_x
                 painter.setPen(QPen(QColor(230, 237, 243, 210), 1.0))
                 painter.drawLine(QLineF(cx, top - 4.0, cx, bottom))
-                label = f"{format_us(cycles / 50.0)} мкс"
+                label = f"{format_signed_us(relative_us(cycles))} мкс"
                 metrics = painter.fontMetrics()
                 badge_w = metrics.horizontalAdvance(label) + 12.0
                 badge_x = max(x0, min(x1 - badge_w, cx - badge_w / 2.0))
@@ -427,8 +431,8 @@ class TimingPanel(QWidget):
 
         self.center_btn = QPushButton("Центр по запуску", self)
         self.center_btn.setToolTip(
-            "Центрировать окно по запуску плеча A (катода); "
-            "при 1× — окно 1000 мкс вокруг запуска")
+            "Центрировать окно по нулю — запуску плеча A (катода); "
+            "при 1× — окно от −500 до +500 мкс")
         self.center_btn.setAccessibleName("Центр по запуску")
 
         self.style_btn = QPushButton("Вид сигналов…", self)
@@ -436,24 +440,48 @@ class TimingPanel(QWidget):
             "Цвета и толщина линий показанных сигналов")
         self.style_btn.setAccessibleName("Вид сигналов")
 
-        self.end_slider = QSlider(Qt.Orientation.Horizontal, self)
-        self.end_slider.setRange(1, 1)
-        self.end_slider.setEnabled(False)
-        self.end_slider.setAccessibleName("Конец отображаемого интервала")
-        self.end_slider.setToolTip(
-            "Показывать период до указанного момента времени")
+        self.left_slider = QSlider(Qt.Orientation.Horizontal, self)
+        self.left_slider.setRange(1, 1)
+        self.left_slider.setEnabled(False)
+        self.left_slider.setAccessibleName(
+            "Левая граница окна относительно запуска Leg A")
+        self.left_slider.setToolTip(
+            "Левый край окна относительно старта Leg A (0), мкс")
 
-        self.end_spin = QDoubleSpinBox(self)
-        self.end_spin.setDecimals(2)
-        self.end_spin.setSuffix(" мкс")
-        self.end_spin.setRange(0.02, 0.02)
-        self.end_spin.setSingleStep(1.0)
-        self.end_spin.setKeyboardTracking(False)
-        self.end_spin.setEnabled(False)
-        self.end_spin.setMinimumWidth(110)
-        self.end_spin.setAccessibleName(
-            "Конец отображаемого интервала, мкс")
-        self.end_spin.setToolTip("Правый край видимого окна, микросекунды")
+        self.left_spin = QDoubleSpinBox(self)
+        self.left_spin.setDecimals(2)
+        self.left_spin.setSuffix(" мкс")
+        self.left_spin.setRange(-500.0, 500.0)
+        self.left_spin.setSingleStep(1.0)
+        self.left_spin.setKeyboardTracking(False)
+        self.left_spin.setEnabled(False)
+        self.left_spin.setMinimumWidth(110)
+        self.left_spin.setAccessibleName(
+            "Левая граница окна, мкс относительно запуска Leg A")
+        self.left_spin.setToolTip(
+            "Левый край видимого окна относительно старта Leg A (0); "
+            "отрицательные значения левее запуска")
+
+        self.right_slider = QSlider(Qt.Orientation.Horizontal, self)
+        self.right_slider.setRange(1, 1)
+        self.right_slider.setEnabled(False)
+        self.right_slider.setAccessibleName(
+            "Правая граница окна относительно запуска Leg A")
+        self.right_slider.setToolTip(
+            "Правый край окна относительно старта Leg A (0), мкс")
+
+        self.right_spin = QDoubleSpinBox(self)
+        self.right_spin.setDecimals(2)
+        self.right_spin.setSuffix(" мкс")
+        self.right_spin.setRange(-500.0, 500.0)
+        self.right_spin.setSingleStep(1.0)
+        self.right_spin.setKeyboardTracking(False)
+        self.right_spin.setEnabled(False)
+        self.right_spin.setMinimumWidth(110)
+        self.right_spin.setAccessibleName(
+            "Правая граница окна, мкс относительно запуска Leg A")
+        self.right_spin.setToolTip(
+            "Правый край видимого окна относительно старта Leg A (0)")
 
         self.scroll = QScrollBar(Qt.Orientation.Horizontal, self)
         self.scroll.setRange(0, 1000)
@@ -471,24 +499,33 @@ class TimingPanel(QWidget):
         controls.addWidget(self.center_btn)
         controls.addWidget(self.style_btn)
 
-        end_controls = QHBoxLayout()
-        end_controls.setContentsMargins(0, 0, 0, 0)
-        end_controls.addWidget(QLabel("До, мкс:", self))
-        end_controls.addWidget(self.end_slider, 1)
-        end_controls.addWidget(self.end_spin)
+        left_controls = QHBoxLayout()
+        left_controls.setContentsMargins(0, 0, 0, 0)
+        left_controls.addWidget(QLabel("От, мкс:", self))
+        left_controls.addWidget(self.left_slider, 1)
+        left_controls.addWidget(self.left_spin)
+
+        right_controls = QHBoxLayout()
+        right_controls.setContentsMargins(0, 0, 0, 0)
+        right_controls.addWidget(QLabel("До, мкс:", self))
+        right_controls.addWidget(self.right_slider, 1)
+        right_controls.addWidget(self.right_spin)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
         layout.addWidget(self.strip, 1)
         layout.addLayout(controls)
-        layout.addLayout(end_controls)
+        layout.addLayout(left_controls)
+        layout.addLayout(right_controls)
         layout.addWidget(self.scroll)
 
         self.zoom_slider.valueChanged.connect(self._on_zoom_changed)
         self.scroll.valueChanged.connect(self._on_scroll_changed)
-        self.end_slider.valueChanged.connect(self._on_end_changed)
-        self.end_spin.valueChanged.connect(self._on_end_spin_changed)
+        self.left_slider.valueChanged.connect(self._on_left_changed)
+        self.left_spin.valueChanged.connect(self._on_left_spin_changed)
+        self.right_slider.valueChanged.connect(self._on_right_changed)
+        self.right_spin.valueChanged.connect(self._on_right_spin_changed)
         self.reset_btn.clicked.connect(self.reset_view)
         self.center_btn.clicked.connect(self.center_on_start)
         self.style_btn.clicked.connect(self.edit_signal_styles)
@@ -527,17 +564,27 @@ class TimingPanel(QWidget):
         return float(clamp_zoom(self.strip.zoom))
 
     def scroll_fraction(self) -> float:
-        return self.scroll.value() / 1000.0
+        return clamp_scroll(self.strip.scroll_fraction)
 
-    def end_cycles(self) -> int:
+    def left_cycles(self) -> int:
+        period = self._period()
+        if period is None:
+            return 0
+        start, _span = self.strip.view_window()
+        return relative_cycles(start)
+
+    def right_cycles(self) -> int:
         period = self._period()
         if period is None:
             return 0
         start, span = self.strip.view_window()
-        return min(period, start + max(0, span))
+        return relative_cycles(min(period, start + max(0, span)))
 
-    def end_us(self) -> float:
-        return self.end_cycles() / 50.0
+    def left_us(self) -> float:
+        return self.left_cycles() / 50.0
+
+    def right_us(self) -> float:
+        return self.right_cycles() / 50.0
 
     def set_view(self, zoom: float, scroll: float = 0.0, *,
                  emit: bool = False) -> None:
@@ -579,32 +626,44 @@ class TimingPanel(QWidget):
 
     def _sync_period_controls(self) -> None:
         period = self._period()
+        widgets = (self.left_slider, self.left_spin,
+                   self.right_slider, self.right_spin)
         if period is None:
-            self.end_slider.setEnabled(False)
-            self.end_spin.setEnabled(False)
+            for widget in widgets:
+                widget.setEnabled(False)
             return
         min_span = self._min_span(period)
-        blockers = [widget.blockSignals(True)
-                    for widget in (self.end_slider, self.end_spin)]
+        left_min = -MARGIN_PRE
+        left_max = period - MARGIN_PRE - min_span
+        right_min = min_span - MARGIN_PRE
+        right_max = period - MARGIN_PRE
+        blockers = [widget.blockSignals(True) for widget in widgets]
         try:
-            self.end_slider.setRange(min_span, period)
-            self.end_slider.setSingleStep(
-                50 if period >= 50000 else max(1, period // 1000))
-            self.end_slider.setPageStep(max(min_span, period // 20))
-            self.end_spin.setRange(min_span / 50.0, period / 50.0)
-            self.end_spin.setSingleStep(1.0)
+            step = 50 if period >= 50000 else max(1, period // 1000)
+            page = max(min_span, period // 20)
+            for slider, lo, hi in (
+                    (self.left_slider, left_min, left_max),
+                    (self.right_slider, right_min, right_max)):
+                slider.setRange(lo, max(lo, hi))
+                slider.setSingleStep(step)
+                slider.setPageStep(page)
+            self.left_spin.setRange(left_min / 50.0, left_max / 50.0)
+            self.right_spin.setRange(right_min / 50.0, right_max / 50.0)
+            self.left_spin.setSingleStep(1.0)
+            self.right_spin.setSingleStep(1.0)
         finally:
-            for widget, blocked in zip((self.end_slider, self.end_spin),
-                                       blockers):
+            for widget, blocked in zip(widgets, blockers):
                 widget.blockSignals(blocked)
 
     def _apply_view(self) -> None:
         period = self._period()
+        widgets = (self.left_slider, self.left_spin,
+                   self.right_slider, self.right_spin)
         if period is None:
             self.zoom_label.setText("×1")
             self.scroll.setEnabled(False)
-            self.end_slider.setEnabled(False)
-            self.end_spin.setEnabled(False)
+            for widget in widgets:
+                widget.setEnabled(False)
             self.style_btn.setEnabled(False)
             return
         z = clamp_zoom(self.strip.zoom)
@@ -615,14 +674,20 @@ class TimingPanel(QWidget):
         self._set_value_silent(self.scroll, int(round(s * 1000)))
         self.zoom_label.setText(self._format_zoom(z))
         self.scroll.setEnabled(span < period)
-        self.end_slider.setEnabled(True)
-        self.end_spin.setEnabled(True)
+        for widget in widgets:
+            widget.setEnabled(True)
         self.style_btn.setEnabled(bool(self.strip.shown_rows()))
         end = max(0, min(period, start + span))
-        if self.end_slider.value() != end:
-            self._set_value_silent(self.end_slider, end)
-        if abs(self.end_spin.value() - end / 50.0) > 1e-6:
-            self._set_value_silent(self.end_spin, end / 50.0)
+        left_cycles = start - MARGIN_PRE
+        right_cycles = end - MARGIN_PRE
+        if self.left_slider.value() != left_cycles:
+            self._set_value_silent(self.left_slider, left_cycles)
+        if self.right_slider.value() != right_cycles:
+            self._set_value_silent(self.right_slider, right_cycles)
+        if abs(self.left_spin.value() - left_cycles / 50.0) > 1e-6:
+            self._set_value_silent(self.left_spin, left_cycles / 50.0)
+        if abs(self.right_spin.value() - right_cycles / 50.0) > 1e-6:
+            self._set_value_silent(self.right_spin, right_cycles / 50.0)
 
     def _apply_window(self, start: int, span: int, *,
                       emit: bool) -> None:
@@ -669,17 +734,35 @@ class TimingPanel(QWidget):
         self._apply_view()
         self.scrollChanged.emit(self.scroll_fraction())
 
-    def _apply_end(self, end_cycles: int, *, emit: bool) -> None:
+    def _apply_left(self, left_cycles: int, *, emit: bool) -> None:
+        period = self._period()
+        if period is None:
+            return
+        current_start, current_span = self.strip.view_window()
+        current_end = min(period, current_start + max(0, current_span))
+        start, span = window_for_start(
+            period, MARGIN_PRE + left_cycles, current_end,
+            self._min_span(period))
+        self._apply_window(start, span, emit=emit)
+
+    def _apply_right(self, right_cycles: int, *, emit: bool) -> None:
         period = self._period()
         if period is None:
             return
         current_start, _span = self.strip.view_window()
-        start, span = window_for_end(period, end_cycles, current_start,
-                                     self._min_span(period))
+        start, span = window_for_end(
+            period, MARGIN_PRE + right_cycles, current_start,
+            self._min_span(period))
         self._apply_window(start, span, emit=emit)
 
-    def _on_end_changed(self, value: int) -> None:
-        self._apply_end(value, emit=True)
+    def _on_left_changed(self, value: int) -> None:
+        self._apply_left(value, emit=True)
 
-    def _on_end_spin_changed(self, value: float) -> None:
-        self._apply_end(int(round(value * 50.0)), emit=True)
+    def _on_left_spin_changed(self, value: float) -> None:
+        self._apply_left(int(round(value * 50.0)), emit=True)
+
+    def _on_right_changed(self, value: int) -> None:
+        self._apply_right(value, emit=True)
+
+    def _on_right_spin_changed(self, value: float) -> None:
+        self._apply_right(int(round(value * 50.0)), emit=True)

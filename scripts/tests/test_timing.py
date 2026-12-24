@@ -12,11 +12,16 @@ from hipims.timing import (
     clamp_zoom,
     clip_segment,
     cycles_at_pixel,
+    format_signed_us,
     format_us,
+    relative_cycles,
+    relative_us,
+    relative_us_to_cycles,
     time_ticks,
     visible_window,
     window_for_center,
     window_for_end,
+    window_for_start,
     window_ticks,
 )
 
@@ -265,13 +270,23 @@ class TestTimingGeometry(unittest.TestCase):
         self.assertTrue(all(not r.segments and r.pwm is None for r in tl.rows))
 
     def test_ticks_and_format(self):
+        # Full 10 ms period: zero is the Leg A start at 500 us.
         ticks = time_ticks(500000)
-        self.assertEqual(ticks[0], 0.0)
-        self.assertAlmostEqual(ticks[-1], 10000.0)
+        self.assertEqual(ticks[0], -500.0)
+        self.assertAlmostEqual(ticks[-1], 9500.0)
+        self.assertIn(0.0, ticks)
         self.assertEqual(list(ticks), sorted(ticks))
         self.assertGreaterEqual(len(ticks), 4)
+        self.assertEqual(time_ticks(0), ())
         self.assertEqual(format_us(1000.0), "1000")
         self.assertEqual(format_us(2.02), "2.02")
+        self.assertEqual(format_signed_us(-200.0), "-200")
+        self.assertEqual(format_signed_us(0.0), "0")
+        self.assertEqual(format_signed_us(2.02), "2.02")
+        self.assertEqual(relative_us(25000), 0.0)
+        self.assertEqual(relative_us(0), -500.0)
+        self.assertEqual(relative_cycles(15000), -10000)
+        self.assertEqual(relative_us_to_cycles(-200.0), 15000)
 
     def test_zoom_window_and_ticks(self):
         self.assertEqual(ZOOM_MIN, 1)
@@ -294,15 +309,20 @@ class TestTimingGeometry(unittest.TestCase):
         self.assertEqual(visible_window(500000, 64, 0.0)[1], 7812)
         self.assertEqual(visible_window(0, 10, 0.5), (0, 0))
 
-        ticks = window_ticks(250000, 50000)  # 5000..6000 us
-        self.assertEqual(ticks[0], 5000.0)
-        self.assertEqual(ticks[-1], 6000.0)
+        ticks = window_ticks(250000, 50000)  # 4500..5500 us from zero
+        self.assertEqual(ticks[0], 4500.0)
+        self.assertEqual(ticks[-1], 5500.0)
+        self.assertNotIn(0.0, ticks)
         self.assertEqual(list(ticks), sorted(ticks))
-        self.assertGreaterEqual(len(ticks), 3)
-        tiny = window_ticks(0, 500)
-        self.assertEqual(tiny[0], 0.0)
-        self.assertAlmostEqual(tiny[-1], 10.0)
-        self.assertEqual(window_ticks(1234, 0), (1234 / 50.0,))
+        self.assertGreaterEqual(len(ticks), 5)
+        tiny = window_ticks(0, 500)  # -500..-490 us
+        self.assertEqual(tiny[0], -500.0)
+        self.assertAlmostEqual(tiny[-1], -490.0)
+        self.assertAlmostEqual(window_ticks(1234, 0)[0], -475.32)
+        full = window_ticks(0, 50000)
+        self.assertEqual(full[0], -500.0)
+        self.assertEqual(full[-1], 500.0)
+        self.assertIn(0.0, full)
 
     def test_explicit_window_and_end_time(self):
         self.assertEqual(clamp_window(500000, -100, 999999), (0, 500000))
@@ -320,6 +340,17 @@ class TestTimingGeometry(unittest.TestCase):
         self.assertEqual(window_for_end(500000, 999999, 0, 7812),
                          (0, 500000))
         self.assertEqual(window_for_end(0, 100, 0, 1), (0, 0))
+
+        # Left boundary keeps the current right edge where possible.
+        self.assertEqual(window_for_start(500000, 100000, 200000, 7812),
+                         (100000, 100000))
+        self.assertEqual(window_for_start(500000, -500, 200000, 7812),
+                         (0, 200000))
+        self.assertEqual(window_for_start(500000, 999999, 200000, 7812),
+                         (192188, 7812))
+        self.assertEqual(window_for_start(500000, 100000, 100500, 7812),
+                         (92688, 7812))
+        self.assertEqual(window_for_start(0, 100, 200, 1), (0, 0))
 
         # A fractional zoom derived from an exact window recovers it.
         period = 500000
