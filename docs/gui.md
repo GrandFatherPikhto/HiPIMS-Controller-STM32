@@ -1,5 +1,7 @@
 # PyQt6 GUI
 
+![HiPIMS Controller GUI](img/HiPIMS-Controller-GUI.png)
+
 Language: **English** | [Русский](gui_ru.md)
 
 The PC operator console for HiPIMS Controller v099 is a PyQt6 application in
@@ -179,11 +181,12 @@ received in a `GET`.
 
 ## 5. Timing strip
 
-The «Сигналы за период» tab contains [`TimingPanel`](../scripts/gui/timing_strip.py#L401)
-with [`TimingStrip`](../scripts/gui/timing_strip.py#L66), drawn like a logic
+The «Сигналы за период» tab contains [`TimingPanel`](../scripts/gui/timing_strip.py#L403)
+with [`TimingStrip`](../scripts/gui/timing_strip.py#L68), drawn like a logic
 analyser:
 
-* Rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`, but only signals that
+* Rows `HP0 A`, `HP0 B`, `Подложка A`, `Подложка B`, `CH0…CH11`, but only signals
+  that
   are enabled in the form are shown (the timeline still computes all 16 rows).
   If nothing is enabled the strip shows «Нет включённых сигналов». Every shown
   signal is drawn as a continuous logic trace: the low level spans the full
@@ -197,24 +200,24 @@ analyser:
   stored in `QSettings` as `ui/signal_styles` and restored on start.
 * The strip stretches vertically with the window: row height and logic-level
   swing are recomputed from the available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L83)).
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L85)).
 * The time axis zero is the Leg A (cathode) start at `MARGIN_PRE` = 25 000
   cycles (500 µs) inside the full period; time to the left of zero is negative.
   A full 10 ms period therefore shows −500…+9500 µs (1 ms → −500…+500 µs). The
   pre-roll is a fixed FPGA margin, not a form field: Leg B, anode and channel
   delays are measured from the Leg A start (for example, Leg B Delay 200 µs
   starts at +200 µs, absolute cycle 35 000).
-* Geometry is computed without Qt in [`build_timeline()`](../scripts/hipims/timing.py#L472):
+* Geometry is computed without Qt in [`build_timeline()`](../scripts/hipims/timing.py#L474):
   full period = raw period + 50 000, Leg A starts at 25 000, negative delays and
   segments beyond the period are clipped, disabled channels stay in the
   geometry but are hidden in the strip, dense PWM is shown as a band, and an
   invalid period shows a message instead of a picture. Anode legs A/B are
   computed in
-  [`_anode_legs()`](../scripts/hipims/timing.py#L317): complementary PWM burst
+  [`_anode_legs()`](../scripts/hipims/timing.py#L319): complementary PWM burst
   (`REG_ANODE_PERIOD + 1` cycles), dead time 15 cycles (300 ns) +
   `REG_ANODE_DEADTIME`, A priority, pulses cut by the window end.
 * HP0 A/B are calculated as the effective outputs of `pulse_channel` and
-  `leg_interlock` in [`_hp0_legs()`](../scripts/hipims/timing.py#L384), not as
+  `leg_interlock` in [`_hp0_legs()`](../scripts/hipims/timing.py#L386), not as
   raw request windows: the registered pipeline delays the outputs by two cycles
   (a window starting at 25 000 appears at 25 002), Leg A has priority on
   overlapping requests and the 50-cycle (1 µs) dead time is enforced. Leg A Off
@@ -231,8 +234,8 @@ analyser:
   zoomed/scrolled window. The zero line itself is drawn at the Leg A start. It
   disappears when the pointer leaves the plot; the row tooltip still shows
   signal parameters. Pixel-to-cycle mapping is
-  [`cycles_at_pixel()`](../scripts/hipims/timing.py#L583), the current readout
-  is [`cursor_us()`](../scripts/gui/timing_strip.py#L178).
+  [`cycles_at_pixel()`](../scripts/hipims/timing.py#L585), the current readout
+  is [`cursor_us()`](../scripts/gui/timing_strip.py#L180).
 
 Controls:
 
@@ -253,23 +256,36 @@ Controls:
   i.e. on 0. In a zoomed window the current span is kept and only the position
   changes; at 1× it selects a 1000 µs window (500 µs on each side of the start,
   −500…+500 µs). The window is clamped to the period bounds; the helper is
-  [`window_for_center()`](../scripts/hipims/timing.py#L600) and the button
-  handler is [`center_on_start()`](../scripts/gui/timing_strip.py#L602).
-* **Вид сигналов…** opens a dialog for the shown signals: click a colour swatch
-  to choose a trace colour and set the line width in `px`; «По умолчанию»
-  restores Kingst defaults. The button is disabled when no signal is enabled.
-  Colour/width changes are applied live and stored as `ui/signal_styles`.
-* Zoom, scroll (including the signed «От»/«До» window) and trace styles are
-  stored in `QSettings` (`ui/timing_zoom`, `ui/timing_scroll`,
-  `ui/signal_styles`) and restored on start
+  [`window_for_center()`](../scripts/hipims/timing.py#L602) and the button
+  handler is [`center_on_start()`](../scripts/gui/timing_strip.py#L621).
+* **По границам сигнала** zooms the window to the extent of the enabled signals
+  from the leftmost to the rightmost active edge with a 5 % margin on each side
+  (never narrower than 1/64 of the period); the button is disabled when no
+  enabled signal has activity. The helpers are
+  [`signal_bounds()`](../scripts/hipims/timing.py#L615) and
+  [`window_for_signals()`](../scripts/hipims/timing.py#L645); the button handler
+  is [`fit_signal_bounds()`](../scripts/gui/timing_strip.py#L632).
+* All display buttons (**По периоду**, **По границам сигнала**, **Центр по
+  запуску**, **Вид сигналов…**) are placed in one row below the zoom,
+  «От»/«До» and pan sliders.
+* **Вид сигналов…** opens a dialog for all 16 signals, including disabled ones:
+  click a colour swatch to choose a trace colour and set the line width in `px`;
+  «По умолчанию» restores Kingst defaults. The button is available whenever the
+  period is valid. Colour/width changes are applied live and stored as
+  `ui/signal_styles`; the dialog geometry is stored as
+  `ui/style_dialog_geometry`.
+* Zoom, scroll (including the signed «От»/«До» window), trace styles and the
+  style dialog geometry are stored in `QSettings` (`ui/timing_zoom`,
+  `ui/timing_scroll`, `ui/signal_styles`, `ui/style_dialog_geometry`) and
+  restored on start
   ([`_restore_timing_view()`](../scripts/gui/main_window.py#L974),
   [`_save_timing_view()`](../scripts/gui/main_window.py#L1005)).
 * Visible window and signed ticks are computed in
-  [`visible_window()`](../scripts/hipims/timing.py#L123),
-  [`window_for_end()`](../scripts/hipims/timing.py#L137),
-  [`window_for_start()`](../scripts/hipims/timing.py#L157) and
-  [`window_ticks()`](../scripts/hipims/timing.py#L225); zero is
-  [`relative_us()`](../scripts/hipims/timing.py#L174) of `MARGIN_PRE`.
+  [`visible_window()`](../scripts/hipims/timing.py#L125),
+  [`window_for_end()`](../scripts/hipims/timing.py#L139),
+  [`window_for_start()`](../scripts/hipims/timing.py#L159) and
+  [`window_ticks()`](../scripts/hipims/timing.py#L227); zero is
+  [`relative_us()`](../scripts/hipims/timing.py#L176) of `MARGIN_PRE`.
 
 ## 6. TOML configuration
 
@@ -357,9 +373,9 @@ keeps the last 2000 lines of connection, Apply, TOML and error messages.
 | [`scripts/gui/fields.py`](../scripts/gui/fields.py) | `FieldSpec` catalogue, labels and `ALL_ADDRS` |
 | [`scripts/gui/widgets.py`](../scripts/gui/widgets.py#L12) | `CycleSpinBox`, `DeadtimeSpinBox`, raw-value conversion, invalid style |
 | [`scripts/gui/worker.py`](../scripts/gui/worker.py#L27) | `LinkWorker` `QThread`: serial I/O, priority queue, coalescing, Stop epoch invalidating queued starts/resets, async connect |
-| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L66) | `TimingStrip` painting and `TimingPanel` controls |
+| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L68) | `TimingStrip` painting and `TimingPanel` controls |
 | [`scripts/gui/signal_style_dialog.py`](../scripts/gui/signal_style_dialog.py#L29) | «Вид сигналов…» dialog: colour and line width per signal |
-| [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L472) | Pure period-timing geometry without Qt (including the calculated HP0 interlock model) |
+| [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L474) | Pure period-timing geometry without Qt (including the calculated HP0 interlock model) |
 | [`scripts/gui/errors_dialog.py`](../scripts/gui/errors_dialog.py#L8) | Errors window |
 | [`scripts/gui/__main__.py`](../scripts/gui/__main__.py#L11) | Entry point and `QT_QPA_PLATFORM` sanitising |
 | [`scripts/hipims/protocol.py`](../scripts/hipims/protocol.py), [`link.py`](../scripts/hipims/link.py), [`sim.py`](../scripts/hipims/sim.py) | Frame layer, strict serial link and simulator |
@@ -378,7 +394,7 @@ set "QT_QPA_PLATFORM=offscreen"
 ```
 
 In Linux/macOS set `QT_QPA_PLATFORM=offscreen` for the command. Currently there
-are 73 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
+are 75 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
 [`test_timing.py`](../scripts/tests/test_timing.py) (no Qt), and
@@ -387,10 +403,10 @@ is not installed). GUI tests cover connection and icons, TOML save/load and
 autoload, units and invalid values, GET/conflicts, Apply and Stop priority,
 Stop invalidating queued starts/resets, start guards during Apply and on draft
 mismatch, local revert, preserving newer drafts during Apply, link loss, timing
-strip painting and vertical stretch, only enabled signals, colour/line dialog
-and `ui/signal_styles`, mouse cursor time readout, «Центр по запуску» button,
-signed «От»/«До» bounds and their persistence, tabs, Leg A enable, HP0
-interlock geometry, SIM
+strip painting and vertical stretch, only enabled signals, all-channel
+colour/line dialog (geometry and `ui/signal_styles`), mouse cursor time readout,
+«Центр по запуску» button, signed «От»/«До» bounds and their persistence, «По
+границам сигнала», tabs, Leg A enable, HP0 interlock geometry, SIM
 and `QT_QPA_PLATFORM` normalisation.
 
 Firmware-side checks are described in [`uart-protocol.md`](uart-protocol.md),

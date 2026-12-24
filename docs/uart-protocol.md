@@ -227,15 +227,15 @@ the protocol-level GUI behaviour is summarised below.
   ([`load_toml()`](../scripts/gui/main_window.py#L957)). The path of the last
   loaded/saved file is kept in `QSettings` and reloaded on start
   ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L964)).
-* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L66) draws
+* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L68) draws
   the visible part of the period left-to-right like a logic analyser, with a
   signed µs ruler on top (zero = Leg A start, negative to the left) and rows
-  `HP0 A`, `HP0 B`, `Анод A`, `Анод B` and
+  `HP0 A`, `HP0 B`, `Подложка A`, `Подложка B` and
   `CH0…CH11`; only enabled signals are drawn, and with none enabled the strip
   shows «Нет включённых сигналов». The strip stretches vertically with the
   window: row height and the logic level swing are recomputed from the
   available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L83)). Each shown signal is
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L85)). Each shown signal is
   drawn as a continuous logic trace: the low level
   spans the full window width, while high pulses add transitions and high
   levels (as in Kingst), so the zero state is visible on enabled idle channels
@@ -246,17 +246,17 @@ the protocol-level GUI behaviour is summarised below.
   channel delays are measured from the Leg A start (for example, Leg B Delay
   200 µs starts at +200 µs, absolute cycle 35 000). The geometry is computed
   without Qt in
-  [`build_timeline()`](../scripts/hipims/timing.py#L472): full period =
+  [`build_timeline()`](../scripts/hipims/timing.py#L474): full period =
   raw + 50 000, Leg A starts at 25 000, negative delays and segments beyond
   the period are clipped, disabled channels stay computed but are hidden in the
   strip (Leg A Off hides `HP0 A`),
   dense PWM is shown as
   a band, and an invalid period shows a message instead of a picture. Anode
-  legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L317):
+  legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L319):
   complementary PWM burst (`REG_ANODE_PERIOD + 1` cycles), dead time 15 cycles
   (300 ns) + `REG_ANODE_DEADTIME`, A priority, pulses cut by the window end.
   HP0 A/B are calculated as the effective outputs of `pulse_channel` and
-  `leg_interlock` in [`_hp0_legs()`](../scripts/hipims/timing.py#L384):
+  `leg_interlock` in [`_hp0_legs()`](../scripts/hipims/timing.py#L386):
   registered two-cycle pipeline, Leg A priority on overlapping requests and
   the 50-cycle (1 µs) dead time; Leg A Off removes its request while Leg B
   keeps working. This is a calculated model, not a measured waveform, marked
@@ -267,26 +267,33 @@ the protocol-level GUI behaviour is summarised below.
   relative to the Leg A start in a badge near the top (`-250 мкс`, `0 мкс`,
   `200.02 мкс`); the zero line is drawn at the Leg A start. It clears when the
   mouse leaves the plot
-  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L583)).
-  [`TimingPanel`](../scripts/gui/timing_strip.py#L401) adds a 1–64× zoom slider,
+  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L585)).
+  [`TimingPanel`](../scripts/gui/timing_strip.py#L403) adds a 1–64× zoom slider,
   two signed rows «От, мкс» and «До, мкс» (sliders plus exact fields),
-  horizontal panning, a
-  «По периоду» reset button, a «Центр по запуску» button that centers the
-  window on the Leg A start (keeping the span when zoomed, 1000 µs at 1×, via
-  [`window_for_center()`](../scripts/hipims/timing.py#L600)) and a
-  «Вид сигналов…» dialog for per-signal colour and line width (Kingst default
-  palette, [`SignalStyleDialog`](../scripts/gui/signal_style_dialog.py#L29),
-  saved as `ui/signal_styles`); the visible
+  horizontal panning and one row of display buttons below the sliders:
+  «По периоду» reset, «По границам сигнала» (zoom to the extent of the enabled
+  signals with a 5 % margin via
+  [`window_for_signals()`](../scripts/hipims/timing.py#L645) and
+  [`signal_bounds()`](../scripts/hipims/timing.py#L615), never narrower than
+  1/64 of the period, disabled without activity), «Центр по запуску» that
+  centers the window on the Leg A start (keeping the span when zoomed,
+  1000 µs at 1×, via
+  [`window_for_center()`](../scripts/hipims/timing.py#L602)) and «Вид
+  сигналов…» for per-signal colour and line width of all 16 signals (Kingst
+  default palette, [`SignalStyleDialog`](../scripts/gui/signal_style_dialog.py#L29),
+  saved as `ui/signal_styles`, dialog geometry as `ui/style_dialog_geometry`);
+  the visible
   window and ruler ticks are computed in
-  [`visible_window()`](../scripts/hipims/timing.py#L123),
-  [`window_for_end()`](../scripts/hipims/timing.py#L137),
-  [`window_for_start()`](../scripts/hipims/timing.py#L157) and
-  [`window_ticks()`](../scripts/hipims/timing.py#L225), and zooming keeps the
+  [`visible_window()`](../scripts/hipims/timing.py#L125),
+  [`window_for_end()`](../scripts/hipims/timing.py#L139),
+  [`window_for_start()`](../scripts/hipims/timing.py#L159) and
+  [`window_ticks()`](../scripts/hipims/timing.py#L227), and zooming keeps the
   view centre. «От» keeps the current right edge, «До» keeps the left edge and
   clamps «От» so the window stays at least 1/64 of the period; both are clamped
   to the period. The actual zoom is shown fractionally (for example ×8.33).
-  Zoom, scroll and trace style are stored in `QSettings`
-  (`ui/timing_zoom`, `ui/timing_scroll`, `ui/signal_styles`) and restored on
+  Zoom, scroll, trace style and dialog geometry are stored in `QSettings`
+  (`ui/timing_zoom`, `ui/timing_scroll`, `ui/signal_styles`,
+  `ui/style_dialog_geometry`) and restored on
   start
   ([`_restore_timing_view()`](../scripts/gui/main_window.py#L974),
   [`_save_timing_view()`](../scripts/gui/main_window.py#L1005)).
@@ -301,7 +308,7 @@ the protocol-level GUI behaviour is summarised below.
   does, a width `SET` reaches the LCD and survives view-and-confirm). Both are
   part of `python scripts/check_firmware.py host` (five C tests); `all` also
   runs two GHDL testbenches, `tb_generator_v099` and `tb_hp0_interlock`.
-* PC unit tests (73 tests, PyQt6 tests skipped if Qt is missing) from
+* PC unit tests (75 tests, PyQt6 tests skipped if Qt is missing) from
   `scripts/`:
 
   ```sh

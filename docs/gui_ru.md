@@ -2,6 +2,8 @@
 
 Язык: [English](gui.md) | **Русский**
 
+![HiPIMS Controller GUI](img/HiPIMS-Controller-GUI.png)
+
 Пульт оператора для HiPIMS Controller v099 — приложение на PyQt6 в
 [`scripts/gui/`](../scripts/gui). Оно управляет STM32F103C8T6 по USART1
 (115200 8N1) бинарным протоколом, описанным в
@@ -183,11 +185,11 @@ Apply сохраняется: контрольный снимок обновля
 ## 5. Плашка сигналов
 
 Вкладка «Сигналы за период» содержит
-[`TimingPanel`](../scripts/gui/timing_strip.py#L401) с
-[`TimingStrip`](../scripts/gui/timing_strip.py#L66), нарисованную в стиле
+[`TimingPanel`](../scripts/gui/timing_strip.py#L403) с
+[`TimingStrip`](../scripts/gui/timing_strip.py#L68), нарисованную в стиле
 логического анализатора:
 
-* Строки `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`, но на плашке
+* Строки `HP0 A`, `HP0 B`, `Подложка A`, `Подложка B`, `CH0…CH11`, но на плашке
   показываются только сигналы, включённые в форме (таймлайн по-прежнему
   считает все 16 строк). Если не включён ни один сигнал, выводится «Нет
   включённых сигналов». Каждый показанный сигнал рисуется непрерывной
@@ -202,7 +204,7 @@ Apply сохраняется: контрольный снимок обновля
   в `QSettings` (`ui/signal_styles`) и восстанавливаются при старте.
 * Плашка растягивается по вертикали вместе с окном: высота строк и размах
   логических уровней пересчитываются по доступной высоте
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L83)).
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L85)).
 * Нуль шкалы времени совпадает со стартом плеча A (катода) — `MARGIN_PRE` =
   25 000 тактов (500 мкс) внутри полного периода; влево от нуля время
   отрицательное. Полный период 10 мс поэтому показывает −500…+9500 мкс (1 мс →
@@ -210,16 +212,16 @@ Apply сохраняется: контрольный снимок обновля
   анода и каналов отсчитываются от старта плеча A (например, Leg B Delay
   200 мкс начинается в +200 мкс, абсолютный такт 35 000).
 * Геометрия считается без Qt в
-  [`build_timeline()`](../scripts/hipims/timing.py#L472): полный период = сырой
+  [`build_timeline()`](../scripts/hipims/timing.py#L474): полный период = сырой
   период + 50 000, старт плеча A — 25 000, отрицательные задержки и выход за
   период обрезаются, выключенные каналы остаются в геометрии, но скрыты на
   плашке, плотная ШИМ показывается полосой, недопустимый период показывает
-  сообщение вместо картинки. Плечи анода A/B считаются в
-  [`_anode_legs()`](../scripts/hipims/timing.py#L317):
+  сообщение вместо картинки. Плечи подложки A/B считаются в
+  [`_anode_legs()`](../scripts/hipims/timing.py#L319):
   комплементарная ШИМ-пачка (`REG_ANODE_PERIOD + 1` тактов), пауза 15 тактов
   (300 нс) + `REG_ANODE_DEADTIME`, приоритет A, импульсы обрезаются концом окна.
 * HP0 A/B считаются как фактические выходы `pulse_channel` и `leg_interlock` в
-  [`_hp0_legs()`](../scripts/hipims/timing.py#L384), а не как сырые окна
+  [`_hp0_legs()`](../scripts/hipims/timing.py#L386), а не как сырые окна
   запросов: конвейер с регистрами задерживает выходы на два такта (окно со
   стартом 25 000 появляется в 25 002), при перекрытии запросов приоритет у
   плеча A, выдерживается пауза 50 тактов (1 мкс). При Leg A Off его запрос
@@ -237,8 +239,8 @@ Apply сохраняется: контрольный снимок обновля
   рисуется на старте плеча A. При выходе мыши за пределы графика курсор
   исчезает; подсказка строки по-прежнему показывает параметры сигнала.
   Перевод пикселя в такты —
-  [`cycles_at_pixel()`](../scripts/hipims/timing.py#L583), текущий отсчёт —
-  [`cursor_us()`](../scripts/gui/timing_strip.py#L178).
+  [`cycles_at_pixel()`](../scripts/hipims/timing.py#L585), текущий отсчёт —
+  [`cursor_us()`](../scripts/gui/timing_strip.py#L180).
 
 Управление:
 
@@ -258,24 +260,35 @@ Apply сохраняется: контрольный снимок обновля
   есть по 0. В увеличенном окне сохраняется его ширина и меняется только
   положение; при 1× выбирается окно 1000 мкс (по 500 мкс в обе стороны от
   запуска, −500…+500 мкс). Окно обрезается границами периода; расчёт —
-  [`window_for_center()`](../scripts/hipims/timing.py#L600), обработчик кнопки —
-  [`center_on_start()`](../scripts/gui/timing_strip.py#L602).
-* **Вид сигналов…** открывает диалог показанных сигналов: кнопка-образец цвета
-  открывает выбор цвета, поле «Толщина» задаёт толщину линии в `px`, кнопка
-  «По умолчанию» возвращает палитру Kingst и толщину 1,6 px. При отсутствии
-  включённых сигналов кнопка недоступна. Цвет и толщина применяются сразу и
-  хранятся в `ui/signal_styles`.
-* Масштаб, прокрутка (включая знаковое окно «От»/«До») и вид сигналов
-  запоминаются в `QSettings` (`ui/timing_zoom`, `ui/timing_scroll`,
-  `ui/signal_styles`) и восстанавливаются при старте
+  [`window_for_center()`](../scripts/hipims/timing.py#L602), обработчик кнопки —
+  [`center_on_start()`](../scripts/gui/timing_strip.py#L621).
+* **По границам сигнала** ставит окно по границам включённых сигналов — от
+  самого левого до самого правого активного фронта с запасом 5 % с каждой
+  стороны (окно не уже 1/64 периода); при отсутствии активности у включённых
+  сигналов кнопка недоступна. Расчёт —
+  [`signal_bounds()`](../scripts/hipims/timing.py#L615) и
+  [`window_for_signals()`](../scripts/hipims/timing.py#L645), обработчик —
+  [`fit_signal_bounds()`](../scripts/gui/timing_strip.py#L632).
+* Все кнопки отображения (**По периоду**, **По границам сигнала**, **Центр по
+  запуску**, **Вид сигналов…**) собраны в один ряд под бегунками масштаба,
+  «От»/«До» и прокрутки.
+* **Вид сигналов…** открывает диалог всех 16 сигналов, включая выключенные:
+  кнопка-образец цвета открывает выбор цвета, поле «Толщина» задаёт толщину
+  линии в `px`, кнопка «По умолчанию» возвращает палитру Kingst и толщину
+  1,6 px. Кнопка доступна при допустимом периоде. Цвет и толщина применяются
+  сразу и хранятся в `ui/signal_styles`; размер и положение диалога — в
+  `ui/style_dialog_geometry`.
+* Масштаб, прокрутка (включая знаковое окно «От»/«До»), вид сигналов и размер
+  диалога запоминаются в `QSettings` (`ui/timing_zoom`, `ui/timing_scroll`,
+  `ui/signal_styles`, `ui/style_dialog_geometry`) и восстанавливаются при старте
   ([`_restore_timing_view()`](../scripts/gui/main_window.py#L974),
   [`_save_timing_view()`](../scripts/gui/main_window.py#L1005)).
 * Видимое окно и знаковая линейка считаются в
-  [`visible_window()`](../scripts/hipims/timing.py#L123),
-  [`window_for_end()`](../scripts/hipims/timing.py#L137),
-  [`window_for_start()`](../scripts/hipims/timing.py#L157) и
-  [`window_ticks()`](../scripts/hipims/timing.py#L225); нуль — это
-  [`relative_us()`](../scripts/hipims/timing.py#L174) от `MARGIN_PRE`.
+  [`visible_window()`](../scripts/hipims/timing.py#L125),
+  [`window_for_end()`](../scripts/hipims/timing.py#L139),
+  [`window_for_start()`](../scripts/hipims/timing.py#L159) и
+  [`window_ticks()`](../scripts/hipims/timing.py#L227); нуль — это
+  [`relative_us()`](../scripts/hipims/timing.py#L176) от `MARGIN_PRE`.
 
 ## 6. Конфигурация TOML
 
@@ -365,9 +378,9 @@ enable по умолчанию On) и отказом `MODE` (возврат в `
 | [`scripts/gui/fields.py`](../scripts/gui/fields.py) | Каталог `FieldSpec`, подписи и `ALL_ADDRS` |
 | [`scripts/gui/widgets.py`](../scripts/gui/widgets.py#L12) | `CycleSpinBox`, `DeadtimeSpinBox`, преобразование сырых значений, стиль ошибок |
 | [`scripts/gui/worker.py`](../scripts/gui/worker.py#L27) | `LinkWorker` `QThread`: обмен по порту, приоритетная очередь, объединение, эпоха Stop с инвалидацией очереди запусков/сбросов, асинхронное подключение |
-| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L66) | Отрисовка `TimingStrip` и элементы `TimingPanel` |
+| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L68) | Отрисовка `TimingStrip` и элементы `TimingPanel` |
 | [`scripts/gui/signal_style_dialog.py`](../scripts/gui/signal_style_dialog.py#L29) | Диалог «Вид сигналов…»: цвет и толщина линий |
-| [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L472) | Чистая геометрия периода без Qt (включая расчётную модель interlock для HP0) |
+| [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L474) | Чистая геометрия периода без Qt (включая расчётную модель interlock для HP0) |
 | [`scripts/gui/errors_dialog.py`](../scripts/gui/errors_dialog.py#L8) | Окно ошибок |
 | [`scripts/gui/__main__.py`](../scripts/gui/__main__.py#L11) | Точка входа и нормализация `QT_QPA_PLATFORM` |
 | [`scripts/hipims/protocol.py`](../scripts/hipims/protocol.py), [`link.py`](../scripts/hipims/link.py), [`sim.py`](../scripts/hipims/sim.py) | Слой кадров, строгая ссылка и эмулятор |
@@ -385,7 +398,7 @@ set "QT_QPA_PLATFORM=offscreen"
 .venv/Scripts/python -m unittest discover -s tests -v
 ```
 
-В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 73 теста:
+В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 75 тестов:
 [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
@@ -397,8 +410,9 @@ PyQt6). GUI-тесты покрывают подключение и иконки
 запуска во время Apply и при расхождении черновика, локальный возврат
 черновика, сохранение более поздних правок во время Apply, потерю связи,
 отрисовку плашки и вертикальное растягивание, только включённые сигналы, диалог
-цвета/толщины и `ui/signal_styles`, курсор мыши с хронометражем, кнопку «Центр
-по запуску», подписанные границы «От»/«До» и их сохранение, вкладки, Leg A enable, геометрию
+цвета/толщины для всех каналов (геометрия и `ui/signal_styles`), курсор мыши с
+хронометражем, кнопку «Центр по запуску», подписанные границы «От»/«До» и их
+сохранение, кнопку «По границам сигнала», вкладки, Leg A enable, геометрию
 interlock для HP0, SIM и нормализацию `QT_QPA_PLATFORM`.
 
 Проверки прошивки описаны в [`uart-protocol_ru.md`](uart-protocol_ru.md),

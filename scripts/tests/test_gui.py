@@ -14,9 +14,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 qt = None
 try:
     from PyQt6 import QtWidgets  # noqa: F401
-    from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt
+    from PyQt6.QtCore import QEvent, QPointF, QSettings, QSize, Qt
     from PyQt6.QtGui import QImage, QMouseEvent, QPainter
-    from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QSizePolicy
+    from PyQt6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QSizePolicy
     qt = True
 except ImportError:
     qt = False
@@ -806,7 +806,7 @@ class TestGuiSim(unittest.TestCase):
         window = self.make_window(autoload=False)
         self.assertEqual(len(window.timing_strip.timeline.rows), 16)
         self.assertEqual([r.label for r in window.timing_strip.timeline.rows[:4]],
-                         ["HP0 A", "HP0 B", "Анод A", "Анод B"])
+                         ["HP0 A", "HP0 B", "Подложка A", "Подложка B"])
         window.widgets[p.REG_PERIOD].setValue(1000.0)
         window.widgets[p.REG_LEGA_ENABLE].setCurrentIndex(1)
         window.widgets[p.REG_LEGA_WIDTH].setValue(20.0)  # 1000 cycles
@@ -882,10 +882,11 @@ class TestGuiSim(unittest.TestCase):
         painter.end()
         self.assertFalse(image.isNull())
 
-        # The dialog lists only enabled signals and edits colour/width.
-        dialog = SignalStyleDialog(strip.shown_rows(),
-                                   strip.signal_styles(strip.shown_rows()))
-        self.assertEqual(dialog.table.rowCount(), 3)
+        # The dialog lists every signal and edits colour/width.
+        all_rows = strip.timeline.rows
+        dialog = SignalStyleDialog(all_rows, strip.signal_styles(all_rows))
+        self.assertEqual(dialog.table.rowCount(), 16)
+        self.assertEqual(dialog.table.item(2, 0).text(), "Подложка A")
         dialog.set_color("ch2", "#112233")
         dialog.set_width("ch2", 3.0)
         styles = dialog.styles()
@@ -902,6 +903,35 @@ class TestGuiSim(unittest.TestCase):
         panel.apply_signal_styles(dialog.styles())
         self.assertEqual(strip.style_for(ch2), ("#d35400", 1.6))
         self.assertFalse(strip.custom_signal_styles())
+
+        # The button passes every row and the shared settings to the dialog.
+        captured = {}
+
+        class FakeDialog:
+            def __init__(self, rows, styles, parent=None, *, settings=None):
+                captured["rows"] = [r.key for r in rows]
+                captured["settings"] = settings
+                self._styles = styles
+
+            def exec(self):
+                return QDialog.DialogCode.Accepted
+
+            def styles(self):
+                return self._styles
+
+        with patch("gui.timing_strip.SignalStyleDialog", FakeDialog):
+            panel.edit_signal_styles()
+        self.assertEqual(len(captured["rows"]), 16)
+        self.assertIs(captured["settings"], self.settings)
+
+        # The dialog geometry is kept in QSettings.
+        geo = SignalStyleDialog(all_rows, strip.signal_styles(all_rows),
+                                settings=self.settings)
+        geo.resize(520, 360)
+        geo.done(QDialog.DialogCode.Rejected)
+        restored = SignalStyleDialog(all_rows, strip.signal_styles(all_rows),
+                                     settings=self.settings)
+        self.assertEqual(restored.size(), QSize(520, 360))
 
         # Custom style survives a restart through QSettings.
         panel.apply_signal_styles({"ch2": ("#112233", 3.0)})
@@ -922,7 +952,9 @@ class TestGuiSim(unittest.TestCase):
         self.app.processEvents()
         strip = window.timing_strip
         self.assertEqual(strip.shown_rows(), ())
-        self.assertFalse(window.timing_panel.style_btn.isEnabled())
+        # Style can be preset for every channel; fitting needs activity.
+        self.assertTrue(window.timing_panel.style_btn.isEnabled())
+        self.assertFalse(window.timing_panel.bounds_btn.isEnabled())
         strip.resize(800, strip.minimumHeight())
         image = QImage(800, strip.height(), QImage.Format.Format_ARGB32)
         image.fill(0)
@@ -1172,6 +1204,36 @@ class TestGuiSim(unittest.TestCase):
         self.assertEqual(panel.strip.view_window(), (0, 250000))
         self.assertAlmostEqual(panel.left_us(), -500.0)
         self.assertAlmostEqual(panel.right_us(), 4500.0)
+
+    def test_timing_signal_bounds_button(self):
+        window = self.make_window(autoload=False)
+        window.widgets[p.REG_PERIOD].setValue(10000.0)  # 10 ms = 500 000 cycles
+        panel = window.timing_panel
+        self.assertEqual(panel.bounds_btn.text(), "По границам сигнала")
+        self.assertFalse(panel.bounds_btn.isEnabled())
+        window.widgets[p.REG_LEGA_ENABLE].setCurrentIndex(1)
+        window.widgets[p.REG_LEGA_WIDTH].setValue(200.0)  # 10 000 cycles
+        self.app.processEvents()
+        self.assertTrue(panel.bounds_btn.isEnabled())
+
+        # From the full period the button zooms to the HP0 A pulse
+        # (25 002..35 002 cycles) with a 5 % margin: 24 502..35 502.
+        panel.reset_btn.click()
+        self.assertEqual(panel.strip.view_window(), (0, 500000))
+        panel.bounds_btn.click()
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (24502, 11000))
+        self.assertAlmostEqual(panel.left_us(), -9.96, places=2)
+        self.assertAlmostEqual(panel.right_us(), 210.04, places=2)
+        self.assertAlmostEqual(panel.zoom(), 500000 / 11000.0, places=4)
+        self.assertAlmostEqual(
+            float(self.settings.value("ui/timing_zoom")),
+            500000 / 11000.0, places=4)
+
+        # Without enabled signals with activity the button is disabled.
+        window.widgets[p.REG_LEGA_ENABLE].setCurrentIndex(0)
+        self.app.processEvents()
+        self.assertFalse(panel.bounds_btn.isEnabled())
 
     def test_timing_zoom_settings_persist(self):
         window = self.make_window(autoload=False)

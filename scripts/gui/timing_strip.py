@@ -34,10 +34,12 @@ from hipims.timing import (
     relative_cycles,
     relative_us,
     relative_us_to_cycles,
+    signal_bounds,
     time_ticks,
     visible_window,
     window_for_center,
     window_for_end,
+    window_for_signals,
     window_for_start,
     window_ticks,
 )
@@ -53,7 +55,7 @@ LEFT_W = 78
 TOP = 28
 RIGHT = 12
 ROW_H = 16
-ROWS = 16  # HP0 A/B, anode A/B, CH0..CH11
+ROWS = 16  # HP0 A/B, substrate A/B, CH0..CH11
 
 BG = "#0f141a"
 BORDER = "#30363d"
@@ -399,14 +401,15 @@ class TimingStrip(QWidget):
 
 
 class TimingPanel(QWidget):
-    """Timing strip plus zoom/end sliders, pan scrollbar and reset button."""
+    """Timing strip plus sliders, pan scrollbar and display buttons."""
 
     zoomChanged = pyqtSignal(float)
     scrollChanged = pyqtSignal(float)
     styleChanged = pyqtSignal()
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, *, settings=None) -> None:
         super().__init__(parent)
+        self._settings = settings
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Expanding)
         self.setAccessibleName("Панель сигналов за период")
@@ -429,6 +432,12 @@ class TimingPanel(QWidget):
         self.reset_btn = QPushButton("По периоду", self)
         self.reset_btn.setToolTip("Показать весь период (масштаб 1×)")
 
+        self.bounds_btn = QPushButton("По границам сигнала", self)
+        self.bounds_btn.setToolTip(
+            "Установить масштаб по границам включённых сигналов: "
+            "от самого левого до самого правого, с небольшим запасом")
+        self.bounds_btn.setAccessibleName("По границам сигнала")
+
         self.center_btn = QPushButton("Центр по запуску", self)
         self.center_btn.setToolTip(
             "Центрировать окно по нулю — запуску плеча A (катода); "
@@ -437,7 +446,7 @@ class TimingPanel(QWidget):
 
         self.style_btn = QPushButton("Вид сигналов…", self)
         self.style_btn.setToolTip(
-            "Цвета и толщина линий показанных сигналов")
+            "Цвета и толщина линий всех сигналов")
         self.style_btn.setAccessibleName("Вид сигналов")
 
         self.left_slider = QSlider(Qt.Orientation.Horizontal, self)
@@ -495,9 +504,6 @@ class TimingPanel(QWidget):
         controls.addWidget(QLabel("Масштаб:", self))
         controls.addWidget(self.zoom_slider, 1)
         controls.addWidget(self.zoom_label)
-        controls.addWidget(self.reset_btn)
-        controls.addWidget(self.center_btn)
-        controls.addWidget(self.style_btn)
 
         left_controls = QHBoxLayout()
         left_controls.setContentsMargins(0, 0, 0, 0)
@@ -511,6 +517,14 @@ class TimingPanel(QWidget):
         right_controls.addWidget(self.right_slider, 1)
         right_controls.addWidget(self.right_spin)
 
+        buttons_row = QHBoxLayout()
+        buttons_row.setContentsMargins(0, 0, 0, 0)
+        buttons_row.addWidget(self.reset_btn)
+        buttons_row.addWidget(self.bounds_btn)
+        buttons_row.addWidget(self.center_btn)
+        buttons_row.addWidget(self.style_btn)
+        buttons_row.addStretch(1)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
@@ -519,6 +533,7 @@ class TimingPanel(QWidget):
         layout.addLayout(left_controls)
         layout.addLayout(right_controls)
         layout.addWidget(self.scroll)
+        layout.addLayout(buttons_row)
 
         self.zoom_slider.valueChanged.connect(self._on_zoom_changed)
         self.scroll.valueChanged.connect(self._on_scroll_changed)
@@ -527,9 +542,13 @@ class TimingPanel(QWidget):
         self.right_slider.valueChanged.connect(self._on_right_changed)
         self.right_spin.valueChanged.connect(self._on_right_spin_changed)
         self.reset_btn.clicked.connect(self.reset_view)
+        self.bounds_btn.clicked.connect(self.fit_signal_bounds)
         self.center_btn.clicked.connect(self.center_on_start)
         self.style_btn.clicked.connect(self.edit_signal_styles)
-        self.style_btn.setEnabled(bool(self.strip.shown_rows()))
+        self.style_btn.setEnabled(bool(self.strip.timeline.rows))
+        self.bounds_btn.setEnabled(
+            signal_bounds(self.strip.timeline.period_cycles or 0,
+                          self.strip.timeline.rows) is not None)
 
     def set_registers(self, regs: dict[int, int]) -> None:
         self.strip.set_registers(regs)
@@ -610,12 +629,24 @@ class TimingPanel(QWidget):
         start, span = window_for_center(period, MARGIN_PRE, span)
         self._apply_window(start, span, emit=True)
 
+    def fit_signal_bounds(self) -> None:
+        """Zoom the window to the extent of the enabled signals."""
+        period = self._period()
+        if period is None:
+            return
+        window = window_for_signals(period, self.strip.timeline.rows,
+                                    self._min_span(period))
+        if window is None:
+            return
+        self._apply_window(window[0], window[1], emit=True)
+
     def edit_signal_styles(self) -> None:
-        rows = self.strip.shown_rows()
+        rows = self.strip.timeline.rows
         if not rows:
             return
         dialog = SignalStyleDialog(
-            rows, self.strip.signal_styles(rows), self)
+            rows, self.strip.signal_styles(rows), self,
+            settings=self._settings)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.apply_signal_styles(dialog.styles())
 
@@ -665,6 +696,7 @@ class TimingPanel(QWidget):
             for widget in widgets:
                 widget.setEnabled(False)
             self.style_btn.setEnabled(False)
+            self.bounds_btn.setEnabled(False)
             return
         z = clamp_zoom(self.strip.zoom)
         s = clamp_scroll(self.strip.scroll_fraction) if z > ZOOM_MIN else 0.0
@@ -676,7 +708,9 @@ class TimingPanel(QWidget):
         self.scroll.setEnabled(span < period)
         for widget in widgets:
             widget.setEnabled(True)
-        self.style_btn.setEnabled(bool(self.strip.shown_rows()))
+        self.style_btn.setEnabled(bool(self.strip.timeline.rows))
+        self.bounds_btn.setEnabled(
+            signal_bounds(period, self.strip.timeline.rows) is not None)
         end = max(0, min(period, start + span))
         left_cycles = start - MARGIN_PRE
         right_cycles = end - MARGIN_PRE

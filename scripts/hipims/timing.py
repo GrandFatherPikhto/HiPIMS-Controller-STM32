@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from . import protocol as p
@@ -14,6 +15,7 @@ ZOOM_MAX = 64
 ANODE_DEAD_FLOOR = 15   # 300 ns floor in anode_channel.vhd
 ANODE_DEAD_MAX = 5000   # 100 us saturation in anode_channel.vhd
 HP0_DEAD_CYCLES = 50    # DEAD_TIME_CYCLES in leg_interlock.vhd (1 us @ 50 MHz)
+SIGNAL_BOUNDS_PAD = 0.05  # margin around the enabled signals on fit
 
 # Kingst-style saturated trace colours, assigned to rows in display order.
 _PALETTE = [
@@ -253,8 +255,8 @@ def _row_skeletons() -> list[tuple[str, str, str, bool]]:
     rows = [
         ("hp0a", "HP0 A", _PALETTE[0], True),
         ("hp0b", "HP0 B", _PALETTE[1], False),
-        ("anode_a", "Анод A", _PALETTE[2], False),
-        ("anode_b", "Анод B", _PALETTE[3], False),
+        ("anode_a", "Подложка A", _PALETTE[2], False),
+        ("anode_b", "Подложка B", _PALETTE[3], False),
     ]
     for ch in range(p.PROBE_CHANNELS):
         rows.append((f"ch{ch}", f"CH{ch}",
@@ -561,9 +563,9 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
             detail += ", импульсы не формируются"
         add_row(key, label, color, anode_enable, segments, detail, pwm)
 
-    add_anode_leg("anode_a", "Анод A", colors["anode_a"], "A",
+    add_anode_leg("anode_a", "Подложка A", colors["anode_a"], "A",
                   a_off, a_high)
-    add_anode_leg("anode_b", "Анод B", colors["anode_b"], "B",
+    add_anode_leg("anode_b", "Подложка B", colors["anode_b"], "B",
                   b_off, b_high)
 
     # CH0..CH11
@@ -608,3 +610,56 @@ def window_for_center(period_cycles: int, center_cycles: int,
     span = max(1, min(int(period_cycles), int(round(span_cycles))))
     start = int(round(center_cycles - span / 2.0))
     return clamp_window(period_cycles, start, span)
+
+
+def signal_bounds(period_cycles: int,
+                  rows: Sequence[SignalRow]) -> tuple[int, int] | None:
+    """Return the absolute cycle range covered by the enabled signals.
+
+    Only enabled rows with actual activity (segments or a PWM burst) count;
+    disabled rows keep their geometry but are ignored. Returns None when there
+    is nothing to fit.
+    """
+    if period_cycles <= 0:
+        return None
+    low: int | None = None
+    high: int | None = None
+    for row in rows:
+        if not row.enabled:
+            continue
+        spans = [(seg.start, seg.end) for seg in row.segments]
+        if row.pwm is not None:
+            spans.append((row.pwm.start, row.pwm.end))
+        for start, end in spans:
+            s = max(0, min(int(period_cycles), int(start)))
+            e = max(0, min(int(period_cycles), int(end)))
+            if e <= s:
+                continue
+            low = s if low is None else min(low, s)
+            high = e if high is None else max(high, e)
+    if low is None or high is None:
+        return None
+    return low, high
+
+
+def window_for_signals(period_cycles: int, rows: Sequence[SignalRow],
+                       min_span: int = 1,
+                       pad_fraction: float = SIGNAL_BOUNDS_PAD
+                       ) -> tuple[int, int] | None:
+    """Visible window around the enabled signals with a small margin."""
+    if period_cycles <= 0:
+        return None
+    bounds = signal_bounds(period_cycles, rows)
+    if bounds is None:
+        return None
+    low, high = bounds
+    span = high - low
+    pad = max(1, int(round(span * max(0.0, float(pad_fraction)))))
+    start = low - pad
+    end = high + pad
+    min_span = max(1, min(int(period_cycles), int(round(min_span))))
+    if end - start < min_span:
+        center = (start + end) // 2
+        start = center - min_span // 2
+        end = start + min_span
+    return clamp_window(period_cycles, start, end - start)

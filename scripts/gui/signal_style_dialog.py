@@ -27,14 +27,16 @@ MAX_LINE_WIDTH = 8.0
 
 
 class SignalStyleDialog(QDialog):
-    """Edit colour and line width for the enabled signals."""
+    """Edit colour and line width for every timing signal."""
 
     def __init__(self, rows: Iterable[SignalRow],
                  styles: Mapping[str, tuple[str, float]],
-                 parent=None) -> None:
+                 parent=None, *, settings=None) -> None:
         super().__init__(parent)
+        self._settings = settings
         self.setWindowTitle("Вид сигналов · HiPIMS")
         self.setMinimumWidth(440)
+        self.resize(460, 440)
 
         self._rows = list(rows)
         self._labels = {row.key: row.label for row in self._rows}
@@ -93,7 +95,7 @@ class SignalStyleDialog(QDialog):
 
         self.reset_btn = QPushButton("По умолчанию", self)
         self.reset_btn.setToolTip(
-            "Вернуть цвета Kingst и толщину линий для показанных сигналов")
+            "Вернуть цвета Kingst и толщину линий для всех сигналов")
         self.reset_btn.clicked.connect(self.reset_defaults)
 
         buttons_row = QHBoxLayout()
@@ -112,6 +114,14 @@ class SignalStyleDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(self.table)
         layout.addLayout(buttons_row)
+
+        if settings is not None:
+            geometry = settings.value("ui/style_dialog_geometry")
+            if geometry is not None:
+                try:
+                    self.restoreGeometry(geometry)
+                except TypeError:
+                    pass
 
     @staticmethod
     def _set_swatch(button: QPushButton, color: str) -> None:
@@ -166,6 +176,16 @@ class SignalStyleDialog(QDialog):
         for key, (color, width) in self._defaults.items():
             self.set_color(key, color)
             self.set_width(key, width)
+
+    def _save_geometry(self) -> None:
+        if self._settings is None:
+            return
+        self._settings.setValue("ui/style_dialog_geometry",
+                                self.saveGeometry())
+
+    def done(self, result: int) -> None:
+        self._save_geometry()
+        super().done(result)
 
     def styles(self) -> dict[str, tuple[str, float]]:
         return {

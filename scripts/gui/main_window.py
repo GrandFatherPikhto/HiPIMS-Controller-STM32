@@ -239,7 +239,7 @@ class MainWindow(QMainWindow):
         timing = QWidget()
         timing_layout = QVBoxLayout(timing)
         timing_layout.setContentsMargins(8, 8, 8, 8)
-        self.timing_panel = TimingPanel()
+        self.timing_panel = TimingPanel(settings=self.settings)
         self.timing_strip = self.timing_panel.strip
         timing_layout.addWidget(self.timing_panel)
         timing_layout.setStretch(0, 1)

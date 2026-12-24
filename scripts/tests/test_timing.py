@@ -17,10 +17,12 @@ from hipims.timing import (
     relative_cycles,
     relative_us,
     relative_us_to_cycles,
+    signal_bounds,
     time_ticks,
     visible_window,
     window_for_center,
     window_for_end,
+    window_for_signals,
     window_for_start,
     window_ticks,
 )
@@ -59,7 +61,7 @@ class TestTimingGeometry(unittest.TestCase):
                          ["hp0a", "hp0b", "anode_a", "anode_b"] +
                          [f"ch{n}" for n in range(12)])
         self.assertEqual([r.label for r in tl.rows[:4]],
-                         ["HP0 A", "HP0 B", "Анод A", "Анод B"])
+                         ["HP0 A", "HP0 B", "Подложка A", "Подложка B"])
         rows = {r.key: r for r in tl.rows}
         self.assertTrue(rows["hp0a"].enabled)
         self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
@@ -390,6 +392,23 @@ class TestTimingGeometry(unittest.TestCase):
         self.assertEqual(window_for_center(500000, 25000, 500000),
                          (0, 500000))
         self.assertEqual(window_for_center(0, 25000, 50000), (0, 0))
+
+    def test_signal_bounds_window(self):
+        tl = build_timeline(base_regs())
+        # Enabled signals span CH0 (21 000..23 000) to the substrate burst
+        # (36 000..41 000); the disabled CH2 (12 500..13 000) is ignored.
+        self.assertEqual(signal_bounds(tl.period_cycles, tl.rows),
+                         (21000, 41000))
+        # 5 % margin on each side: 20 000..42 000 -> 22 000 cycles.
+        self.assertEqual(window_for_signals(tl.period_cycles, tl.rows, 7812),
+                         (20000, 22000))
+        # A window narrower than the minimum span expands around its centre.
+        self.assertEqual(window_for_signals(tl.period_cycles, tl.rows, 40000),
+                         (11000, 40000))
+        # Disabled rows give no bounds, and an invalid period fits nothing.
+        self.assertIsNone(signal_bounds(
+            tl.period_cycles, [r for r in tl.rows if r.key == "ch2"]))
+        self.assertIsNone(window_for_signals(0, tl.rows, 7812))
 
 
 if __name__ == "__main__":
