@@ -14,9 +14,24 @@ ZOOM_MAX = 64
 ANODE_DEAD_FLOOR = 15   # 300 ns floor in anode_channel.vhd
 ANODE_DEAD_MAX = 5000   # 100 us saturation in anode_channel.vhd
 
+# Kingst-style saturated trace colours, assigned to rows in display order.
 _PALETTE = [
-    "#4cc9f0", "#4895ef", "#4361ee", "#3a86ff", "#00b4d8", "#2ec4b6",
-    "#52b788", "#80ed99", "#9d4edd", "#b5179e", "#f72585", "#ff9e00",
+    "#c040ff",  # HP0 A: violet
+    "#2d6cff",  # HP0 B: blue
+    "#1eb31e",  # Anode A: green
+    "#e6e600",  # Anode B: yellow
+    "#ff8c1a",  # CH0: orange
+    "#e62e2e",  # CH1: red
+    "#d35400",  # CH2: dark orange
+    "#00b8d4",  # CH3: cyan
+    "#ff4081",  # CH4: pink
+    "#8bc34a",  # CH5: lime
+    "#7e57c2",  # CH6: deep violet
+    "#ffb300",  # CH7: amber
+    "#42a5f5",  # CH8: light blue
+    "#26a69a",  # CH9: teal
+    "#ef5350",  # CH10: coral
+    "#ab47bc",  # CH11: orchid
 ]
 
 
@@ -186,13 +201,14 @@ def _safe(regs: dict[int, int], addr: int, default: int = 0) -> int:
 
 def _row_skeletons() -> list[tuple[str, str, str, bool]]:
     rows = [
-        ("hp0a", "HP0 A", "#f5b942", True),
-        ("hp0b", "HP0 B", "#e67e22", False),
-        ("anode_a", "Анод A", "#e056a0", False),
-        ("anode_b", "Анод B", "#f06fb5", False),
+        ("hp0a", "HP0 A", _PALETTE[0], True),
+        ("hp0b", "HP0 B", _PALETTE[1], False),
+        ("anode_a", "Анод A", _PALETTE[2], False),
+        ("anode_b", "Анод B", _PALETTE[3], False),
     ]
     for ch in range(p.PROBE_CHANNELS):
-        rows.append((f"ch{ch}", f"CH{ch}", _PALETTE[ch % len(_PALETTE)], False))
+        rows.append((f"ch{ch}", f"CH{ch}",
+                     _PALETTE[(4 + ch) % len(_PALETTE)], False))
     return rows
 
 
@@ -286,6 +302,7 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
 
     period = raw_period + p.PERIOD_OFFSET
     rows: list[SignalRow] = []
+    colors = {key: color for key, _label, color, _enabled in skeletons}
 
     def add_row(key: str, label: str, color: str, enabled: bool,
                 segments: list[Segment], details: str,
@@ -297,7 +314,7 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
     leg_a_enable = _safe(regs, p.REG_LEGA_ENABLE, 1) == 1
     leg_a_width = _safe(regs, p.REG_LEGA_WIDTH)
     seg = clip_segment(MARGIN_PRE, MARGIN_PRE + leg_a_width, 0, period)
-    add_row("hp0a", "HP0 A", "#f5b942", leg_a_enable,
+    add_row("hp0a", "HP0 A", colors["hp0a"], leg_a_enable,
             [seg] if seg else [], f"ширина {format_us(leg_a_width / 50.0)} мкс")
 
     # HP0 B
@@ -306,7 +323,7 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
     leg_b_width = _safe(regs, p.REG_LEGB_WIDTH)
     seg = clip_segment(MARGIN_PRE + leg_b_delay,
                        MARGIN_PRE + leg_b_delay + leg_b_width, 0, period)
-    add_row("hp0b", "HP0 B", "#e67e22", leg_b_enable,
+    add_row("hp0b", "HP0 B", colors["hp0b"], leg_b_enable,
             [seg] if seg else [],
             f"задержка {format_us(leg_b_delay / 50.0)} мкс, "
             f"ширина {format_us(leg_b_width / 50.0)} мкс")
@@ -347,8 +364,10 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
             detail += ", импульсы не формируются"
         add_row(key, label, color, anode_enable, segments, detail, pwm)
 
-    add_anode_leg("anode_a", "Анод A", "#e056a0", "A", a_off, a_high)
-    add_anode_leg("anode_b", "Анод B", "#f06fb5", "B", b_off, b_high)
+    add_anode_leg("anode_a", "Анод A", colors["anode_a"], "A",
+                  a_off, a_high)
+    add_anode_leg("anode_b", "Анод B", colors["anode_b"], "B",
+                  b_off, b_high)
 
     # CH0..CH11
     for ch in range(p.PROBE_CHANNELS):
@@ -357,7 +376,7 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
         width = _safe(regs, p.ch_width(ch))
         seg = clip_segment(MARGIN_PRE + delay, MARGIN_PRE + delay + width,
                            0, period)
-        add_row(f"ch{ch}", f"CH{ch}", _PALETTE[ch % len(_PALETTE)], enabled,
+        add_row(f"ch{ch}", f"CH{ch}", colors[f"ch{ch}"], enabled,
                 [seg] if seg else [],
                 f"задержка {format_us(delay / 50.0)} мкс, "
                 f"ширина {format_us(width / 50.0)} мкс")

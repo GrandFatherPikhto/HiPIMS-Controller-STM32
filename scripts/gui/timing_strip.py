@@ -5,6 +5,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QLineF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import (
+    QDialog,
     QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
@@ -21,6 +22,7 @@ from hipims.timing import (
     MARGIN_PRE,
     ZOOM_MAX,
     ZOOM_MIN,
+    SignalRow,
     Timeline,
     build_timeline,
     clamp_scroll,
@@ -34,6 +36,13 @@ from hipims.timing import (
     window_for_center,
     window_for_end,
     window_ticks,
+)
+
+from .signal_style_dialog import (
+    DEFAULT_LINE_WIDTH,
+    MAX_LINE_WIDTH,
+    MIN_LINE_WIDTH,
+    SignalStyleDialog,
 )
 
 LEFT_W = 78
@@ -62,6 +71,7 @@ class TimingStrip(QWidget):
         self.zoom = 1.0
         self.scroll_fraction = 0.0
         self.cursor_x: float | None = None
+        self._signal_styles: dict[str, tuple[str, float]] = {}
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(800, TOP + ROWS * ROW_H + 8)
@@ -75,7 +85,8 @@ class TimingStrip(QWidget):
     def _plot_bounds(self, row_count: int | None = None
                      ) -> tuple[float, float, float, float]:
         """Return plot x0, x1, top and bottom in widget coordinates."""
-        rows = len(self.timeline.rows) if row_count is None else row_count
+        rows = (len(self.shown_rows()) if row_count is None
+                else row_count)
         x0 = float(LEFT_W + 6)
         x1 = max(x0 + 20.0, float(self.width() - RIGHT))
         top, _row_h = self._row_metrics(rows)
@@ -84,6 +95,54 @@ class TimingStrip(QWidget):
     def set_registers(self, regs: dict[int, int]) -> None:
         self.timeline = build_timeline(dict(regs))
         self.update()
+
+    def shown_rows(self) -> tuple[SignalRow, ...]:
+        """Return only the rows whose signal is enabled."""
+        return tuple(row for row in self.timeline.rows if row.enabled)
+
+    def style_for(self, row: SignalRow) -> tuple[str, float]:
+        return self._signal_styles.get(
+            row.key, (row.color, DEFAULT_LINE_WIDTH))
+
+    def signal_styles(self, rows=None) -> dict[str, tuple[str, float]]:
+        selected = self.timeline.rows if rows is None else rows
+        return {row.key: self.style_for(row) for row in selected}
+
+    def custom_signal_styles(self) -> dict[str, tuple[str, float]]:
+        return dict(self._signal_styles)
+
+    def set_signal_styles(self,
+                          styles: dict[str, tuple[str, float]]) -> None:
+        rows = {row.key: row for row in self.timeline.rows}
+        changed = False
+        for key, value in styles.items():
+            row = rows.get(key)
+            if row is None:
+                continue
+            try:
+                color, width = value
+            except (TypeError, ValueError):
+                continue
+            qcolor = QColor(str(color))
+            if not qcolor.isValid():
+                continue
+            try:
+                width_value = float(width)
+            except (TypeError, ValueError):
+                continue
+            width_value = min(
+                MAX_LINE_WIDTH,
+                max(MIN_LINE_WIDTH, round(width_value * 10.0) / 10.0))
+            new_style = (qcolor.name(), width_value)
+            if new_style == (row.color, DEFAULT_LINE_WIDTH):
+                if key in self._signal_styles:
+                    del self._signal_styles[key]
+                    changed = True
+            elif self._signal_styles.get(key) != new_style:
+                self._signal_styles[key] = new_style
+                changed = True
+        if changed:
+            self.update()
 
     def set_view(self, zoom: float | None = None,
                  scroll: float | None = None) -> None:
@@ -118,8 +177,9 @@ class TimingStrip(QWidget):
 
     def _update_cursor(self, x: float, y: float) -> None:
         new_x: float | None = None
-        if self.timeline.valid and self.timeline.period_cycles:
-            x0, x1, _top, bottom = self._plot_bounds()
+        rows = self.shown_rows()
+        if rows and self.timeline.valid and self.timeline.period_cycles:
+            x0, x1, _top, bottom = self._plot_bounds(len(rows))
             if x0 <= x <= x1 and 0.0 <= y <= bottom:
                 new_x = min(max(x, x0), x1)
         if new_x != self.cursor_x:
@@ -127,7 +187,7 @@ class TimingStrip(QWidget):
             self.update()
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
-        rows = self.timeline.rows
+        rows = self.shown_rows()
         top, row_h = self._row_metrics(len(rows))
         pos = event.position()
         idx = int((pos.y() - top) // row_h)
@@ -153,37 +213,35 @@ class TimingStrip(QWidget):
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
 
         timeline = self.timeline
-        rows = timeline.rows
+        rows = self.shown_rows()
         x0, x1, top, bottom = self._plot_bounds(len(rows))
-        _top, row_h = self._row_metrics(len(rows))
-        pad = max(2.0, row_h * 0.25)
 
         painter.setFont(QFont("Segoe UI", 8))
         painter.setPen(QPen(QColor("#8b949e")))
         painter.drawText(8, 16, "мкс")
 
         if not timeline.valid or not timeline.period_cycles:
-            painter.setPen(QPen(QColor(TEXT)))
-            for i, row in enumerate(rows):
-                y_top = top + i * row_h
-                y_lo = y_top + row_h - pad
-                painter.setPen(QPen(QColor(DIM)))
-                painter.drawText(
-                    QRectF(8.0, y_top, LEFT_W - 12.0, row_h),
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    row.label,
-                )
-                painter.setPen(QPen(QColor(BASELINE), 1))
-                painter.drawLine(QLineF(x0, y_lo, x1, y_lo))
             painter.setPen(QPen(QColor("#f85149")))
             painter.drawText(
-                QRectF(x0, top + max(0.0, (bottom - top - 28.0) / 2.0),
-                       x1 - x0, 28.0),
+                QRectF(x0, top, x1 - x0,
+                       max(28.0, self.height() - top - 8.0)),
                 Qt.AlignmentFlag.AlignCenter,
                 "Период вне допустимого диапазона",
             )
             return
 
+        if not rows:
+            painter.setPen(QPen(QColor(DIM)))
+            painter.drawText(
+                QRectF(x0, top, x1 - x0,
+                       max(28.0, self.height() - top - 8.0)),
+                Qt.AlignmentFlag.AlignCenter,
+                "Нет включённых сигналов",
+            )
+            return
+
+        row_h = (bottom - top) / len(rows)
+        pad = max(2.0, row_h * 0.25)
         period = timeline.period_cycles
         start_cycles, span_cycles = self.view_window()
         span_cycles = max(1, span_cycles)
@@ -230,13 +288,14 @@ class TimingStrip(QWidget):
                 row.label,
             )
 
-            color = QColor(row.color)
+            color_hex, line_width = self.style_for(row)
+            color = QColor(color_hex)
             if not row.enabled:
                 color.setAlpha(95)
-            low_color = QColor(row.color)
+            low_color = QColor(color_hex)
             low_color.setAlpha(165 if row.enabled else 75)
-            low_pen = QPen(low_color, 1.3)
-            high_pen = QPen(color, 1.6)
+            low_pen = QPen(low_color, line_width)
+            high_pen = QPen(color, line_width)
 
             def draw_wave(runs: list[tuple[int, int, bool, bool]]) -> None:
                 """Continuous logic trace: low gaps plus high runs."""
@@ -291,17 +350,18 @@ class TimingStrip(QWidget):
                         xe = max(xs + 1.0, px(visible.end))
                         painter.setPen(low_pen)
                         painter.drawLine(QLineF(x0, y_lo, x1, y_lo))
-                        fill = QColor(row.color)
+                        fill = QColor(color_hex)
                         fill.setAlpha(25 if row.enabled else 12)
                         painter.fillRect(QRectF(xs, y_hi, xe - xs,
                                                 y_lo - y_hi), fill)
-                        stripe = QColor(row.color)
+                        stripe = QColor(color_hex)
                         stripe.setAlpha(170 if row.enabled else 65)
-                        painter.setPen(QPen(stripe, 1.0))
+                        painter.setPen(QPen(stripe, line_width))
+                        step = max(2.0, line_width + 0.5)
                         x = xs
                         while x <= xe:
                             painter.drawLine(QLineF(x, y_hi, x, y_lo))
-                            x += 2.0
+                            x += step
             else:
                 runs = []
                 for seg in row.segments:
@@ -339,6 +399,7 @@ class TimingPanel(QWidget):
 
     zoomChanged = pyqtSignal(float)
     scrollChanged = pyqtSignal(float)
+    styleChanged = pyqtSignal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -369,6 +430,11 @@ class TimingPanel(QWidget):
             "Центрировать окно по запуску плеча A (катода); "
             "при 1× — окно 1000 мкс вокруг запуска")
         self.center_btn.setAccessibleName("Центр по запуску")
+
+        self.style_btn = QPushButton("Вид сигналов…", self)
+        self.style_btn.setToolTip(
+            "Цвета и толщина линий показанных сигналов")
+        self.style_btn.setAccessibleName("Вид сигналов")
 
         self.end_slider = QSlider(Qt.Orientation.Horizontal, self)
         self.end_slider.setRange(1, 1)
@@ -403,6 +469,7 @@ class TimingPanel(QWidget):
         controls.addWidget(self.zoom_label)
         controls.addWidget(self.reset_btn)
         controls.addWidget(self.center_btn)
+        controls.addWidget(self.style_btn)
 
         end_controls = QHBoxLayout()
         end_controls.setContentsMargins(0, 0, 0, 0)
@@ -424,6 +491,8 @@ class TimingPanel(QWidget):
         self.end_spin.valueChanged.connect(self._on_end_spin_changed)
         self.reset_btn.clicked.connect(self.reset_view)
         self.center_btn.clicked.connect(self.center_on_start)
+        self.style_btn.clicked.connect(self.edit_signal_styles)
+        self.style_btn.setEnabled(bool(self.strip.shown_rows()))
 
     def set_registers(self, regs: dict[int, int]) -> None:
         self.strip.set_registers(regs)
@@ -494,6 +563,20 @@ class TimingPanel(QWidget):
         start, span = window_for_center(period, MARGIN_PRE, span)
         self._apply_window(start, span, emit=True)
 
+    def edit_signal_styles(self) -> None:
+        rows = self.strip.shown_rows()
+        if not rows:
+            return
+        dialog = SignalStyleDialog(
+            rows, self.strip.signal_styles(rows), self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.apply_signal_styles(dialog.styles())
+
+    def apply_signal_styles(self,
+                            styles: dict[str, tuple[str, float]]) -> None:
+        self.strip.set_signal_styles(styles)
+        self.styleChanged.emit()
+
     def _sync_period_controls(self) -> None:
         period = self._period()
         if period is None:
@@ -522,6 +605,7 @@ class TimingPanel(QWidget):
             self.scroll.setEnabled(False)
             self.end_slider.setEnabled(False)
             self.end_spin.setEnabled(False)
+            self.style_btn.setEnabled(False)
             return
         z = clamp_zoom(self.strip.zoom)
         s = clamp_scroll(self.strip.scroll_fraction) if z > ZOOM_MIN else 0.0
@@ -533,6 +617,7 @@ class TimingPanel(QWidget):
         self.scroll.setEnabled(span < period)
         self.end_slider.setEnabled(True)
         self.end_spin.setEnabled(True)
+        self.style_btn.setEnabled(bool(self.strip.shown_rows()))
         end = max(0, min(period, start + span))
         if self.end_slider.value() != end:
             self._set_value_silent(self.end_slider, end)

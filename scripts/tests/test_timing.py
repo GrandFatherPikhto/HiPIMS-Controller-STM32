@@ -84,6 +84,14 @@ class TestTimingGeometry(unittest.TestCase):
         self.assertEqual([(s.start, s.end) for s in rows["ch2"].segments],
                          [(12500, 13000)])
 
+    def test_kingst_default_colors(self):
+        rows = build_timeline(base_regs()).rows
+        self.assertEqual([r.color for r in rows[:7]], [
+            "#c040ff", "#2d6cff", "#1eb31e", "#e6e600",
+            "#ff8c1a", "#e62e2e", "#d35400",
+        ])
+        self.assertEqual(len({r.color for r in rows}), 16)
+
     def test_clipping_and_edges(self):
         self.assertIsNone(clip_segment(10, 20, 0, 0))
         self.assertIsNone(clip_segment(500, 600, 0, 500))

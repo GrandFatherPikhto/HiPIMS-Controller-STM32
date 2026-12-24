@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -89,6 +90,7 @@ class MainWindow(QMainWindow):
         self._restore_timing_view()
         self.timing_panel.zoomChanged.connect(self._save_timing_view)
         self.timing_panel.scrollChanged.connect(self._save_timing_view)
+        self.timing_panel.styleChanged.connect(self._save_timing_view)
         self._set_connection_ui()
 
         self.worker = LinkWorker(self, link_factory=link_factory, detector=detector)
@@ -819,6 +821,20 @@ class MainWindow(QMainWindow):
         except (TypeError, ValueError):
             scroll = 0.0
         self.timing_panel.set_view(zoom, scroll, emit=False)
+        raw_styles = self.settings.value("ui/signal_styles", "")
+        if isinstance(raw_styles, str) and raw_styles.strip():
+            try:
+                data = json.loads(raw_styles)
+            except (TypeError, ValueError):
+                data = None
+            if isinstance(data, dict):
+                parsed: dict[str, tuple[str, float]] = {}
+                for key, value in data.items():
+                    if (isinstance(key, str)
+                            and isinstance(value, (list, tuple))
+                            and len(value) == 2):
+                        parsed[key] = (str(value[0]), value[1])
+                self.timing_strip.set_signal_styles(parsed)
         try:
             tab = int(self.settings.value("ui/tab_index", 0))
         except (TypeError, ValueError):
@@ -830,6 +846,12 @@ class MainWindow(QMainWindow):
         self.settings.setValue("ui/timing_zoom", float(self.timing_panel.zoom()))
         self.settings.setValue("ui/timing_scroll",
                                float(self.timing_panel.scroll_fraction()))
+        styles = self.timing_strip.custom_signal_styles()
+        if styles:
+            self.settings.setValue("ui/signal_styles",
+                                   json.dumps(styles, sort_keys=True))
+        else:
+            self.settings.remove("ui/signal_styles")
 
     # --- lifecycle -----------------------------------------------------------
     def closeEvent(self, event) -> None:  # noqa: N802

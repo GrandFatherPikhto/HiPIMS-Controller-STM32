@@ -1,5 +1,6 @@
 """GUI tests against SIM, scripted links and fake serial (requires PyQt6)."""
 
+import json
 import os
 import tempfile
 import threading
@@ -631,11 +632,97 @@ class TestGuiSim(unittest.TestCase):
         self.assertFalse(image.isNull())
         self.assertNotEqual(image.constBits(), None)
 
+    def test_timing_only_enabled_rows_and_styles(self):
+        from gui.signal_style_dialog import SignalStyleDialog
+        window = self.make_window(autoload=False)
+        path = self.write_toml(regs={
+            p.REG_PERIOD: 450000,
+            p.REG_LEGA_ENABLE: 1,
+            p.REG_LEGA_WIDTH: 10000,
+            p.REG_LEGB_ENABLE: 1,
+            p.REG_LEGB_DELAY: 5000,
+            p.REG_LEGB_WIDTH: 2000,
+            p.ch_enable(2): 1,
+            p.ch_delay(2): -12500,
+            p.ch_width(2): 500,
+        })
+        self.assertTrue(window.load_toml_file(path))
+        self.app.processEvents()
+        strip = window.timing_strip
+        panel = window.timing_panel
+        # Disabled channels stay in the geometry but are not drawn.
+        self.assertEqual(len(strip.timeline.rows), 16)
+        self.assertEqual([r.label for r in strip.shown_rows()],
+                         ["HP0 A", "HP0 B", "CH2"])
+        self.assertEqual(strip.style_for(strip.timeline.rows[0]),
+                         ("#c040ff", 1.6))
+        self.assertTrue(panel.style_btn.isEnabled())
+        strip.resize(800, strip.minimumHeight())
+        x0, x1, _top, bottom = strip._plot_bounds()
+        self.assertEqual((x0, x1), (84.0, 788.0))
+        self.assertAlmostEqual(bottom, strip.height() - 8.0, places=3)
+        image = QImage(800, strip.height(), QImage.Format.Format_ARGB32)
+        image.fill(0)
+        painter = QPainter(image)
+        strip.render(painter)
+        painter.end()
+        self.assertFalse(image.isNull())
+
+        # The dialog lists only enabled signals and edits colour/width.
+        dialog = SignalStyleDialog(strip.shown_rows(),
+                                   strip.signal_styles(strip.shown_rows()))
+        self.assertEqual(dialog.table.rowCount(), 3)
+        dialog.set_color("ch2", "#112233")
+        dialog.set_width("ch2", 3.0)
+        styles = dialog.styles()
+        self.assertEqual(styles["ch2"], ("#112233", 3.0))
+        panel.apply_signal_styles(styles)
+        ch2 = {r.key: r for r in strip.timeline.rows}["ch2"]
+        self.assertEqual(strip.style_for(ch2), ("#112233", 3.0))
+        stored = json.loads(self.settings.value("ui/signal_styles"))
+        self.assertEqual(stored["ch2"], ["#112233", 3.0])
+
+        # Reset returns Kingst colours and removes the custom override.
+        dialog.reset_defaults()
+        self.assertEqual(dialog.styles()["ch2"], ("#d35400", 1.6))
+        panel.apply_signal_styles(dialog.styles())
+        self.assertEqual(strip.style_for(ch2), ("#d35400", 1.6))
+        self.assertFalse(strip.custom_signal_styles())
+
+        # Custom style survives a restart through QSettings.
+        panel.apply_signal_styles({"ch2": ("#112233", 3.0)})
+        self.window.close()
+        self.app.processEvents()
+        self.window = None
+        window2 = self.make_window(autoload=False)
+        self.assertTrue(window2.load_toml_file(path))
+        self.app.processEvents()
+        strip2 = window2.timing_strip
+        ch2_row = {r.key: r for r in strip2.timeline.rows}["ch2"]
+        self.assertEqual(strip2.style_for(ch2_row), ("#112233", 3.0))
+        self.assertTrue(window2.timing_panel.style_btn.isEnabled())
+
+    def test_timing_no_enabled_rows_message(self):
+        window = self.make_window(autoload=False)
+        window.widgets[p.REG_PERIOD].setValue(1000.0)
+        self.app.processEvents()
+        strip = window.timing_strip
+        self.assertEqual(strip.shown_rows(), ())
+        self.assertFalse(window.timing_panel.style_btn.isEnabled())
+        strip.resize(800, strip.minimumHeight())
+        image = QImage(800, strip.height(), QImage.Format.Format_ARGB32)
+        image.fill(0)
+        painter = QPainter(image)
+        strip.render(painter)
+        painter.end()
+        self.assertFalse(image.isNull())
+
     def test_timing_cursor_follows_mouse_and_readout(self):
         window = self.make_window(autoload=False)
         strip = window.timing_strip
         panel = window.timing_panel
         window.widgets[p.REG_PERIOD].setValue(1000.0)  # 1 ms -> 50 000 cycles
+        window.widgets[p.REG_LEGA_ENABLE].setCurrentIndex(1)
         window.widgets[p.REG_LEGA_WIDTH].setValue(20.0)
         self.app.processEvents()
         strip.resize(800, strip.minimumHeight())
