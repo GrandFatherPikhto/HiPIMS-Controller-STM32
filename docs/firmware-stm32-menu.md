@@ -44,8 +44,8 @@ init (clock, debug, SPI, LCD, fault, encoder, storage, menu)
   -> load stored values into the menu
   -> hipims_sync_init(): select Off, check 0xFD, CFG1 and load 46 parameters 2..47
   -> 10 ms loop:
-        encoder -> menu_position()
-        button  -> menu_enter() / menu_back()
+        encoder -> hipims_menu_position()
+        button  -> hipims_menu_enter() / hipims_menu_back()
         redraw the menu (if changed)
         hipims_fault_tick()      - synchronisation and status poll (every 20th tick, ~200 ms)
         hipims_menu_glue_tick()  - update mode and diagnostics on the LCD
@@ -60,18 +60,17 @@ init (clock, debug, SPI, LCD, fault, encoder, storage, menu)
 | [`src/hipims_encoder.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_encoder.c) | encoder (TIM2, 4 counts per detent) and button (short/long press) |
 | [`src/hipims_fault.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_fault.c) | synchronisation with the FPGA (every 20th tick) and fault flags from the status byte |
 | [`src/hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_storage.c) | address/value log in the last flash page, compaction |
-| [`src/hipims_menu_glue.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c) | menu-to-hardware glue: register writes, Enable/Test modes, value drawing |
+| [`src/hipims_menu.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu.c), [`include/hipims_menu.h`](../firmware/STM32F103C8T6/LCD_Menu/include/hipims_menu.h) | native menu: item table, state machine, navigation and editing, row formatting |
+| [`src/hipims_menu_glue.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c) | menu-to-hardware glue: register writes, Enable/Test modes, Errors rows, LCD drawing |
 | [`src/hipims_sync.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c) | configuration, polling, recovery and mode control |
 | [`src/hipims_debug.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_debug.c) | debug UART (TX, 115200) |
-| [`src/menu/`](../firmware/STM32F103C8T6/LCD_Menu/src/menu) | generated menu layer: tree, configuration, context, drawing, navigation, editing |
 
-`src/menu` is generated (MenuCraft) code: the tree is in
-[`menu_data_tree.c`](../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_data_tree.c) and the values and
-callbacks are in
-[`menu_data_config.c`](../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_data_config.c). Do not edit it
-by hand: application logic lives in `hipims_menu_glue.c` and is connected through callbacks
-(`event_cb`, `draw_value_cb`, `click_cb`). Every leaf bound to an FPGA register carries a `tag`
-equal to the SPI register address.
+The menu is standalone C code with no generator and no external description. The `s_menu_items[]`
+table in `src/hipims_menu.c` holds one row per item: title, kind, register tag, limits, step, factors
+or choices and navigation links. The twelve identical channels are built by the `HIPIMS_CH_ITEMS()`
+macro through `HIPIMS_REG_CH_*`. Application logic (flash, SPI, synchronisation, faults) stays in
+`hipims_menu_glue.c`: the menu calls three hooks declared in `hipims_menu.h` — edit commit, Errors
+row text and the reset action.
 
 ## 4. Menu
 
@@ -79,24 +78,24 @@ A 16×2 screen: row 0 is the item title, row 1 the value. Rotating the encoder m
 changes the value; a short press enters editing or triggers an action; a long press confirms an edit
 or goes one level up.
 
-Interaction states ([`menu.c`](../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu.c),
-[`menu_navigate.c`](../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_navigate.c)):
+Interaction states ([`hipims_menu.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu.c)):
 
 ```mermaid
 stateDiagram-v2
     [*] --> NAVIGATION
-    NAVIGATION --> EDIT: short press on a leaf, MENU_EVENT_START_EDIT
-    EDIT --> NAVIGATION: long press confirms, MENU_EVENT_STOP_EDIT
+    NAVIGATION --> EDIT: short press on a leaf
+    EDIT --> NAVIGATION: long press confirms, hipims_menu_on_commit
     NAVIGATION --> NAVIGATION: rotate, enter a branch, or go to the parent
-    EDIT --> EDIT: rotate changes the value or short press runs click_cb
+    EDIT --> EDIT: rotate changes the value; short press cycles a choice or step
     note right of NAVIGATION
-        rotate moves to the next or previous item and stops at the list edge;
+        rotate moves to the next or previous item and stops at the list edge,
+        cyclic lists (top level, Leg B, each Channel, HP2 - Anode) wrap;
         short press on a branch enters the child;
         long press goes to the parent, the service root has no screen
     end note
     note left of EDIT
-        STOP_EDIT saves the value to flash and writes the register to the FPGA;
-        click_cb is the action, for example the fault reset in Errors
+        leaving edit calls hipims_menu_on_commit: the value goes to flash and to the FPGA;
+        branches and Errors have no commit handler, the Errors action resets faults
     end note
 ```
 
@@ -128,9 +127,9 @@ root
 
 ### 4.1. Units and ranges
 
-* Registers and the menu store time values in raw 50 MHz cycles (1 cycle = 20 ns). They are drawn by
-  `hipims_draw_time_value_cb` as microseconds with three digits (exactly nanoseconds), e.g.
-  `100.000us`, plus a step label `1u`, `10u`, `100u` or `1m`.
+* Registers and the menu store time values in raw 50 MHz cycles (1 cycle = 20 ns). They are drawn in
+  `hipims_menu.c` as microseconds with three digits (exactly nanoseconds), e.g. `100.000us`, plus a
+  step label `1u`, `10u`, `100u` or `1m`.
 * The edit step is selected from a list of factors (raw cycles): 50 (1 µs), 500 (10 µs), 5000
   (100 µs), 50 000 (1 ms). Leg A width has no 1 ms step.
 * **Period** is displayed as the full period, but in the FPGA and in flash it is stored without the
@@ -138,7 +137,7 @@ root
   minimum — 50 000 cycles (1 ms), maximum — 8 388 607 cycles; the register gets 0..8 338 607.
 * **Delays** — from −25 000 cycles (−500 µs) to 8 413 607 cycles (period + 500 µs), signed.
 * **Widths** — from 0 to 8 388 607 cycles.
-* **Anode Deadtime** — a separate `dword_simple` type, 0..100 cycles (0..2000 ns), drawn in
+* **Anode Deadtime** — a separate `HIPIMS_MENU_DEADTIME` kind, 0..100 cycles (0..2000 ns), drawn in
   nanoseconds; in the FPGA this is an addition to the hard 300 ns floor, the sum saturates at
   100 µs.
 * Defaults: all zeros except the period — 500 000 cycles in the menu (10 ms full period, 450 000 is
@@ -162,8 +161,9 @@ gives Off.
 * Fault reset in On first checks the mode and then sends 0 and 1 to REG_ENABLE, verifying the state
   after each transition. With lost configuration a start is not allowed. Confirmation clears SPI
   errors when the link is healthy; R is preserved.
-* Generated-menu quirk: `click_cb` is called only in edit mode, so a reset takes two presses (enter
-  the item with a short press, then press again).
+* The reset action runs only in edit mode, so a reset takes two presses (enter the item with a short
+  press, then press again; hook `hipims_menu_on_action`). This is the retained behaviour of the old
+  menu.
 * Status bits 3 and 4 (`hp0_fault_a_live`, `hp0_fault_b_live`) are not shown on screen yet; they
   are already available through `hipims_spi_last_status()`.
 
@@ -207,7 +207,7 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
 * Format: a log of 6-byte records (value low word, value high word, register address). The address
   is written last, so a write interrupted by a power failure reads back as "empty" and is ignored.
 * `storage_set(addr, value)` does nothing if the value did not change (no flash wear) and is called
-  only when an edit is finished (`MENU_EVENT_STOP_EDIT`), not on every encoder click.
+  only when an edit is finished (long press, `hipims_menu_on_commit`), not on every encoder click.
 * When the log is full (170 records), the page is erased and the current values of all 48 registers
   are written again (compaction).
 * The default period on a clean flash is 450 000 (500 000 cycles in the menu, 10 ms).
@@ -216,9 +216,16 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
 
 [`hipims_menu_glue.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c):
 
-* `hipims_on_value_changed` (called on `MENU_EVENT_STOP_EDIT` for leaves with a `tag`): takes the
-  register address from `tag`, subtracts the period offset if required, stores the value in flash
-  (`storage_set`) and writes it to the FPGA (`hipims_spi_write_reg`).
+* `hipims_menu_on_commit(item, value)` (called by the menu when an edit of a register-backed item
+  finishes): takes the address from the item tag, subtracts the period offset if required, stores
+  the value in flash (`storage_set`) and queues the register for the FPGA (`hipims_sync_update`).
+  Enable is not stored: it calls `hipims_sync_select` and the actual `hipims_sync_mode()` is
+  mirrored back onto the screen, including a refusal (then Off).
+* `hipims_menu_on_action_text(title, value)` builds the Errors rows (`Errors R…`, `A:… B:…`, `S!`);
+  `hipims_menu_on_action(item)` performs the manual fault reset (`hipims_sync_reset_fault`, SPI
+  counters cleared only with a healthy link).
+* `hipims_menu_glue_load_from_storage()` fills the items from flash (adds 50 000 to Period) and
+  always starts with Enable = Off; `hipims_menu_glue_tick()` mirrors the mode and diagnostics.
 
 Start policy is implemented in
 [`hipims_sync.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c). The STM32 stops generation,
@@ -284,7 +291,7 @@ pio run -t upload
 ```
 
 * Environment `bluepill_f103c8` (PlatformIO, `framework = stm32cube`, LL drivers:
-  `-DUSE_FULL_LL_DRIVER`, `-Isrc/menu/include`).
+  `-DUSE_FULL_LL_DRIVER`).
 * Upload in this environment uses CMSIS-DAP (`upload_protocol = cmsis-dap`); for ST-Link change the
   protocol/tool or use `ST-LINK_CLI`/`openocd`. Hardware connections (SWD J3, UART bootloader J4
   with jumper J2) and the full build/programming procedure are in
@@ -293,48 +300,70 @@ pio run -t upload
 
 ### Verification without a board
 
-In the LCD_Menu directory build the test with substituted SPI transport and storage. For MSVC in a
-Developer Command Prompt run:
+In the LCD_Menu directory there are two host tests with substituted SPI transport, storage and LCD.
+From the repository root both are run by `python3 scripts/check_firmware.py host` (requires a C
+compiler `cc` or the `CC` variable). For MSVC in a Developer Command Prompt:
 
 ```bat
-cl /std:c11 /W4 /WX /Iinclude src/hipims_sync.c test/sync_host.c /Fe:sync_test.exe
+cl /std:c11 /W4 /Iinclude src/hipims_sync.c test/sync_host.c /Fe:sync_test.exe
 sync_test.exe
+cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c test/menu_host.c /Fe:menu_test.exe
+menu_test.exe test/menu_host.golden
+menu_test.exe --fields test/menu_host.fields
 ```
 
-The test covers recovery from Off, On and Test, link loss, a single failure of each address 2..47,
-detection of old firmware and separation of the watchdog from a reboot. Bench checks are described
-in [the test plan](hardware-tests.md).
+* `sync_host` covers recovery from Off, On and Test, link loss, a single failure of each address
+  2..47, detection of old firmware and separation of the watchdog from a reboot.
+* `menu_host` drives the menu with synthetic encoder events and compares both LCD rows and the
+  storage/sync journal with
+  [`test/menu_host.golden`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.golden) (218 steps),
+  and the item table with
+  [`test/menu_host.fields`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.fields) (addresses,
+  ranges, steps, choices). Both baselines were captured from the menu before the native rewrite;
+  assertions in the test check list edges, extreme steps −128/127, loading a stored Enable and a
+  refused mode switch.
+Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions
 
 * `SPI_IRQ` (PB0) is unused: the FPGA holds the line low and polling is done over SPI.
-* Fault reset in Errors requires two presses (enter editing + confirm) — a generated-menu quirk;
-  making it a single-press action needs a change in the menu generator.
+* Fault reset in Errors requires two presses (enter editing + confirm) — the retained behaviour of
+  the old menu; making it a single-press action is a small change in `hipims_menu_enter()`.
 * Cathode channel (HP0) fault bits are in the status byte but are not shown in the menu.
 * `Anode Deadtime` in the menu is limited to 100 cycles (2 µs), while the FPGA allows a total
-  addition of up to 100 µs; the range can be widened in the menu description if needed.
-* The `firmware/STM32F103C8T6/LCD_Menu` directory does not contain the menu source description —
-  changing the item set means editing the menu description in MenuCraft and regenerating `src/menu`,
-  see section 11.
+  addition of up to 100 µs; the range can be widened in the menu table if needed.
+* The item set is defined by the table in `src/hipims_menu.c`; there is no external description or
+  generator any more, see section 11.
 
-## 11. Menu generation (MenuCraft)
+## 11. Native menu
 
-`src/menu/` is a generated layer: the tree and item descriptions are produced by MenuCraft from the
-menu description (YAML) and are never edited by hand. Changing the item set means editing the
-description and regenerating `src/menu`.
+The menu is a table of constant descriptions plus a small state machine in
+[`src/hipims_menu.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu.c)
+([`include/hipims_menu.h`](../firmware/STM32F103C8T6/LCD_Menu/include/hipims_menu.h)). There is no
+generator, template or YAML: changing the interface means editing one file.
 
-Requirements already implemented in the current menu:
-
-* Top-level `Enable` with cyclic values `Off → On → Test`, without a separate `Start` item;
-  `id: enable`, `tag: 0`, `event_cb: hipims_on_value_changed`. The commands to `REG_ENABLE` and
-  `REG_TEST` are formed by the handler (`hipims_sync.c`), not by the menu.
-* Layout: `Options` (`Period (>=1ms)`, `Leg A`, `Leg B`, `Channel 0..11`, `HP2 - Anode`) and
-  `Errors`. Register addresses: CH0–CH7 — 7..30, anode — 31..35, CH8–CH11 — 36..47; period — minimum
-  50 000 cycles and default 500 000.
-* Navigation: a positive encoder step (`delta > 0`) moves through `next`, a negative one through
-  `prev`; the step is handled by a type that holds 128 (no overflow at `-128`). At list edges the
-  tree rules apply (stop or wrap). A long press confirms an edit and returns to the parent (also
-  from a branch item); the service `root` stays outside the visible menu.
-
-The verified return logic and traversal direction live in the navigation template of the MenuCraft
-project; the generated result is in `src/menu/`.
+* The `s_menu_items[]` table has one row per screen: title, kind (`BRANCH`, `CHOICE`, `TIME`,
+  `DEADTIME`, `ACTION`), register tag, limits, step, factor or choice list and `parent`/`child`/
+  `prev`/`next` links. The `HIPIMS_MENU_ITEM_*` ids (0…64) and row order are inherited from the old
+  menu.
+* The twelve identical channels are described once by `HIPIMS_CH_ITEMS(n, prev, next)`: one code
+  path for CH0…CH11, addresses come from `HIPIMS_REG_CH_ENABLE/DELAY/WIDTH(n)`, so the CH7 → CH8
+  transition automatically skips the anode block 31…35.
+* State machine: current screen, mode (navigation/editing), draft values, step index, `dirty` flag
+  and two row buffers. Navigation: the top level cycles `Enable → Options → Errors`, the `Options`
+  list (`Period` … `HP2 - Anode`) does not wrap, the `Leg B`, each `Channel n` and `HP2 - Anode`
+  submenus cycle. A positive step moves forward, `−128/127` are handled without overflow, a zero step
+  changes nothing.
+* Editing: a short press enters the item; while editing, rotation changes the value within limits, a
+  short press cycles the choice (`Off → On → Test` for Enable) or the step factor, and Deadtime has
+  no click action. A long press finishes editing and calls `hipims_menu_on_commit`; on a branch or in
+  navigation it goes to the parent. The service `root` has no screen.
+* Time formatting (microseconds with three digits and the `1u/10u/100u/1m` step label), Deadtime in
+  nanoseconds, the `>`/`*` marker in column 16 and the 15-character truncation of a long value line
+  are carried over unchanged. The Errors rows are built by the glue
+  (`hipims_menu_on_action_text`).
+* When the item set changes, update the table and then the test baselines: `menu_host --print` and
+  `menu_host --fields` show the actual transcript and table used to refresh
+  `test/menu_host.golden` and `test/menu_host.fields`. The register address must match
+  `hipims_spi.h`; for an out-of-range choice index from corrupted flash the menu clamps to the last
+  valid choice (the old code indexed without a check).

@@ -238,9 +238,9 @@ with a language switcher.
 * [`docs/firmware-fpga.md`](docs/firmware-fpga.md) — FPGA firmware: clocking and time base,
   modules, SPI v3 register map and protocol, watchdog, interlocks and fault handling, simulation
   notes.
-* [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md) — STM32 firmware: menu and LCD,
-  encoder, settings storage in flash, SPI master and synchronisation, mode recovery, diagnostics,
-  menu generation with MenuCraft.
+* [`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md) — STM32 firmware: native table-driven
+  menu and LCD, encoder, settings storage in flash, SPI master and synchronisation, mode recovery,
+  diagnostics.
 * [`docs/firmware-build.md`](docs/firmware-build.md) — building and programming both firmwares,
   `.sof` versus the U5 flash image, checks after a power cycle, troubleshooting.
 * [`docs/fpga-diagnostics.md`](docs/fpga-diagnostics.md) — bench test and monitor projects for
@@ -251,8 +251,8 @@ with a language switcher.
 * [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — historical
   working note from the v099 FPGA bring-up (SPI v2 era): half-bridges, Test mode, period on the
   LCD. Not a current protocol reference.
-* [`docs/simulation.md`](docs/simulation.md) — the local `simulation/` scratch area: GHDL
-  testbench run, host-side menu checks, the flash-bridge experiment, and what is tracked in git.
+* [`docs/simulation.md`](docs/simulation.md) — the local `simulation/` scratch area: GHDL testbench
+  run, the flash-bridge experiment, and what is tracked in git.
 * [`README_ru.md`](README_ru.md) — Russian version of this file (links to the Russian `docs/*.md`).
 
 ## Related projects

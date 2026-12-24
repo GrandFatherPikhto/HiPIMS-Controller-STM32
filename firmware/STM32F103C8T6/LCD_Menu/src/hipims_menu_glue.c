@@ -2,46 +2,39 @@
 
 #include <string.h>
 
-#include "menu.h"
-#include "menu_config.h"
-#include "menu_data_context.h"
-#include "menu_draw.h"
-#include "menu_edit.h"
-#include "menu_value.h"
-#include "menu_value_access.h"
+#include "hipims_menu.h"
 
 #include "hipims_fault.h"
 #include "hipims_lcd1602.h"
 #include "hipims_spi.h"
 #include "hipims_storage.h"
-
 #include "hipims_sync.h"
 
+/* ---------------------------------------------------------------------------
+ * Menu hooks (declared in hipims_menu.h)
+ * ------------------------------------------------------------------------- */
+
 /* Each register-backed leaf commits only when the operator exits edit mode. */
-void hipims_on_value_changed(menu_context_t *ctx, menu_id_t id, menu_event_t event)
+void hipims_menu_on_commit(uint8_t item, int32_t value)
 {
-    if (event != MENU_EVENT_STOP_EDIT) { return; }
+    uint8_t reg_addr = hipims_menu_tag(item);
+    if (reg_addr == HIPIMS_MENU_NO_TAG || reg_addr >= HIPIMS_NUM_REGS) { return; }
 
-    /* Defensive: the tag comes from menu/hipims.yaml and must match the
-     * register map in hipims_spi.h (see techdocs/notes/menucraft-sync.md).
-     * A stale tag is better ignored loudly-by-nothing than silently writing
-     * to the wrong register. */
-    uint32_t tag = ctx->configs[id].tag;
-    if (tag >= HIPIMS_NUM_REGS) { return; }
-
-    uint8_t reg_addr = (uint8_t)tag;
-    int32_t value = menu_get_int32(ctx, id);
-
-    if (id == MENU_ID_ENABLE)
+    if (item == HIPIMS_MENU_ITEM_ENABLE)
     {
+        /* Enable is not a plain register: the sync layer owns the live mode
+         * and may refuse a request (link not ready, write NACK). Show what
+         * the FPGA actually ended up in rather than the request. */
         if (value >= ENABLE_OFF && value <= ENABLE_TEST)
         {
             hipims_sync_select((enable_mode_t)value);
         }
-        menu_set_int32(ctx, id, hipims_sync_mode());
+        hipims_menu_set_value(HIPIMS_MENU_ITEM_ENABLE, (int32_t)hipims_sync_mode());
         return;
     }
 
+    /* The FPGA register and the flash log store the period without the two
+     * 500 us margins; the LCD shows the full period. */
     if (reg_addr == HIPIMS_REG_PERIOD)
     {
         value -= HIPIMS_PERIOD_OFFSET_CYCLES;
@@ -70,146 +63,70 @@ static void append_str(char *buf, size_t *pos, const char *s)
     while (*s) { buf[(*pos)++] = *s++; }
 }
 
-/* Raw register cycles (1 LSB = 20ns) as "us.nnn" — same integer-only
- * conversion the old hand-written hipims_menu.c used: 3 fractional digits
- * of a microsecond is exactly a nanosecond, and 1 raw cycle always divides
- * evenly into whole nanoseconds. */
-static void append_us(char *buf, size_t *pos, int32_t raw_cycles)
+/* Errors screen: "A:OK/FLT B:OK/FLT" (+ " S!" while the link is down or a
+ * write failed) and the title "Errors R<reboots>[+][!]". */
+void hipims_menu_on_action_text(char *title, char *value)
 {
-    bool neg = (raw_cycles < 0);
-    uint32_t mag = neg ? (uint32_t)(-raw_cycles) : (uint32_t)raw_cycles;
-    uint32_t ns = mag * 20u;
-
-    if (neg) { buf[(*pos)++] = '-'; }
-    append_uint32(buf, pos, ns / 1000u, 1);
-    buf[(*pos)++] = '.';
-    append_uint32(buf, pos, ns % 1000u, 3);
-}
-
-/* Compact step-size label for the currently selected factor — "1u"/"100u"/
- * "1m" — so the operator can still see which click-to-cycle scale is
- * active, same information the auto-generated "(x50)" used to carry, just
- * in the same time units as the value instead of a raw cycle-count
- * multiplier. No factor list in menu/hipims.yaml goes below 50 raw cycles
- * (1us) — nanosecond step resolution is reserved for anode_deadtime alone,
- * which has its own dedicated ns display — so there's no ns case to handle
- * here, only us/ms. Every factor is a round number of raw cycles, so
- * integer division is always exact. */
-static void append_step_label(char *buf, size_t *pos, int32_t factor_raw_cycles)
-{
-    uint32_t ns = (uint32_t)factor_raw_cycles * 20u;
-    if (ns < 1000000u)
-    {
-        append_uint32(buf, pos, ns / 1000u, 1);
-        buf[(*pos)++] = 'u';
-    }
-    else
-    {
-        append_uint32(buf, pos, ns / 1000000u, 1);
-        buf[(*pos)++] = 'm';
-    }
-}
-
-/* Registered directly as draw_value_cb in menu/hipims.yaml for every
- * role: factor time field (period, widths, delays, duration) — MenuCraft's
- * draw.c.jinja now checks function_info.source == "custom" (fixed
- * 2026-08-19) so a custom name here is genuinely declaration-only, no
- * auto-generated body fighting it. */
-void hipims_draw_time_value_cb(menu_context_t *ctx, menu_id_t id)
-{
-    int32_t value = ctx->values[id].data.dword_factor.value;
-    uint8_t idx = ctx->values[id].data.dword_factor.idx;
-    int32_t factor = ctx->configs[id].data.dword_factor.factors[idx];
-
-    size_t pos = 0;
-    append_us(ctx->value_buf, &pos, value);
-    ctx->value_buf[pos++] = 'u';
-    ctx->value_buf[pos++] = 's';
-    ctx->value_buf[pos++] = ' ';
-    append_step_label(ctx->value_buf, &pos, factor);
-    menu_draw_pad_marker(ctx);
-}
-
-/* anode_deadtime is the one time-kind field deliberately NOT shown as
- * us.nnn — its whole range is a few hundred to ~2000ns, where "0.300us"
- * reads worse than "300ns". role: simple, so dword_simple union member. */
-void hipims_draw_deadtime_value_cb(menu_context_t *ctx, menu_id_t id)
-{
-    int32_t value = ctx->values[id].data.dword_simple.value;
-    uint32_t ns = (uint32_t)value * 20u;
-    size_t pos = 0;
-    append_uint32(ctx->value_buf, &pos, ns, 1);
-    ctx->value_buf[pos++] = 'n';
-    ctx->value_buf[pos++] = 's';
-    menu_draw_pad_marker(ctx);
-}
-
-void hipims_errors_draw_cb(menu_context_t *ctx, menu_id_t id)
-{
-    (void)id;
     size_t pos = 0;
 
-    append_str(ctx->value_buf, &pos, "A:");
-    append_str(ctx->value_buf, &pos, hipims_fault_a() ? "FLT" : "OK");
-    append_str(ctx->value_buf, &pos, " B:");
-    append_str(ctx->value_buf, &pos, hipims_fault_b() ? "FLT" : "OK");
+    append_str(value, &pos, "A:");
+    append_str(value, &pos, hipims_fault_a() ? "FLT" : "OK");
+    append_str(value, &pos, " B:");
+    append_str(value, &pos, hipims_fault_b() ? "FLT" : "OK");
 
     /* Keep both fault indicators and S! on the value line. */
     if (hipims_spi_tx_failures() != 0 || !hipims_sync_ready())
-        append_str(ctx->value_buf, &pos, " S!");
+        append_str(value, &pos, " S!");
 
-    size_t title = 0;
-    append_str(ctx->title_buf, &title, "Errors R");
+    size_t t = 0;
+    append_str(title, &t, "Errors R");
     uint32_t count = hipims_sync_reboots();
-    append_uint32(ctx->title_buf, &title, count > 999999 ? 999999 : count, 1);
-    if (count > 999999) ctx->title_buf[title++] = '+';
-    if (!hipims_sync_ready()) ctx->title_buf[title++] = '!';
-    ctx->title_buf[title] = 0;
+    append_uint32(title, &t, count > 999999 ? 999999 : count, 1);
+    if (count > 999999) title[t++] = '+';
+    if (!hipims_sync_ready()) title[t++] = '!';
+    title[t] = '\0';
 
-    while (pos < HIPIMS_LCD_ROW_LEN) { ctx->value_buf[pos++] = ' '; }
-    ctx->value_buf[HIPIMS_LCD_ROW_LEN] = '\0';
+    while (pos < HIPIMS_LCD_ROW_LEN) { value[pos++] = ' '; }
+    value[HIPIMS_LCD_ROW_LEN] = '\0';
 }
 
-/* Bound in the generated menu (menu_data_config.c) as the ERRORS click_cb.
- * The generated navigation layer fires click_cb only while already in edit
- * mode, so a reset currently takes two presses (enter to edit, enter again).
- * Making ERRORS a true one-press "action leaf" requires a MenuCraft change —
- * the generated src/menu/ is not hand-edited here; see
- * techdocs/notes/menucraft-sync.md. */
-void hipims_fault_reset_cb(menu_context_t *ctx, menu_id_t id)
+/* Manual reset from the Errors screen: needs two presses (enter to edit,
+ * click to fire) so it cannot be triggered by accidentally landing on the
+ * screen. The SPI failure counters are cleared only if the link is ready. */
+void hipims_menu_on_action(uint8_t item)
 {
-    (void)ctx;
-    (void)id;
+    (void)item;
     hipims_sync_reset_fault();
-    if (!hipims_sync_ready()) return;
+    if (!hipims_sync_ready()) { return; }
     hipims_spi_clear_failures();
 }
 
-/* Every register-backed node carries a `tag: <reg addr>` (branches and
- * ERRORS are 0) — so a plain sweep over every id, filtered on a non-zero
- * in-range tag, reaches precisely the register leaves without needing to
- * enumerate menu_id_t by name or know the menu's category set. Keying on tag
- * instead of category is robust to MenuCraft adding new value categories. */
+/* ---------------------------------------------------------------------------
+ * Application glue
+ * ------------------------------------------------------------------------- */
+
+/* Every register-backed item carries its register / flash address as a tag;
+ * branches and the Errors screen have HIPIMS_MENU_NO_TAG. Sweep by tag so
+ * the loop does not need to enumerate the menu items. */
 void hipims_menu_glue_load_from_storage(void)
 {
-    menu_context_t *ctx = menu_data_get_context();
-    if (ctx == NULL) { return; }
+    uint8_t count = hipims_menu_item_count();
 
-    menu_set_int32(ctx, MENU_ID_ENABLE, ENABLE_OFF);
-    for (uint8_t id = 0; id < MENU_ID_COUNT; id++)
+    hipims_menu_set_value(HIPIMS_MENU_ITEM_ENABLE, ENABLE_OFF);
+    for (uint8_t item = 0; item < count; item++)
     {
-        uint32_t tag = ctx->configs[id].tag;
-        if (tag == HIPIMS_REG_ENABLE || tag == HIPIMS_REG_TEST || tag >= HIPIMS_NUM_REGS)
+        uint8_t tag = hipims_menu_tag(item);
+        if (tag == HIPIMS_MENU_NO_TAG || tag == HIPIMS_REG_ENABLE || tag == HIPIMS_REG_TEST || tag >= HIPIMS_NUM_REGS)
         {
             continue;
         }
 
-        int32_t value = storage_get((uint8_t)tag);
+        int32_t value = storage_get(tag);
         if (tag == HIPIMS_REG_PERIOD)
         {
             value += HIPIMS_PERIOD_OFFSET_CYCLES;
         }
-        menu_set_int32(ctx, (menu_id_t)id, value);
+        hipims_menu_set_value(item, value);
     }
 }
 
@@ -218,29 +135,29 @@ void hipims_menu_glue_tick(void)
     static enable_mode_t displayed;
     static uint32_t losses, reboots;
     static uint8_t errors;
-    menu_context_t *ctx = menu_data_get_context();
+
     if (displayed != hipims_sync_mode() || losses != hipims_sync_losses())
     {
         displayed = hipims_sync_mode();
         losses = hipims_sync_losses();
-        menu_set_int32(ctx, MENU_ID_ENABLE, displayed);
-        menu_set_dirty();
+        hipims_menu_set_value(HIPIMS_MENU_ITEM_ENABLE, (int32_t)displayed);
+        hipims_menu_set_dirty();
     }
     if (reboots != hipims_sync_reboots())
     {
         reboots = hipims_sync_reboots();
-        if (ctx->current == MENU_ID_ERRORS) menu_set_dirty();
+        if (hipims_menu_current() == HIPIMS_MENU_ITEM_ERRORS) hipims_menu_set_dirty();
     }
     uint8_t flags = hipims_fault_a() | (hipims_fault_b() << 1) |
                     (hipims_sync_ready() << 2) | ((hipims_spi_tx_failures() != 0) << 3);
-    if (flags != errors && ctx->current == MENU_ID_ERRORS) menu_set_dirty();
+    if (flags != errors && hipims_menu_current() == HIPIMS_MENU_ITEM_ERRORS) hipims_menu_set_dirty();
     errors = flags;
 }
 
 /* Copies up to 16 visible chars from `in` into `out`, space-padded to
- * exactly 16 + '\0' — the generated title_buf/value_buf are only
- * zero-filled past their real content, not space-padded, so printing them
- * as-is would leave stale characters from a longer previous line. */
+ * exactly 16 + '\0' — the menu buffers are zero-filled past their real
+ * content, not space-padded, so printing them as-is would leave stale
+ * characters from a longer previous line. */
 static void pad_to_lcd_row(const char *in, char out[HIPIMS_LCD_ROW_LEN + 1])
 {
     size_t len = strlen(in);
@@ -255,18 +172,18 @@ void hipims_menu_glue_draw(void)
     if (!lcd1602_frame_ok())
     {
         if (!lcd1602_recover()) return;
-        menu_set_dirty();
+        hipims_menu_set_dirty();
     }
-    menu_update();
-    if (!menu_ack_redraw()) { return; }
+    hipims_menu_update();
+    if (!hipims_menu_ack_redraw()) { return; }
 
     char row[HIPIMS_LCD_ROW_LEN + 1];
 
-    pad_to_lcd_row(menu_title_buf(), row);
+    pad_to_lcd_row(hipims_menu_title(), row);
     lcd1602_set_cursor(0, 0);
     lcd1602_print(row);
 
-    pad_to_lcd_row(menu_value_buf(), row);
+    pad_to_lcd_row(hipims_menu_value(), row);
     lcd1602_set_cursor(0, 1);
     lcd1602_print(row);
 }

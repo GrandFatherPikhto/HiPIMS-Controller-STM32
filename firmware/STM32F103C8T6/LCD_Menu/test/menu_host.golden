@@ -1,0 +1,218 @@
+boot        |Enable          |Off            >|-
+rot+1       |Options         |>               |-
+rot+1       |Errors R0       |A:OK B:OK       |-
+rot+1       |Enable          |Off            >|-
+rot-1       |Errors R0       |A:OK B:OK       |-
+rot-1       |Options         |>               |-
+click       |Period (>=1ms)  |10000.000us 1u >|-
+rot-1       |Period (>=1ms)  |10000.000us 1u >|-
+rot+1       |Leg A           |>               |-
+click       |Width           |0.000us 1u     >|-
+long        |Leg A           |>               |-
+rot+1       |Leg B           |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+rot-1       |Width           |0.000us 1u     >|-
+long        |Leg B           |>               |-
+rot+1       |Channel 0       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 0       |>               |-
+rot+1       |Channel 1       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 1       |>               |-
+rot+1       |Channel 2       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 2       |>               |-
+rot+1       |Channel 3       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 3       |>               |-
+rot+1       |Channel 4       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 4       |>               |-
+rot+1       |Channel 5       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 5       |>               |-
+rot+1       |Channel 6       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 6       |>               |-
+rot+1       |Channel 7       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 7       |>               |-
+rot+1       |Channel 8       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 8       |>               |-
+rot+1       |Channel 9       |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 9       |>               |-
+rot+1       |Channel 10      |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 10      |>               |-
+rot+1       |Channel 11      |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |Off            >|-
+long        |Channel 11      |>               |-
+rot+1       |HP2 - Anode     |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Period          |0.000us 1u     >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Duration        |0.000us 1u     >|-
+rot+1       |Deadtime        |0ns            >|-
+rot+1       |Enable          |Off            >|-
+rot-1       |Deadtime        |0ns            >|-
+long        |HP2 - Anode     |>               |-
+rot+1       |HP2 - Anode     |>               |-
+rot-1       |Channel 11      |>               |-
+long        |Options         |>               |-
+long        |Options         |>               |-
+rot-1       |Enable          |Off            >|-
+rot+1       |Options         |>               |-
+click       |Period (>=1ms)  |10000.000us 1u >|-
+click       |Period (>=1ms)  |10000.000us 1u *|-
+rot+1       |Period (>=1ms)  |10001.000us 1u *|-
+click       |Period (>=1ms)  |10001.000us 10u*|-
+rot+1       |Period (>=1ms)  |10011.000us 10u*|-
+click       |Period (>=1ms)  |10011.000us 100*|-
+rot+1       |Period (>=1ms)  |10111.000us 100*|-
+click       |Period (>=1ms)  |10111.000us 1m *|-
+rot+1       |Period (>=1ms)  |11111.000us 1m *|-
+click       |Period (>=1ms)  |11111.000us 1u *|-
+long        |Period (>=1ms)  |11111.000us 1u >|st(2,505550) up(2)
+long        |Options         |>               |-
+long        |Options         |>               |-
+rot-1       |Enable          |Off            >|-
+rot+1       |Options         |>               |-
+click       |Period (>=1ms)  |11111.000us 1u >|-
+rot+1       |Leg A           |>               |-
+rot+1       |Leg B           |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Delay           |0.000us 1u     >|-
+click       |Delay           |0.000us 1u     *|-
+rot-128     |Delay           |-128.000us 1u  *|-
+rot-128     |Delay           |-256.000us 1u  *|-
+rot-128     |Delay           |-384.000us 1u  *|-
+rot-128     |Delay           |-500.000us 1u  *|-
+rot-1       |Delay           |-500.000us 1u  *|-
+long        |Delay           |-500.000us 1u  >|st(5,-25000) up(5)
+long        |Leg B           |>               |-
+long        |Options         |>               |-
+rot-1       |Enable          |Off            >|-
+click       |Enable          |Off            *|-
+rot+1       |Enable          |On             *|-
+rot+1       |Enable          |Test           *|-
+rot+1       |Enable          |Off            *|-
+rot-1       |Enable          |Test           *|-
+rot-1       |Enable          |On             *|-
+rot-1       |Enable          |Off            *|-
+rot-1       |Enable          |Test           *|-
+rot-5       |Enable          |Test           *|-
+rot+2       |Enable          |Off            *|-
+rot+2       |Enable          |Test           *|-
+click       |Enable          |Off            *|-
+rot+1       |Enable          |On             *|-
+long        |Enable          |On             >|sel(1)
+click       |Enable          |On             *|-
+rot+1       |Enable          |Test           *|-
+long        |Enable          |Off            >|sel(2)
+click       |Enable          |Off            *|-
+rot+1       |Enable          |On             *|-
+long        |Enable          |On             >|sel(1)
+click       |Enable          |On             *|-
+rot-1       |Enable          |Off            *|-
+long        |Enable          |Off            >|sel(0)
+rot+1       |Options         |>               |-
+click       |Period (>=1ms)  |11111.000us 1u >|-
+rot+1       |Leg A           |>               |-
+rot+1       |Leg B           |>               |-
+rot+1       |Channel 0       |>               |-
+rot+1       |Channel 1       |>               |-
+rot+1       |Channel 2       |>               |-
+rot+1       |Channel 3       |>               |-
+rot+1       |Channel 4       |>               |-
+rot+1       |Channel 5       |>               |-
+rot+1       |Channel 6       |>               |-
+rot+1       |Channel 7       |>               |-
+rot+1       |Channel 8       |>               |-
+click       |Enable          |Off            >|-
+click       |Enable          |Off            *|-
+rot+1       |Enable          |On             *|-
+long        |Enable          |On             >|st(36,1) up(36)
+rot+1       |Delay           |0.000us 1u     >|-
+click       |Delay           |0.000us 1u     *|-
+rot+1       |Delay           |1.000us 1u     *|-
+long        |Delay           |1.000us 1u     >|st(37,50) up(37)
+long        |Channel 8       |>               |-
+long        |Options         |>               |-
+click       |Period (>=1ms)  |11111.000us 1u >|-
+rot+15      |HP2 - Anode     |>               |-
+click       |Enable          |Off            >|-
+rot+1       |Period          |0.000us 1u     >|-
+rot+1       |Delay           |0.000us 1u     >|-
+rot+1       |Duration        |0.000us 1u     >|-
+rot+1       |Deadtime        |0ns            >|-
+click       |Deadtime        |0ns            *|-
+rot+127     |Deadtime        |2000ns         *|-
+rot-128     |Deadtime        |0ns            *|-
+rot+1       |Deadtime        |20ns           *|-
+rot-1       |Deadtime        |0ns            *|-
+rot-1       |Deadtime        |0ns            *|-
+long        |Deadtime        |0ns            >|up(35)
+long        |HP2 - Anode     |>               |-
+long        |Options         |>               |-
+long        |Options         |>               |-
+rot-1       |Enable          |Off            >|-
+rot-1       |Errors R0       |A:OK B:OK       |-
+tick fltA   |Errors R0       |A:FLT B:OK      |-
+tick S!     |Errors R0       |A:FLT B:OK S!   |-
+tick ready0 |Errors R0!      |A:FLT B:OK S!   |-
+tick R1234  |Errors R1234!   |A:FLT B:OK S!   |-
+tick Rmax   |Errors R999999+!|A:FLT B:OK S!   |-
+click       |Errors R999999+!|A:FLT B:OK S!   |-
+click       |Errors R999999+!|A:FLT B:OK S!   |rst
+tick ok     |Errors R999999+ |A:OK B:OK S!    |-
+click       |Errors R999999+ |A:OK B:OK       |rst clr
+long        |Errors R999999+ |A:OK B:OK       |-
+rot+1       |Enable          |Off            >|-
+click       |Enable          |Off            *|-
+rot+1       |Enable          |On             *|-
+tick lost   |Enable          |Off            *|-
+long        |Enable          |Off            >|sel(0)
+lcd lost    |Enable          |Off            >|-
+rot+1       |Options         |>               |-
+rot-1       |Enable          |Off            >|-

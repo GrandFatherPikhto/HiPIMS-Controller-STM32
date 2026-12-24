@@ -2,7 +2,7 @@
 #include "stm32f1xx_ll_system.h"
 #include "stm32f1xx_ll_utils.h"
 
-#include "menu.h"
+#include "hipims_menu.h"
 
 #include "hipims_debug.h"
 #include "hipims_encoder.h"
@@ -48,10 +48,10 @@ int main(void)
     encoder_init();
     storage_init();
 
-    menu_init();                          /* generated: src/menu, in-RAM only, defaults to 0 */
+    hipims_menu_init();                   /* native menu table, in-RAM state only */
     hipims_menu_glue_load_from_storage(); /* pull the real persisted values in before first draw */
     hipims_sync_init();
-    menu_set_dirty();                     /* force the first draw — ctx starts clean */
+    hipims_menu_set_dirty();              /* force the first draw — the menu starts clean */
 
     static int32_t s_encoder_accum = 0;
 
@@ -64,13 +64,13 @@ int main(void)
         {
             if (steps > 127) { steps = 127; }
             if (steps < -127) { steps = -127; }
-            menu_position((int8_t)steps);
+            hipims_menu_position((int8_t)steps);
         }
 
         switch (encoder_button_event())
         {
-        case ENCODER_BUTTON_CLICK:      menu_enter(); break;
-        case ENCODER_BUTTON_LONG_PRESS: menu_back();  break;
+        case ENCODER_BUTTON_CLICK:      hipims_menu_enter(); break;
+        case ENCODER_BUTTON_LONG_PRESS: hipims_menu_back();  break;
         default: break;
         }
 

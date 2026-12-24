@@ -26,8 +26,6 @@
 pio-core/
 # Unpacked GHDL toolchain (downloaded archives, DLLs).
 ucrt64/
-# Copy of the MenuCraft generator plus its generated output.
-menucraft-hp2/
 # Copy of the separate STM32 HP2 PlatformIO project.
 stm32-hp2/
 # Qsys-generated systems and their build databases.
@@ -69,16 +67,5 @@ firmware-doc-check/
 !flash-bridge/RawProgrammer.qsf
 !flash-bridge/quartus.ini
 
-# Helper that refreshes patched menu headers for the host checks.
-!update-host-headers.cmd
-
 # GHDL signal list used for the watchdog testbench run (waves are generated).
 !watchdog/spi.opt
-
-# Host-side menu checks: sources only, binaries and copied headers are generated.
-!lcd-enable-test/check.c
-!lcd-enable-test/check.cmd
-!lcd-menu-nav/check.c
-!lcd-menu-nav/check.cmd
-!menucraft-review/check.c
-!menucraft-review/check.cmd

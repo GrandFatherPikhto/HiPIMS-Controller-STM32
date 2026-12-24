@@ -3,9 +3,10 @@
 Язык: **Русский** | [English](simulation.md)
 
 `firmware/fpga/HiPIMS-Generator/simulation/` — локальная песочница, в которой по частям
-накапливались симуляция ПЛИС, хостовые проверки меню, эксперименты с флешем и логи. Это **не
-часть сборки проекта**: ничего из `simulation/` не используется `Generator.qpf` или PlatformIO.
-Каталог занимает около 1,8 ГБ, поэтому в git попадает только небольшой белый список.
+накапливались симуляция ПЛИС, эксперименты с флешем и логи. Это **не часть сборки проекта**:
+ничего из `simulation/` не используется `Generator.qpf` или PlatformIO. Хостовые проверки меню
+теперь лежат рядом с прошивкой, в `firmware/STM32F103C8T6/LCD_Menu/test/`. Каталог занимает около
+1,8 ГБ, поэтому в git попадает только небольшой белый список.
 
 ## 1. Что в git, а что нет
 
@@ -15,13 +16,12 @@
 * [`simulation/.gitignore`](../firmware/fpga/HiPIMS-Generator/simulation/.gitignore) устроен как
   белый список: `*` (игнорировать всё), `!*/` (заходить в каталоги), затем явные исключения
   тяжёлых/сгенерированных деревьев, затем `!путь/к/файлу` для нужных исходников.
-* **Отслеживаются:** `simulation/.gitignore`; `update-host-headers.cmd`; `flash-bridge/README.md`,
+* **Отслеживаются:** `simulation/.gitignore`; `flash-bridge/README.md`,
   рукописные TCL-сценарии, Verilog-обвязка `Programmer.v`/`RawProgrammer.v`, проекты
   `Programmer.qpf/.qsf/.sdc` и `RawProgrammer.qpf/.qsf`, `quartus.ini` в `flash-bridge/`;
-  `watchdog/spi.opt`; исходники хостовых проверок `check.c`/`check.cmd` в `lcd-enable-test/`,
-  `lcd-menu-nav/`, `menucraft-review/`.
+  `watchdog/spi.opt`.
 * **Не отслеживаются:** скачанный GHDL (`ghdl.tar.zst`, `zlib.tar.zst`, `ucrt64/`), `pio-core/`,
-  копии проектов (`menucraft-hp2/`, `stm32-hp2/`), всё сгенерированное (`*_bridge/`, `*.qsys`,
+  копия старого проекта (`stm32-hp2/`), всё сгенерированное (`*_bridge/`, `*.qsys`,
   `*.sopcinfo`, `*.pof`, `*.rpd`, `*.jic`, `*.bin`, `*.exe`, `*.obj`, `work-obj08.cf`, `*.vcd`),
   логи `*.log` и дампы `stm32-boot-failure/`, `jic-v099/`, `jic-epcs16/`, `firmware-doc-check/`.
 * Чтобы добавить файл в git: допишите `!путь/к/файлу` в `simulation/.gitignore` и убедитесь, что
@@ -41,8 +41,6 @@
 | `jic-epcs16/` | пустой каталог (след пробной конвертации) |
 | `stm32-boot-failure/` | логи OpenOCD/CMSIS-DAP и снимки (`registers.log`, `samples.log`, `spi-counters.log`, `flash-app.bin`) |
 | `stm32-hp2/` | копия отдельного PlatformIO-проекта прошивки HP2 и её `build.log` |
-| `menucraft-hp2/` | копия генератора MenuCraft, старое описание меню (`hipims.yaml`) и его вывод в `output/` |
-| `lcd-enable-test/`, `lcd-menu-nav/`, `menucraft-review/` | хостовые проверки меню на ПК: `check.c`, `check.cmd`, обновляемые снимки заголовков (генерирует `update-host-headers.cmd`), собранные `check.exe` |
 | `quartus-build.log`, `lcd-menu-build.log` | логи сборки ПЛИС и STM32 (оба скопированы из других рабочих мест) |
 
 ## 3. Как работать
@@ -92,32 +90,29 @@ $files = @(
 
 ### 3.2. Хостовые проверки меню (без платы)
 
-`lcd-menu-nav/check.cmd`, `lcd-enable-test/check.cmd` и `menucraft-review/check.cmd` собирают
-`check.c` компилятором MSVC (`cl`) из Visual Studio и запускают `check.exe`. Путь к
-`vcvars64.bat` в `check.cmd` жёстко задан
-(`C:\Program Files\Microsoft Visual Studio\18\Community\...`) — при другой установке поправьте.
+Проверки больше не живут в `simulation/`: после перехода на нативное меню они лежат в
+[`firmware/STM32F103C8T6/LCD_Menu/test/`](../firmware/STM32F103C8T6/LCD_Menu/test) и собираются из
+исходников прошивки, без копий заголовков и обходов MSVC. Из корня репозитория обе запускает
+`python3 scripts/check_firmware.py host` (нужен C-компилятор `cc` или переменная `CC`); вручную
+`cl` из Developer Command Prompt:
 
-В сгенерированных заголовках меню есть пустые структуры-заглушки (`typedef struct ... {}`),
-которые MSVC в режиме C не принимает (C2016). Поэтому `update-host-headers.cmd` копирует
-актуальные заголовки из `firmware/STM32F103C8T6/LCD_Menu/src/menu/include` в
-`lcd-menu-nav/include`, `lcd-enable-test/menu-include` и `menucraft-review/include` и добавляет
-`char unused;` в две такие структуры; каждый `check.cmd` вызывает его перед сборкой, так что
-никакие локальные копии заголовков и исходников в git не нужны — в чистом клоне достаточно
-отслеживаемых `check.c`, `check.cmd` и `update-host-headers.cmd`.
+```bat
+cl /std:c11 /W4 /Iinclude src/hipims_sync.c test/sync_host.c /Fe:sync_test.exe
+sync_test.exe
+cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c test/menu_host.c /Fe:menu_test.exe
+menu_test.exe test/menu_host.golden
+menu_test.exe --fields test/menu_host.fields
+```
 
-* `lcd-menu-nav/` — навигация, возврат по долгому нажатию из веток и направление энкодера
-  (`Off → On → Test`, `Period → Leg A → Leg B`). Собирает актуальные
-  `LCD_Menu/src/menu/menu_navigate.c`, `menu_data_tree.c`, `menu_edit.c`; пути в скриптах ведут на
-  `..\..\..\..\STM32F103C8T6\LCD_Menu`.
-* `lcd-enable-test/` — связка SPI v3 (`hipims_menu_glue.c`): Enable делегируется в
-  `hipims_sync_select()`, а выбранный режим отражается обратно; при отказе переключения меню
-  возвращается в Off; смещение периода применяется при записи и загрузке; теги вне диапазона
-  игнорируются; старое сохранённое Enable при загрузке отбрасывается.
-* `menucraft-review/` — поведение сгенерированного C-кода меню: направление обхода, границы
-  списков, INT8_MIN/MAX и циклическое переключение Enable. Тоже собирает актуальные исходники
-  `LCD_Menu/src/menu` с обновлёнными заголовками.
-* Успешная проверка печатает строку `... passed.`. После правок меню достаточно перезапустить
-  `check.cmd`: снимок заголовков обновится сам. Плата не нужна.
+* `test/sync_host.c` — возврат из Off, On и Test, обрыв связи, отказ записи каждого адреса
+  2..47, старая прошивка ПЛИС, разделение watchdog и перезагрузки.
+* `test/menu_host.c` — меню с подменёнными flash, синхронизацией, авариями, SPI и LCD.
+  Транскрипт (обе строки LCD и журнал storage/sync) сверяется с `test/menu_host.golden` (218
+  шагов), таблица пунктов — с `test/menu_host.fields` (адреса, диапазоны, шаги, выбор). Покрытие
+  прежних `lcd-menu-nav`, `lcd-enable-test` и `menucraft-review` перенесено сюда: границы списков,
+  крайние шаги `−128/127`, загрузка сохранённого Enable, отказ переключения, смещение периода.
+* Плата не нужна. Строка `PASS: ...` означает успех; подробности — в разделе «Проверка без платы»
+  [`firmware-stm32-menu_ru.md`](firmware-stm32-menu_ru.md).
 
 ### 3.3. Эксперимент flash-bridge (доступ к U5 через JTAG ПЛИС)
 
@@ -154,18 +149,13 @@ $files = @(
 
 ### 3.4. Копии смежных проектов
 
-* `menucraft-hp2/` — копия генератора MenuCraft (`generate_menu.py`, `generate_menu/`,
-  `templates/`, `config/`) и устаревшее описание меню `hipims.yaml` (эпоха SPI v2) с выводом в
-  `output/`. Текущий сгенерированный слой лежит в
-  `firmware/STM32F103C8T6/LCD_Menu/src/menu/`, а требования к меню — в
-  [`firmware-stm32-menu_ru.md`](firmware-stm32-menu_ru.md), раздел 11.
 * `stm32-hp2/` — снимок отдельного PlatformIO-проекта прошивки HP2 (не собирается из этого
-  репозитория).
+  репозитория; старый сгенерированный слой меню в нём не используется).
 * `stm32-boot-failure/`, `jic-v099/`, `firmware-doc-check/` — сохранённые свидетельства отладки
   (логи, дампы, тестовые `.jic`). Для сборки они не нужны.
 
 ## 4. Что можно удалять
 
-Каталог целиком можно удалить или пересоздать: сборка проекта от него не зависит. Сохранять
-имеет смысл отслеживаемый белый список (скрипты, Verilog и исходники проверок) — он и хранится в
+Каталог целиком можно удалить или пересоздать: сборка проекта и хостовые тесты от него не
+зависят. Сохранять имеет смысл отслеживаемый белый список (скрипты и Verilog) — он и хранится в
 git. Скачанные GHDL и PlatformIO-кэш восстанавливаются заново.

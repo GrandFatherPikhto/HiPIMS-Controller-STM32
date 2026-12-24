@@ -4,10 +4,10 @@
 
 ## STM32 · от энкодера к SPI1
 
-1. [main.c](../../firmware/STM32F103C8T6/LCD_Menu/src/main.c#L43) настраивает тактирование, USART, SPI, LCD, аварии, энкодер и хранилище. После `menu_init` загружает параметры из flash и вызывает `hipims_sync_init`. Каждая итерация завершается задержкой 10 мс.
-2. [hipims_encoder.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_encoder.c) читает TIM2 и кнопку. В [основном цикле](../../firmware/STM32F103C8T6/LCD_Menu/src/main.c#L60) четыре отсчёта дают один шаг. Короткое нажатие вызывает `menu_enter`, долгое — `menu_back`. В этом месте легко ошибиться из-за похожих, неиспользуемых `menu_click` и `menu_long_click`.
-3. [menu_navigate.c](../../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_navigate.c) выбирает соседний пункт, ветку или режим редактирования. [Дерево](../../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_data_tree.c) задаёт переходы и заголовки, [конфигурация](../../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_data_config.c) связывает `tag`, шаги и обработчики. [menu_edit.c](../../firmware/STM32F103C8T6/LCD_Menu/src/menu/menu_edit.c) меняет черновик.
-4. [hipims_on_value_changed](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L21) обрабатывает `MENU_EVENT_STOP_EDIT`. Обычный параметр проходит через [storage_set](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_storage.c) → `hipims_sync_update`. Enable вызывает [hipims_sync_select](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c#L76) и сразу считывает результат. Отдельный путь у [Errors](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L179).
+1. [main.c](../../firmware/STM32F103C8T6/LCD_Menu/src/main.c#L43) настраивает тактирование, USART, SPI, LCD, аварии, энкодер и хранилище. После `hipims_menu_init` загружает параметры из flash и вызывает `hipims_sync_init`. Каждая итерация завершается задержкой 10 мс.
+2. [hipims_encoder.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_encoder.c) читает TIM2 и кнопку. В [основном цикле](../../firmware/STM32F103C8T6/LCD_Menu/src/main.c#L60) четыре отсчёта дают один шаг. Короткое нажатие вызывает `hipims_menu_enter`, долгое — `hipims_menu_back`.
+3. [hipims_menu.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu.c#L100) выбирает соседний пункт, ветку или режим правки. Таблица `s_menu_items[]` задаёт переходы, заголовки, теги регистров, границы и шаги; [заголовок](../../firmware/STM32F103C8T6/LCD_Menu/include/hipims_menu.h) перечисляет пункты и хуки. 12 каналов строит макрос `HIPIMS_CH_ITEMS()`.
+4. [hipims_menu_on_commit](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L18) вызывается при завершении правки. Обычный параметр проходит через [storage_set](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_storage.c) → `hipims_sync_update`. Enable вызывает [hipims_sync_select](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c#L76) и сразу считывает результат. Отдельный путь у Errors — [hipims_menu_on_action](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L96).
 5. [hipims_spi.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_spi.c) формирует кадр, управляет CS_N, проверяет ACK и считает ошибки. Решение о повторной конфигурации принимает [hipims_sync.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c).
 
 ## FPGA · от SPI до J8–J11
@@ -23,7 +23,7 @@
 
 ## Обратный путь и диагностика
 
-[hipims_fault_tick](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_fault.c) каждые 20 итераций вызывает [hipims_sync_poll](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c#L90). Подтверждённый ответ обновляет живые FLT анода. [hipims_menu_glue_tick](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L216) отражает режим и отмечает экран для перерисовки. `hipims_menu_glue_draw` дополняет строки пробелами и вызывает [драйвер LCD](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_lcd1602.c).
+[hipims_fault_tick](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_fault.c) каждые 20 итераций вызывает [hipims_sync_poll](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c#L90). Подтверждённый ответ обновляет живые FLT анода. [hipims_menu_glue_tick](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L133) отражает режим и отмечает экран для перерисовки. [hipims_menu_glue_draw](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c#L170) дополняет строки пробелами и вызывает [драйвер LCD](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_lcd1602.c).
 
 | Симптом | Первая развилка |
 | --- | --- |

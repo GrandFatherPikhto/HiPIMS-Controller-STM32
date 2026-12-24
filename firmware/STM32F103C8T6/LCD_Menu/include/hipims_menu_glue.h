@@ -1,63 +1,29 @@
 #ifndef HIPIMS_MENU_GLUE_H
 #define HIPIMS_MENU_GLUE_H
 
-#include "menu_context.h"
-#include "menu_type.h"
-
 /* ============================================================================
- * Glue callbacks wired into the generated menu (src/menu/).
+ * Application side of the native menu (src/hipims_menu.c).
  *
- * The generated menu module is produced by MenuCraft
- * (D:\Projects\Python\MenuCraft) and must NOT be hand-edited in this repo —
- * any change is overwritten by the next regeneration. The generated headers
- * (menu_draw.h/menu_edit.h) currently declare the hipims_* functions
- * themselves, which inverts the dependency (menu -> app); that is accepted
- * for now and tracked as a MenuCraft change in
- * techdocs/notes/menucraft-sync.md. This header documents the canonical
- * app-side implementations in hipims_menu_glue.c.
+ * The menu engine knows nothing about flash, SPI or the synchronisation
+ * layer: it owns the screen tree, the edit state and the formatting, and
+ * calls back into the three hooks declared in hipims_menu.h.
+ *
+ *   hipims_menu_on_commit       - register-backed leaf finished editing
+ *   hipims_menu_on_action_text  - Errors screen title/value rows
+ *   hipims_menu_on_action       - Errors click: manual fault reset
  * ========================================================================== */
 
-/* Shared event_cb for every register-backed leaf. Fires on
- * MENU_EVENT_STOP_EDIT — the moment the operator backs out of editing a
- * field — and forwards the final value to flash + SPI, exactly once per
- * finished edit. */
-void hipims_on_value_changed(menu_context_t *ctx, menu_id_t id, menu_event_t event);
-
-/* draw_value_cb for time-kind registers (period, widths, delays, duration):
- * raw FPGA cycles rendered as "us.nnn us <step>". */
-void hipims_draw_time_value_cb(menu_context_t *ctx, menu_id_t id);
-
-/* draw_value_cb for anode_deadtime: raw cycles rendered as a plain ns value. */
-void hipims_draw_deadtime_value_cb(menu_context_t *ctx, menu_id_t id);
-
-/* draw_value_cb for the ERRORS node: "A:OK/FLT B:OK/FLT" + " S!" if any SPI
- * write has failed since boot/last reset. */
-void hipims_errors_draw_cb(menu_context_t *ctx, menu_id_t id);
-
-/* click_cb for the ERRORS node: performs the manual fault reset and clears
- * the SPI failure counters. NOTE: the generated navigation layer fires
- * click_cb only while already in edit mode, so the reset currently takes two
- * presses (enter to edit, enter again). Making ERRORS a true one-press
- * "action leaf" requires a MenuCraft change — see
- * techdocs/notes/menucraft-sync.md. */
-void hipims_fault_reset_cb(menu_context_t *ctx, menu_id_t id);
-
-/* The generated menu module owns its own in-RAM ctx->values, seeded at
- * compile time from menu/hipims.yaml's `default:`/`default_idx:` (all 0) —
- * it knows nothing about the flash-persisted values in hipims_storage.c.
- * Call this once at boot, after storage_init() and menu_init(), to copy
- * every stored register value into ctx->values so the LCD shows what's
- * actually on the FPGA instead of the compiled-in defaults. */
+/* Seed every register-backed item from flash (hipims_storage.c). Call once at
+ * boot, after storage_init() and hipims_menu_init(), before the first draw. */
 void hipims_menu_glue_load_from_storage(void);
 
-/* Refresh mode and diagnostics after status polling. */
+/* Refresh the displayed Enable mode and the Errors screen after a status
+ * poll: mirrors hipims_sync_mode() even while the operator is editing, so a
+ * link change never leaves a hidden "On" in the editor. */
 void hipims_menu_glue_tick(void);
 
-/* Runs menu_update() and, if the display actually changed, pushes
- * menu_title_buf()/menu_value_buf() to the physical 16x2 LCD — padded to
- * exactly 16 columns each, since the generated buffers are zero-filled past
- * their real content (a branch node's value_buf is just ">\0...") and would
- * otherwise leave stale characters from a longer previous line on screen. */
+/* Recover the LCD if it lost sync, run the menu update and, when the screen
+ * changed, push both 16-column rows to the display. */
 void hipims_menu_glue_draw(void);
 
 #endif /* HIPIMS_MENU_GLUE_H */

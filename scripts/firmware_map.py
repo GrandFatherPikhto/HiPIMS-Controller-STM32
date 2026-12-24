@@ -34,28 +34,47 @@ def digest(files):
     return h.hexdigest()
 
 
-def menu_table(path):
-    text = read(path)
-    arrays = dict(re.findall(r"(s_(?:factors|values_str)_\w+)\[\]\s*=\s*\{([^}]+)\}", text))
+def menu_table(fields, source, header):
+    """Rows for the register-backed fields.
+
+    The readable item baseline test/menu_host.fields carries every address,
+    range, choice and step; links point at the item table in
+    src/hipims_menu.c (per-channel rows share the HIPIMS_CH_ITEMS() macro
+    invocation of their channel)."""
+    text = read(source)
+    names = dict(re.findall(r"(HIPIMS_MENU_ITEM_\w+)\s*=\s*(\d+)", read(header)))
+    enum = {int(number): name for name, number in names.items()}
     rows = {}
-    for m in re.finditer(r"(?ms)^    \[MENU_ID_(\w+)\] = \{(.*?)^    \},", text):
-        name, body = m.groups()
-        if not re.search(r"\.event_cb\s*=\s*hipims_on_value_changed\b", body):
-            continue
-        fields = dict(re.findall(r"\.(\w+)\s*=\s*(-?\d+)", body))
-        tag = int(fields["tag"])
+    for line in read(fields).splitlines():
+        m = re.match(r"^ *(\d+) ([bctda]) (.{15}) (.*)$", line)
+        if not m:
+            raise ValueError(f"Unexpected fields line: {line!r}")
+        item, kind, title, detail = int(m[1]), m[2], m[3].strip(), m[4]
+        if kind == "c":
+            d = re.match(r"choice (.*) tag (\d+)$", detail)
+            limits, step, tag = " / ".join(d[1].split()), "по кругу", int(d[2])
+        elif kind == "t":
+            d = re.match(r"(\S+) factor (.*) tag (\d+)$", detail)
+            limits, step, tag = d[1].replace("..", "…"), d[2].replace(" ", ", "), int(d[3])
+        elif kind == "d":
+            d = re.match(r"(\S+) step (\S+) tag (\d+)$", detail)
+            limits, step, tag = d[1].replace("..", "…"), d[2], int(d[3])
+        else:
+            continue  # branches and the action leaf are not register-backed
         if tag in rows:
             raise ValueError(f"Duplicate menu tag {tag}")
-        if "min" in fields:
-            limits = f"{fields['min']}…{fields['max']}"
-            factors = re.search(r"\.factors\s*=\s*(\w+)", body)
-            step = arrays[factors[1]].strip() if factors else fields["step"]
-        else:
-            choices = re.search(r"\.values\s*=\s*(\w+)", body)
-            limits = " / ".join(re.findall(r'"([^"]+)"', arrays[choices[1]]))
-            step = "по кругу"
-        item = link(path, name, text.count("\n", 0, m.start()) + 1)
-        rows[tag] = f"| {tag} | {item} | {limits} | {step} |"
+        name = enum[item]
+        at = text.find(f"[{name}] = {{")
+        if at < 0:
+            channel = re.fullmatch(r"HIPIMS_MENU_ITEM_CH(\d+)(?:_ENABLE|_DELAY|_WIDTH)?", name)
+            if channel is None:
+                raise ValueError(f"Cannot locate {name} in {source.name}")
+            at = text.find(f"HIPIMS_CH_ITEMS({channel[1]},")
+            if at < 0:
+                raise ValueError(f"Cannot locate channel {channel[1]} in {source.name}")
+        label = name.removeprefix("HIPIMS_MENU_ITEM_")
+        item_link = link(source, label, text.count("\n", 0, at) + 1)
+        rows[tag] = f"| {tag} | {item_link} | {limits} | {step} |"
     if set(rows) != {0, *range(2, 48)} or "ENABLE" not in rows[0]:
         raise ValueError("Unexpected v3 menu coverage. Check the UI and update menu_table().")
     return [rows[i] for i in sorted(rows)]
@@ -84,10 +103,12 @@ def generate():
         name = path.relative_to(base).as_posix()
         lines.append(f"| {link(path, name)} | {len(read(path).splitlines())} | {symbols(path, fn)} |")
     lines += ["", "## Меню и регистры", "",
-              "Поля с обработчиком `hipims_on_value_changed`. Числа даны в тактах CLK50. "
+              "Поля таблицы меню с тегом регистра, по эталону "
+              f"{link(MCU / 'test/menu_host.fields')}. Числа даны в тактах CLK50. "
               "Period здесь полный. Адрес 1 обслуживает автомат синхронизации.", "",
-              "| tag | ID | Диапазон или выбор | Шаги |", "| ---: | --- | --- | --- |",
-              *menu_table(MCU / "src/menu/menu_data_config.c"),
+              "| tag | Пункт | Диапазон или выбор | Шаги |", "| ---: | --- | --- | --- |",
+              *menu_table(MCU / "test/menu_host.fields", MCU / "src/hipims_menu.c",
+                          MCU / "include/hipims_menu.h"),
               "", "## FPGA в порядке анализа", "",
               f"Источники {link(qsf)} и отдельный тестбенч. Для generate указан один экземпляр шаблона.",
               "", "| Файл | Строк | Прямые инстанцирования work |", "| --- | ---: | --- |"]

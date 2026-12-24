@@ -6,7 +6,7 @@
 
 | Данные | Представление и срок жизни | Источник |
 | --- | --- | --- |
-| Позиция, режим правки и экран | `menu_context_t` в RAM. Текущий пункт, ссылки на дерево, конфигурацию, значения и две строки. `dirty` запрашивает отрисовку, `update` сообщает о готовом экране | [menu_context.h](../../firmware/STM32F103C8T6/LCD_Menu/src/menu/include/menu_context.h) |
+| Позиция, режим правки и экран | `s_menu` в RAM. Текущий пункт, режим, черновые значения, индекс шага, две строки по 32 байта. `dirty` запрашивает отрисовку, `update` сообщает о готовом экране | [hipims_menu.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu.c#L321) |
 | Настройки | Последняя страница U4, `0x0800FC00…0x0800FFFF`. Журнал из 170 записей по 6 байт. Младшее полуслово значения, старшее, затем адрес. `0xFFFF` на месте адреса завершает сканирование. При заполнении страница стирается и переписывается из кэша | [hipims_storage.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_storage.c#L19) |
 | Режим и диагностика | `mode`, `ready`, `losses`, `reboots`, `had_session` и `boot_seen` в RAM STM32. Выбор Test может пережить перезагрузку FPGA, пока STM32 работает | [hipims_sync.c](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c) |
 | Регистры и сессия FPGA | `reg_array_t`, маска `received`, выбор режима и таймер. При потере сессии параметры загружаются заново | [spi_slave_regs.vhd](../../firmware/fpga/HiPIMS-Generator/rtl/spi_slave_regs.vhd) |
@@ -14,7 +14,7 @@
 
 ## От номера на LCD до адреса
 
-Сопоставляй [заголовок STM32](../../firmware/STM32F103C8T6/LCD_Menu/include/hipims_spi.h), [пакет VHDL](../../firmware/fpga/HiPIMS-Generator/rtl/spi_regs_pkg.vhd) и [фактические tag меню](index.md). `menu_id_t` задаёт положение в интерфейсе. Адрес передаёт `tag` у параметров с соответствующим обработчиком. Нулевой tag встречается и у служебных пунктов.
+Сопоставляй [заголовок STM32](../../firmware/STM32F103C8T6/LCD_Menu/include/hipims_spi.h), [пакет VHDL](../../firmware/fpga/HiPIMS-Generator/rtl/spi_regs_pkg.vhd) и [фактические tag меню](index.md). `hipims_menu_item_t` задаёт положение в интерфейсе. Адрес передаёт тег у параметров, привязанных к регистру; у веток и `Errors` тега нет (`HIPIMS_MENU_NO_TAG`).
 
 | Адрес | Смысл |
 | --- | --- |

@@ -22,22 +22,19 @@ def rtl_files():
 
 
 def host_checks(work):
-    menu = MCU / "src/menu"
-    navigation = [menu / name for name in ("menu_navigate.c", "menu_data_tree.c", "menu_edit.c")]
     tests = {
-        "sync_host": [MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"],
-        "lcd-enable-test": [MCU / "src/hipims_menu_glue.c"],
-        "lcd-menu-nav": navigation,
-        "menucraft-review": navigation,
+        "sync_host": ([MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"], []),
+        "menu_host": ([MCU / "test/menu_host.c", MCU / "src/hipims_menu.c",
+                       MCU / "src/hipims_menu_glue.c"],
+                      [MCU / "test/menu_host.golden",
+                       "--fields", MCU / "test/menu_host.fields"]),
     }
-    for name, sources in tests.items():
+    for name, (sources, args) in tests.items():
         print("Host", name, flush=True)
-        if name != "sync_host":
-            sources = [FPGA / "simulation" / name / "check.c", *sources]
         exe = work / (name + (".exe" if os.name == "nt" else ""))
         subprocess.run([os.getenv("CC", "cc"), "-std=gnu11", "-I", MCU / "include",
-                        "-I", menu / "include", *sources, "-o", exe], cwd=work, check=True)
-        subprocess.run([exe], cwd=work, check=True, timeout=30)
+                        *sources, "-o", exe], cwd=work, check=True)
+        subprocess.run([exe, *args], cwd=work, check=True, timeout=30)
 
 
 def simulate(work):

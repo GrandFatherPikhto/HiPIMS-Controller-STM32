@@ -1,0 +1,65 @@
+ 0 b root            branch
+ 1 c Enable          choice Off On Test tag 0
+ 2 b Options         branch
+ 3 t Period (>=1ms)  50000..8388607 factor 50 500 5000 50000 tag 2
+ 4 b Leg A           branch
+ 5 t Width           0..8388607 factor 50 500 5000 tag 3
+ 6 b Leg B           branch
+ 7 c Enable          choice Off On tag 4
+ 8 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 5
+ 9 t Width           0..8388607 factor 50 500 5000 50000 tag 6
+10 b Channel 0       branch
+11 c Enable          choice Off On tag 7
+12 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 8
+13 t Width           0..8388607 factor 50 500 5000 50000 tag 9
+14 b Channel 1       branch
+15 c Enable          choice Off On tag 10
+16 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 11
+17 t Width           0..8388607 factor 50 500 5000 50000 tag 12
+18 b Channel 2       branch
+19 c Enable          choice Off On tag 13
+20 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 14
+21 t Width           0..8388607 factor 50 500 5000 50000 tag 15
+22 b Channel 3       branch
+23 c Enable          choice Off On tag 16
+24 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 17
+25 t Width           0..8388607 factor 50 500 5000 50000 tag 18
+26 b Channel 4       branch
+27 c Enable          choice Off On tag 19
+28 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 20
+29 t Width           0..8388607 factor 50 500 5000 50000 tag 21
+30 b Channel 5       branch
+31 c Enable          choice Off On tag 22
+32 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 23
+33 t Width           0..8388607 factor 50 500 5000 50000 tag 24
+34 b Channel 6       branch
+35 c Enable          choice Off On tag 25
+36 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 26
+37 t Width           0..8388607 factor 50 500 5000 50000 tag 27
+38 b Channel 7       branch
+39 c Enable          choice Off On tag 28
+40 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 29
+41 t Width           0..8388607 factor 50 500 5000 50000 tag 30
+42 b Channel 8       branch
+43 c Enable          choice Off On tag 36
+44 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 37
+45 t Width           0..8388607 factor 50 500 5000 50000 tag 38
+46 b Channel 9       branch
+47 c Enable          choice Off On tag 39
+48 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 40
+49 t Width           0..8388607 factor 50 500 5000 50000 tag 41
+50 b Channel 10      branch
+51 c Enable          choice Off On tag 42
+52 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 43
+53 t Width           0..8388607 factor 50 500 5000 50000 tag 44
+54 b Channel 11      branch
+55 c Enable          choice Off On tag 45
+56 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 46
+57 t Width           0..8388607 factor 50 500 5000 50000 tag 47
+58 b HP2 - Anode     branch
+59 c Enable          choice Off On tag 31
+60 t Period          0..8388607 factor 50 500 5000 50000 tag 32
+61 t Delay           -25000..8413607 factor 50 500 5000 50000 tag 33
+62 t Duration        0..8388607 factor 50 500 5000 50000 tag 34
+63 d Deadtime        0..100 step 1 tag 35
+64 a Errors          action
