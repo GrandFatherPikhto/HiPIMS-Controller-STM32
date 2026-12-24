@@ -22,5 +22,8 @@ gui = [
 hipims-gui = "gui.__main__:main"
 
 [tool.setuptools]
-packages = ["gui", "hipims"]
+packages = ["gui", "gui.icons", "hipims"]
 py-modules = []
+
+[tool.setuptools.package-data]
+"gui.icons" = ["*.svg"]

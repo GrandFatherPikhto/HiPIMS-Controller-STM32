@@ -1,0 +1,238 @@
+"""Pure geometry tests for the GUI timing strip (no Qt required)."""
+
+import unittest
+
+from hipims import protocol as p
+from hipims.timing import (
+    ZOOM_MAX,
+    ZOOM_MIN,
+    build_timeline,
+    clamp_scroll,
+    clamp_window,
+    clamp_zoom,
+    clip_segment,
+    format_us,
+    time_ticks,
+    visible_window,
+    window_for_end,
+    window_ticks,
+)
+
+
+def base_regs() -> dict[int, int]:
+    regs = {addr: 0 for addr in range(p.NUM_REGS)}
+    regs[p.REG_PERIOD] = 450000          # 10 ms full period
+    regs[p.REG_LEGA_ENABLE] = 1
+    regs[p.REG_LEGA_WIDTH] = 10000       # 200 us
+    regs[p.REG_LEGB_ENABLE] = 1
+    regs[p.REG_LEGB_DELAY] = 5000        # +100 us
+    regs[p.REG_LEGB_WIDTH] = 2000        # 40 us
+    regs[p.REG_ANODE_ENABLE] = 1
+    regs[p.REG_ANODE_PERIOD] = 100       # PWM period = 101 cycles
+    regs[p.REG_ANODE_DELAY] = 11000      # +220 us
+    regs[p.REG_ANODE_DURATION] = 5000    # 100 us
+    regs[p.ch_enable(0)] = 1
+    regs[p.ch_delay(0)] = -4000          # -80 us
+    regs[p.ch_width(0)] = 2000
+    regs[p.ch_enable(1)] = 1
+    regs[p.ch_delay(1)] = 10000          # +200 us
+    regs[p.ch_width(1)] = 250
+    regs[p.ch_enable(2)] = 0             # disabled but configured
+    regs[p.ch_delay(2)] = -12500
+    regs[p.ch_width(2)] = 500
+    return regs
+
+
+class TestTimingGeometry(unittest.TestCase):
+    def test_rows_and_segments(self):
+        tl = build_timeline(base_regs())
+        self.assertTrue(tl.valid)
+        self.assertEqual(tl.period_cycles, 500000)
+        self.assertEqual([r.key for r in tl.rows],
+                         ["hp0a", "hp0b", "anode_a", "anode_b"] +
+                         [f"ch{n}" for n in range(12)])
+        self.assertEqual([r.label for r in tl.rows[:4]],
+                         ["HP0 A", "HP0 B", "Анод A", "Анод B"])
+        rows = {r.key: r for r in tl.rows}
+        self.assertTrue(rows["hp0a"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
+                         [(25000, 35000)])
+        self.assertTrue(rows["hp0b"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["hp0b"].segments],
+                         [(30000, 32000)])
+        # Anode HP1: complementary legs with 15-cycle (300 ns) dead time.
+        self.assertTrue(rows["anode_a"].enabled)
+        self.assertEqual(rows["anode_a"].segments, ())
+        pwm_a = rows["anode_a"].pwm
+        self.assertIsNotNone(pwm_a)
+        self.assertEqual((pwm_a.start, pwm_a.end, pwm_a.period, pwm_a.high,
+                          pwm_a.offset), (36000, 41000, 101, 35, 15))
+        self.assertTrue(rows["anode_b"].enabled)
+        pwm_b = rows["anode_b"].pwm
+        self.assertIsNotNone(pwm_b)
+        self.assertEqual((pwm_b.start, pwm_b.end, pwm_b.period, pwm_b.high,
+                          pwm_b.offset), (36000, 41000, 101, 36, 65))
+        self.assertTrue(rows["ch0"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["ch0"].segments],
+                         [(21000, 23000)])
+        self.assertTrue(rows["ch1"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["ch1"].segments],
+                         [(35000, 35250)])
+        self.assertFalse(rows["ch2"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["ch2"].segments],
+                         [(12500, 13000)])
+
+    def test_clipping_and_edges(self):
+        self.assertIsNone(clip_segment(10, 20, 0, 0))
+        self.assertIsNone(clip_segment(500, 600, 0, 500))
+        seg = clip_segment(-10, 30, 0, 100)
+        self.assertEqual((seg.start, seg.end), (0, 30))
+        seg = clip_segment(50, 150, 0, 100)
+        self.assertEqual((seg.start, seg.end), (50, 100))
+
+        regs = base_regs()
+        regs[p.ch_enable(3)] = 1
+        regs[p.ch_delay(3)] = p.DELAY_MIN
+        regs[p.ch_width(3)] = 100
+        regs[p.ch_enable(4)] = 1
+        regs[p.ch_delay(4)] = p.DELAY_MAX
+        regs[p.ch_width(4)] = 100
+        regs[p.ch_enable(5)] = 1
+        regs[p.ch_delay(5)] = 0
+        regs[p.ch_width(5)] = p.WIDTH_MAX
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        self.assertEqual([(s.start, s.end) for s in rows["ch3"].segments], [(0, 100)])
+        self.assertEqual(rows["ch4"].segments, ())
+        self.assertEqual([(s.start, s.end) for s in rows["ch5"].segments],
+                         [(25000, 500000)])
+
+    def test_anode_deadtime_and_degenerate(self):
+        # Extra dead time adds to the 15-cycle floor: D = 25.
+        regs = base_regs()
+        regs[p.REG_ANODE_DEADTIME] = 10
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        pwm_a = rows["anode_a"].pwm
+        pwm_b = rows["anode_b"].pwm
+        self.assertEqual((pwm_a.high, pwm_a.offset), (25, 25))
+        self.assertEqual((pwm_b.high, pwm_b.offset), (26, 75))
+
+        # Max extra dead time (D = 115) exceeds the 50-cycle half period:
+        # leg B cannot turn on, leg A keeps its request window.
+        regs = base_regs()
+        regs[p.REG_ANODE_DEADTIME] = 100
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        pwm_a = rows["anode_a"].pwm
+        self.assertIsNotNone(pwm_a)
+        self.assertEqual((pwm_a.period, pwm_a.high, pwm_a.offset), (101, 50, 0))
+        self.assertIsNone(rows["anode_b"].pwm)
+        self.assertEqual(rows["anode_b"].segments, ())
+
+        # Very short PWM period (21 cycles) with D = 15: only leg A fires.
+        regs = base_regs()
+        regs[p.REG_ANODE_PERIOD] = 20
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        pwm_a = rows["anode_a"].pwm
+        self.assertIsNotNone(pwm_a)
+        self.assertEqual((pwm_a.period, pwm_a.high, pwm_a.offset), (21, 10, 0))
+        self.assertIsNone(rows["anode_b"].pwm)
+
+        # Period raw 0 -> 1-cycle PWM, leg B stays continuously on.
+        regs = base_regs()
+        regs[p.REG_ANODE_PERIOD] = 0
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        self.assertIsNone(rows["anode_a"].pwm)
+        self.assertEqual(rows["anode_a"].segments, ())
+        self.assertIsNone(rows["anode_b"].pwm)
+        self.assertEqual([(s.start, s.end) for s in rows["anode_b"].segments],
+                         [(36000, 41000)])
+
+    def test_leg_a_enable(self):
+        regs = base_regs()
+        regs[p.REG_LEGA_ENABLE] = 0
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        self.assertFalse(rows["hp0a"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
+                         [(25000, 35000)])
+        # A legacy draft without register 48 still shows Leg A as enabled.
+        regs.pop(p.REG_LEGA_ENABLE)
+        rows = {r.key: r for r in build_timeline(regs).rows}
+        self.assertTrue(rows["hp0a"].enabled)
+
+    def test_invalid_period(self):
+        regs = base_regs()
+        regs[p.REG_PERIOD] = -1
+        tl = build_timeline(regs)
+        self.assertFalse(tl.valid)
+        self.assertIsNone(tl.period_cycles)
+        self.assertEqual(len(tl.rows), 16)
+        self.assertTrue(all(not r.segments and r.pwm is None for r in tl.rows))
+
+    def test_ticks_and_format(self):
+        ticks = time_ticks(500000)
+        self.assertEqual(ticks[0], 0.0)
+        self.assertAlmostEqual(ticks[-1], 10000.0)
+        self.assertEqual(list(ticks), sorted(ticks))
+        self.assertGreaterEqual(len(ticks), 4)
+        self.assertEqual(format_us(1000.0), "1000")
+        self.assertEqual(format_us(2.02), "2.02")
+
+    def test_zoom_window_and_ticks(self):
+        self.assertEqual(ZOOM_MIN, 1)
+        self.assertEqual(ZOOM_MAX, 64)
+        self.assertEqual(clamp_zoom(0), 1.0)
+        self.assertEqual(clamp_zoom(1000), 64.0)
+        self.assertEqual(clamp_zoom("bad"), 1.0)
+        self.assertEqual(clamp_scroll(-1.0), 0.0)
+        self.assertEqual(clamp_scroll(2.0), 1.0)
+        self.assertEqual(clamp_scroll("bad"), 0.0)
+
+        # Zoom 1 always shows the whole period, scroll is ignored.
+        self.assertEqual(visible_window(500000, 1, 0.5), (0, 500000))
+        # 10x gives 50 000 cycles; scroll 0.5 centres the window.
+        self.assertEqual(visible_window(500000, 10, 0.5), (225000, 50000))
+        self.assertEqual(visible_window(500000, 10, 0.0), (0, 50000))
+        self.assertEqual(visible_window(500000, 10, 1.0), (450000, 50000))
+        self.assertEqual(visible_window(500000, 10, 9.0), (450000, 50000))
+        self.assertEqual(visible_window(500000, 64, 0.0)[0], 0)
+        self.assertEqual(visible_window(500000, 64, 0.0)[1], 7812)
+        self.assertEqual(visible_window(0, 10, 0.5), (0, 0))
+
+        ticks = window_ticks(250000, 50000)  # 5000..6000 us
+        self.assertEqual(ticks[0], 5000.0)
+        self.assertEqual(ticks[-1], 6000.0)
+        self.assertEqual(list(ticks), sorted(ticks))
+        self.assertGreaterEqual(len(ticks), 3)
+        tiny = window_ticks(0, 500)
+        self.assertEqual(tiny[0], 0.0)
+        self.assertAlmostEqual(tiny[-1], 10.0)
+        self.assertEqual(window_ticks(1234, 0), (1234 / 50.0,))
+
+    def test_explicit_window_and_end_time(self):
+        self.assertEqual(clamp_window(500000, -100, 999999), (0, 500000))
+        self.assertEqual(clamp_window(500000, 600000, 100000),
+                         (400000, 100000))
+        self.assertEqual(window_for_end(500000, 60000, 0, 7812),
+                         (0, 60000))
+        # End left of the current start resets the window to the beginning.
+        self.assertEqual(window_for_end(500000, 100000, 220000, 7812),
+                         (0, 100000))
+        # Too small span keeps the requested end and clamps the start.
+        self.assertEqual(window_for_end(500000, 100000, 95000, 7812),
+                         (92188, 7812))
+        self.assertEqual(window_for_end(500000, 1, 0, 7812), (0, 7812))
+        self.assertEqual(window_for_end(500000, 999999, 0, 7812),
+                         (0, 500000))
+        self.assertEqual(window_for_end(0, 100, 0, 1), (0, 0))
+
+        # A fractional zoom derived from an exact window recovers it.
+        period = 500000
+        span = 60000
+        zoom = period / float(span)
+        self.assertEqual(visible_window(period, zoom, 0.0), (0, span))
+        start = 11250
+        scroll = start / float(period - span)
+        self.assertEqual(visible_window(period, zoom, scroll), (start, span))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,364 @@
+"""Pure period-timing geometry for the GUI signal strip (no Qt imports)."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from . import protocol as p
+
+MARGIN_PRE = 25000  # 500 us at 50 MHz, leg A start
+MAX_DRAW_PULSES = 300
+ZOOM_MIN = 1
+ZOOM_MAX = 64
+ANODE_DEAD_FLOOR = 15   # 300 ns floor in anode_channel.vhd
+ANODE_DEAD_MAX = 5000   # 100 us saturation in anode_channel.vhd
+
+_PALETTE = [
+    "#4cc9f0", "#4895ef", "#4361ee", "#3a86ff", "#00b4d8", "#2ec4b6",
+    "#52b788", "#80ed99", "#9d4edd", "#b5179e", "#f72585", "#ff9e00",
+]
+
+
+@dataclass(frozen=True)
+class Segment:
+    start: int
+    end: int
+
+
+@dataclass(frozen=True)
+class PwmBurst:
+    start: int
+    end: int
+    period: int
+    high: int
+    offset: int = 0
+
+
+@dataclass(frozen=True)
+class SignalRow:
+    key: str
+    label: str
+    color: str
+    enabled: bool
+    segments: tuple[Segment, ...]
+    pwm: PwmBurst | None
+    details: str
+
+
+@dataclass(frozen=True)
+class Timeline:
+    period_cycles: int | None
+    rows: tuple[SignalRow, ...]
+    valid: bool
+
+
+def clip_segment(start: int, end: int, lo: int, hi: int) -> Segment | None:
+    if hi <= lo or end <= start:
+        return None
+    s = max(start, lo)
+    e = min(end, hi)
+    return Segment(s, e) if e > s else None
+
+
+def _nice_step(raw: float) -> float:
+    if raw <= 0:
+        return 1.0
+    exp = math.floor(math.log10(raw))
+    base = 10.0 ** exp
+    for factor in (1.0, 2.0, 5.0, 10.0):
+        if raw <= factor * base:
+            return factor * base
+    return 10.0 * base
+
+
+def clamp_zoom(zoom: float) -> float:
+    """Clamp zoom to the supported 1x..64x range; bad input falls back to 1x."""
+    try:
+        value = float(zoom)
+    except (TypeError, ValueError):
+        return float(ZOOM_MIN)
+    if not math.isfinite(value):
+        return float(ZOOM_MIN)
+    return min(float(ZOOM_MAX), max(float(ZOOM_MIN), value))
+
+
+def clamp_scroll(scroll: float) -> float:
+    try:
+        value = float(scroll)
+    except (TypeError, ValueError):
+        return 0.0
+    if not math.isfinite(value):
+        return 0.0
+    return min(1.0, max(0.0, value))
+
+
+def clamp_window(period_cycles: int, start_cycles: int,
+                 span_cycles: int) -> tuple[int, int]:
+    """Clamp an explicit visible window to [0, period_cycles]."""
+    if period_cycles <= 0:
+        return 0, 0
+    span = max(1, min(period_cycles, int(round(span_cycles))))
+    start = int(round(start_cycles))
+    start = max(0, min(period_cycles - span, start))
+    return start, span
+
+
+def visible_window(period_cycles: int, zoom: float,
+                   scroll: float) -> tuple[int, int]:
+    """Return (start, span) cycles shown by the zoomed timing strip."""
+    if period_cycles <= 0:
+        return 0, 0
+    z = clamp_zoom(zoom)
+    span = max(1, min(period_cycles, int(round(period_cycles / z))))
+    if span >= period_cycles:
+        return 0, period_cycles
+    start = int(round((period_cycles - span) * clamp_scroll(scroll)))
+    start = max(0, min(period_cycles - span, start))
+    return start, span
+
+
+def window_for_end(period_cycles: int, end_cycles: int,
+                   current_start: int, min_span: int) -> tuple[int, int]:
+    """Build a visible window with the requested right edge.
+
+    If the requested end falls left of the current start, the window is
+    reset to the beginning; otherwise the current start is kept if the
+    remaining span stays at least ``min_span``.
+    """
+    if period_cycles <= 0:
+        return 0, 0
+    min_span = max(1, min(period_cycles, int(round(min_span))))
+    end = max(min_span, min(period_cycles, int(round(end_cycles))))
+    start = int(round(current_start))
+    if end <= start:
+        start = 0
+    elif end - start < min_span:
+        start = max(0, end - min_span)
+    return clamp_window(period_cycles, start, end - start)
+
+
+def time_ticks(period_cycles: int) -> tuple[float, ...]:
+    """Nice time ruler ticks in microseconds, including 0 and the period end."""
+    period_us = period_cycles / 50.0
+    step = _nice_step(period_us / 8.0)
+    ticks = [0.0]
+    k = 1
+    while True:
+        t = k * step
+        if t >= period_us - 1e-9:
+            break
+        ticks.append(t)
+        k += 1
+    ticks.append(period_us)
+    return tuple(ticks)
+
+
+def window_ticks(start_cycles: int, span_cycles: int) -> tuple[float, ...]:
+    """Nice absolute microsecond ticks inside a zoomed visible window."""
+    if span_cycles <= 0:
+        return (start_cycles / 50.0,)
+    start_us = start_cycles / 50.0
+    end_us = (start_cycles + span_cycles) / 50.0
+    step = _nice_step((end_us - start_us) / 8.0)
+    first = math.ceil((start_us - 1e-9) / step) * step
+    ticks: list[float] = []
+    t = first
+    while t <= end_us + 1e-9:
+        if t >= start_us - 1e-9:
+            ticks.append(t)
+        t += step
+    if len(ticks) < 2:
+        ticks = [start_us, end_us]
+    return tuple(ticks)
+
+
+def format_us(value: float) -> str:
+    if abs(value - round(value)) < 1e-6:
+        return f"{int(round(value))}"
+    return f"{value:.3f}".rstrip("0").rstrip(".")
+
+
+def _safe(regs: dict[int, int], addr: int, default: int = 0) -> int:
+    value = int(regs.get(addr, default))
+    return value if p.value_valid(addr, value) else default
+
+
+def _row_skeletons() -> list[tuple[str, str, str, bool]]:
+    rows = [
+        ("hp0a", "HP0 A", "#f5b942", True),
+        ("hp0b", "HP0 B", "#e67e22", False),
+        ("anode_a", "Анод A", "#e056a0", False),
+        ("anode_b", "Анод B", "#f06fb5", False),
+    ]
+    for ch in range(p.PROBE_CHANNELS):
+        rows.append((f"ch{ch}", f"CH{ch}", _PALETTE[ch % len(_PALETTE)], False))
+    return rows
+
+
+def _simulate_anode_legs(period: int, high_a_req: int,
+                         dead: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Cycle model of anode_channel + leg_interlock for degenerate periods.
+
+    Returns ((offset_a, high_a), (offset_b, high_b)) inside one PWM period.
+    """
+    a_out = b_out = 0
+    a_cnt = b_cnt = dead
+    states: list[tuple[int, int]] = []
+    warmup = period * 4
+    for n in range(warmup + period):
+        phase = n % period
+        r_a = 1 if phase < high_a_req else 0
+        r_b = 1 - r_a
+        old_a, old_b = a_out, b_out
+        old_ac, old_bc = a_cnt, b_cnt
+        next_a = 1 if (r_a and old_b == 0 and old_bc >= dead) else 0
+        next_b = 1 if (r_b and r_a == 0 and old_a == 0 and
+                       old_ac >= dead) else 0
+        if old_a == 0:
+            if old_ac < dead:
+                old_ac += 1
+        else:
+            old_ac = 0
+        if old_b == 0:
+            if old_bc < dead:
+                old_bc += 1
+        else:
+            old_bc = 0
+        a_out, b_out = next_a, next_b
+        a_cnt, b_cnt = old_ac, old_bc
+        if n >= warmup:
+            states.append((a_out, b_out))
+
+    def extract(index: int) -> tuple[int, int]:
+        bits = [state[index] for state in states]
+        if all(bits):
+            return 0, period
+        if not any(bits):
+            return 0, 0
+        zero = bits.index(0)
+        start = (zero + 1) % period
+        while not bits[start]:
+            start = (start + 1) % period
+        length = 0
+        while length < period and bits[(start + length) % period]:
+            length += 1
+        return (0, period) if length >= period else (start, length)
+
+    return extract(0), extract(1)
+
+
+def _anode_legs(pwm_top: int, extra_dead: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Steady-state anode PWM legs with the 300 ns floor + extra dead time.
+
+    Mirrors anode_channel.vhd (50 % square wave, pwm_top + 1 cycles) and
+    leg_interlock.vhd (A priority, dead time between legs). Returns
+    ((offset_a, high_a), (offset_b, high_b)) in cycles within one period.
+    """
+    period = max(1, int(pwm_top) + 1)
+    high_a_req = max(0, int(pwm_top)) // 2
+    high_b_req = period - high_a_req
+    dead = min(ANODE_DEAD_MAX, ANODE_DEAD_FLOOR + max(0, int(extra_dead)))
+    if high_a_req <= dead or high_b_req <= dead:
+        if period <= 20000:
+            return _simulate_anode_legs(period, high_a_req, dead)
+    if high_a_req > dead:
+        a_off, a_high = dead, high_a_req - dead
+    else:
+        a_off, a_high = 0, 0
+    if high_b_req > dead:
+        b_off, b_high = high_a_req + dead, high_b_req - dead
+    else:
+        b_off, b_high = 0, 0
+    return (a_off, a_high), (b_off, b_high)
+
+
+def build_timeline(regs: dict[int, int]) -> Timeline:
+    raw_period = int(regs.get(p.REG_PERIOD, 0))
+    valid = p.value_valid(p.REG_PERIOD, raw_period)
+    skeletons = _row_skeletons()
+    if not valid:
+        rows = tuple(
+            SignalRow(key, label, color, False, (), None, "Период вне диапазона")
+            for key, label, color, _enabled in skeletons
+        )
+        return Timeline(None, rows, False)
+
+    period = raw_period + p.PERIOD_OFFSET
+    rows: list[SignalRow] = []
+
+    def add_row(key: str, label: str, color: str, enabled: bool,
+                segments: list[Segment], details: str,
+                pwm: PwmBurst | None = None) -> None:
+        rows.append(SignalRow(key, label, color, enabled, tuple(segments),
+                              pwm, details))
+
+    # HP0 A (Leg A / cathode enable; missing key from an old draft means On)
+    leg_a_enable = _safe(regs, p.REG_LEGA_ENABLE, 1) == 1
+    leg_a_width = _safe(regs, p.REG_LEGA_WIDTH)
+    seg = clip_segment(MARGIN_PRE, MARGIN_PRE + leg_a_width, 0, period)
+    add_row("hp0a", "HP0 A", "#f5b942", leg_a_enable,
+            [seg] if seg else [], f"ширина {format_us(leg_a_width / 50.0)} мкс")
+
+    # HP0 B
+    leg_b_enable = _safe(regs, p.REG_LEGB_ENABLE) == 1
+    leg_b_delay = _safe(regs, p.REG_LEGB_DELAY)
+    leg_b_width = _safe(regs, p.REG_LEGB_WIDTH)
+    seg = clip_segment(MARGIN_PRE + leg_b_delay,
+                       MARGIN_PRE + leg_b_delay + leg_b_width, 0, period)
+    add_row("hp0b", "HP0 B", "#e67e22", leg_b_enable,
+            [seg] if seg else [],
+            f"задержка {format_us(leg_b_delay / 50.0)} мкс, "
+            f"ширина {format_us(leg_b_width / 50.0)} мкс")
+
+    # Anode PWM burst: HP1 half-bridge legs A/B with dead time
+    anode_enable = _safe(regs, p.REG_ANODE_ENABLE) == 1
+    anode_delay = _safe(regs, p.REG_ANODE_DELAY)
+    anode_duration = _safe(regs, p.REG_ANODE_DURATION)
+    anode_period_raw = _safe(regs, p.REG_ANODE_PERIOD)
+    anode_extra = _safe(regs, p.REG_ANODE_DEADTIME)
+    start = MARGIN_PRE + anode_delay
+    window = clip_segment(start, start + anode_duration, 0, period)
+    pwm_period = max(1, anode_period_raw + 1)
+    dead = min(ANODE_DEAD_MAX, ANODE_DEAD_FLOOR + max(0, anode_extra))
+    (a_off, a_high), (b_off, b_high) = _anode_legs(anode_period_raw,
+                                                   anode_extra)
+    base_details = (
+        f"задержка {format_us(anode_delay / 50.0)} мкс, "
+        f"окно {format_us(anode_duration / 50.0)} мкс, "
+        f"ШИМ {format_us(pwm_period / 50.0)} мкс, "
+        f"пауза {format_us(dead / 50.0)} мкс"
+    )
+
+    def add_anode_leg(key: str, label: str, color: str, leg: str,
+                      offset: int, high: int) -> None:
+        segments: list[Segment] = []
+        pwm = None
+        detail = f"{base_details}, плечо {leg}"
+        if window is not None:
+            if high >= pwm_period:
+                segments = [window]
+            elif high > 0:
+                pwm = PwmBurst(window.start, window.end, pwm_period, high,
+                               offset)
+        else:
+            detail += ", окно вне периода"
+        if high <= 0:
+            detail += ", импульсы не формируются"
+        add_row(key, label, color, anode_enable, segments, detail, pwm)
+
+    add_anode_leg("anode_a", "Анод A", "#e056a0", "A", a_off, a_high)
+    add_anode_leg("anode_b", "Анод B", "#f06fb5", "B", b_off, b_high)
+
+    # CH0..CH11
+    for ch in range(p.PROBE_CHANNELS):
+        enabled = _safe(regs, p.ch_enable(ch)) == 1
+        delay = _safe(regs, p.ch_delay(ch))
+        width = _safe(regs, p.ch_width(ch))
+        seg = clip_segment(MARGIN_PRE + delay, MARGIN_PRE + delay + width,
+                           0, period)
+        add_row(f"ch{ch}", f"CH{ch}", _PALETTE[ch % len(_PALETTE)], enabled,
+                [seg] if seg else [],
+                f"задержка {format_us(delay / 50.0)} мкс, "
+                f"ширина {format_us(width / 50.0)} мкс")
+    return Timeline(period, tuple(rows), True)

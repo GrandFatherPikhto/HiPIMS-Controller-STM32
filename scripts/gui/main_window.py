@@ -1,119 +1,116 @@
-"""Main HiPIMS GUI window: settings, run/test buttons, errors and log."""
+"""Main HiPIMS GUI window: settings, timing strip, worker link, TOML and log."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import QSettings, QSize, Qt, QTimer
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QTableWidget,
-    QTableWidgetItem,
+    QTabWidget,
+    QToolButton,
     QToolBar,
     QVBoxLayout,
     QWidget,
 )
 
 from hipims import protocol as p
-from hipims.link import HipimsLink, LinkError, autodetect_port, list_serial_ports
-from hipims.sim import SimHipims, LoopbackLink
+from hipims.link import list_serial_ports
 
 from .errors_dialog import ErrorsDialog
+from .fields import (
+    ALL_ADDRS,
+    ALL_SPECS,
+    ANODE_FIELDS,
+    CHANNEL_HEADERS,
+    CHANNEL_SPECS,
+    GENERAL_FIELDS,
+    LEG_A_FIELDS,
+    LEG_B_FIELDS,
+)
+from .timing_strip import TimingPanel
+from .widgets import (
+    make_widget,
+    raw_to_widget,
+    set_invalid_style,
+    widget_to_raw,
+)
+from .worker import LinkWorker
 
 ICON_DIR = Path(__file__).parent / "icons"
 
-# kind: enable | us | us_period | ns_deadtime
-FIELDS: list[tuple[str, int, str]] = [
-    ("Period (HP0)", p.REG_PERIOD, "us_period"),
-    ("Leg A width", p.REG_LEGA_WIDTH, "us"),
-    ("Leg B enable", p.REG_LEGB_ENABLE, "enable"),
-    ("Leg B delay", p.REG_LEGB_DELAY, "us"),
-    ("Leg B width", p.REG_LEGB_WIDTH, "us"),
-]
-ANODE_FIELDS: list[tuple[str, int, str]] = [
-    ("Anode enable", p.REG_ANODE_ENABLE, "enable"),
-    ("Anode period", p.REG_ANODE_PERIOD, "us"),
-    ("Anode delay", p.REG_ANODE_DELAY, "us"),
-    ("Anode duration", p.REG_ANODE_DURATION, "us"),
-    ("Anode deadtime", p.REG_ANODE_DEADTIME, "ns_deadtime"),
-]
-
-DELAY_MIN_US = p.DELAY_MIN / 50.0
-DELAY_MAX_US = p.DELAY_MAX / 50.0
-WIDTH_MAX_US = p.WIDTH_MAX / 50.0
-PERIOD_MIN_US = 1000.0
-PERIOD_MAX_US = p.WIDTH_MAX / 50.0
-
-
-def make_field(kind: str):
-    if kind == "enable":
-        box = QComboBox()
-        box.addItems(["Off", "On"])
-        return box
-    spin = QDoubleSpinBox()
-    spin.setDecimals(2)
-    if kind == "us_period":
-        spin.setRange(PERIOD_MIN_US, PERIOD_MAX_US)
-    elif kind == "us":
-        spin.setRange(DELAY_MIN_US, DELAY_MAX_US)
-    elif kind == "ns_deadtime":
-        spin.setRange(0.0, 2000.0)
-        spin.setSingleStep(20.0)
-    return spin
-
-
-def raw_from_field(kind: str, widget) -> int:
-    if kind == "enable":
-        return widget.currentIndex()
-    value = widget.value()
-    if kind == "ns_deadtime":
-        return round(value / 20.0)
-    raw = round(value * 50.0)
-    if kind == "us_period":
-        raw -= p.PERIOD_OFFSET
-    return raw
-
-
-def set_field_value(kind: str, widget, raw: int) -> None:
-    if kind == "enable":
-        widget.setCurrentIndex(1 if raw == 1 else 0)
-    elif kind == "ns_deadtime":
-        widget.setValue(raw * 20.0)
-    elif kind == "us_period":
-        widget.setValue((raw + p.PERIOD_OFFSET) / 50.0)
-    else:
-        widget.setValue(raw / 50.0)
-
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, settings: QSettings | None = None, *,
+                 link_factory=None, detector=None, autoload: bool = True) -> None:
         super().__init__()
         self.setWindowTitle("HiPIMS Controller v099")
-        self.link = None
-        self.device = None
-        self.values: dict[int, int] = {}
-        self.fields: dict[int, QWidget] = {}
+        self.settings = settings or QSettings("HiPIMS", "Controller")
+
+        self.connection_state = "disconnected"
+        self.active_port: str | None = None
+        self.device_state: dict | None = None
+        self.confirmed_regs: dict[int, int] = {}
+        self.draft: dict[int, int] = {addr: 0 for addr in ALL_ADDRS}
+        self.dirty: set[int] = set()
+        self.edit_base: dict[int, int] = {}
+        self.invalid: dict[int, int] = {}
+        self.widgets: dict[int, QWidget] = {}
+        self.kinds: dict[int, str] = {}
+        self.ch_widgets: dict[int, tuple[QWidget, QWidget, QWidget]] = {}
+        self._updating = False
+        self.apply_context: dict | None = None
+        self._applying = False
+        self._last_mode: int | None = None
+
+        self.selected_mode = 1
+        self.active_mode = None
         self.errors_dialog = ErrorsDialog(self)
 
         self._build_toolbar()
         self._build_log()
         self._build_body()
+        self._init_widgets()
+        self._restore_timing_view()
+        self.timing_panel.zoomChanged.connect(self._save_timing_view)
+        self.timing_panel.scrollChanged.connect(self._save_timing_view)
+        self._set_connection_ui()
+
+        self.worker = LinkWorker(self, link_factory=link_factory, detector=detector)
+        self.worker.connected.connect(self._on_connected)
+        self.worker.connectFailed.connect(self._on_connect_failed)
+        self.worker.disconnected.connect(self._on_disconnected)
+        self.worker.linkLost.connect(self._on_link_lost)
+        self.worker.stateUpdated.connect(self._on_state_updated)
+        self.worker.regsUpdated.connect(self._on_regs_updated)
+        self.worker.applyFinished.connect(self._on_apply_finished)
+        self.worker.commandRejected.connect(self._on_command_rejected)
+        self.worker.log.connect(self._on_worker_log)
+        self.worker.start()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll_status)
         self.timer.start(500)
+        self.get_timer = QTimer(self)
+        self.get_timer.timeout.connect(self._background_get)
+        self.get_timer.start(2000)
+
+        if autoload:
+            self._autoload_last_toml()
 
     # --- UI -----------------------------------------------------------------
     def _build_toolbar(self) -> None:
@@ -134,91 +131,51 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self.refresh_ports_btn)
 
         self.connect_btn = QPushButton("Подключить")
+        self.connect_btn.setIcon(self._icon("connect"))
+        self.connect_btn.setIconSize(QSize(20, 20))
         self.connect_btn.clicked.connect(self.toggle_connect)
         toolbar.addWidget(self.connect_btn)
 
-        toolbar.addSeparator()
-
-        self.start_btn = QPushButton("Пуск")
-        self.start_btn.setIcon(self._icon("play"))
-        self.start_btn.clicked.connect(lambda: self.set_mode(1))
-        toolbar.addWidget(self.start_btn)
-
-        self.stop_btn = QPushButton("Стоп")
-        self.stop_btn.setIcon(self._icon("stop"))
-        self.stop_btn.clicked.connect(lambda: self.set_mode(0))
-        toolbar.addWidget(self.stop_btn)
-
-        self.test_btn = QPushButton("Тест")
-        self.test_btn.setIcon(self._icon("test"))
-        self.test_btn.clicked.connect(lambda: self.set_mode(2))
-        toolbar.addWidget(self.test_btn)
-
-        self.test_stop_btn = QPushButton("Тест-стоп")
-        self.test_stop_btn.setIcon(self._icon("test_stop"))
-        self.test_stop_btn.clicked.connect(lambda: self.set_mode(0))
-        toolbar.addWidget(self.test_stop_btn)
+        self.conn_label = QLabel("○ Не подключено")
+        toolbar.addWidget(self.conn_label)
 
         toolbar.addSeparator()
+
+        self.run_btn = QToolButton()
+        self.run_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.run_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.run_btn.setIconSize(QSize(20, 20))
+        self.run_menu = QMenu(self)
+        self.start_action = QAction(self._icon("play"), "Пуск", self)
+        self.test_action = QAction(self._icon("test"), "Тест", self)
+        self.start_action.triggered.connect(lambda: self._choose_mode(1))
+        self.test_action.triggered.connect(lambda: self._choose_mode(2))
+        self.run_menu.addAction(self.start_action)
+        self.run_menu.addAction(self.test_action)
+        self.run_btn.setMenu(self.run_menu)
+        self.run_btn.clicked.connect(self._run_clicked)
+        toolbar.addWidget(self.run_btn)
+        self._sync_run_button()
+
+        toolbar.addSeparator()
+        self.refresh_btn = QPushButton("Обновить")
+        self.refresh_btn.clicked.connect(self.refresh_values)
+        toolbar.addWidget(self.refresh_btn)
 
         errors_btn = QPushButton("Ошибки")
         errors_btn.clicked.connect(self.show_errors)
         toolbar.addWidget(errors_btn)
 
-        save_btn = QPushButton("Сохранить TOML")
-        save_btn.clicked.connect(self.save_toml)
-        toolbar.addWidget(save_btn)
-        load_btn = QPushButton("Загрузить TOML")
-        load_btn.clicked.connect(self.load_toml)
-        toolbar.addWidget(load_btn)
-
-    def _build_body(self) -> None:
-        central = QWidget()
-        root = QVBoxLayout(central)
-
-        hp0 = QGroupBox("HP0 · катод (J10)")
-        form0 = QFormLayout(hp0)
-        self._add_fields(form0, FIELDS)
-
-        hp1 = QGroupBox("HP1 · анод (J11)")
-        form1 = QFormLayout(hp1)
-        self._add_fields(form1, ANODE_FIELDS)
-
-        channels = QGroupBox("Каналы CH0…CH11")
-        ch_layout = QVBoxLayout(channels)
-        self.ch_table = QTableWidget(12, 3)
-        self.ch_table.setHorizontalHeaderLabels(["Enable", "Delay, µs", "Width, µs"])
-        self.ch_widgets: dict[int, tuple[QComboBox, QDoubleSpinBox, QDoubleSpinBox]] = {}
-        for ch in range(12):
-            enable = QComboBox()
-            enable.addItems(["Off", "On"])
-            delay = QDoubleSpinBox()
-            delay.setDecimals(2)
-            delay.setRange(DELAY_MIN_US, DELAY_MAX_US)
-            width = QDoubleSpinBox()
-            width.setDecimals(2)
-            width.setRange(0.0, WIDTH_MAX_US)
-            self.ch_table.setCellWidget(ch, 0, enable)
-            self.ch_table.setCellWidget(ch, 1, delay)
-            self.ch_table.setCellWidget(ch, 2, width)
-            self.ch_widgets[ch] = (enable, delay, width)
-        ch_layout.addWidget(self.ch_table)
-
-        apply_btn = QPushButton("Применить настройки")
-        apply_btn.clicked.connect(self.apply_settings)
-
-        row = QHBoxLayout()
-        row.addWidget(hp0)
-        row.addWidget(hp1)
-        root.addLayout(row)
-        root.addWidget(channels)
-        root.addWidget(apply_btn)
-
-        self.status_label = QLabel("Не подключено")
-        root.addWidget(self.status_label)
-        root.addWidget(self.log)
-
-        self.setCentralWidget(central)
+        self.save_btn = QPushButton("Сохранить TOML")
+        self.save_btn.clicked.connect(self.save_toml)
+        toolbar.addWidget(self.save_btn)
+        self.save_as_btn = QPushButton("Сохранить как…")
+        self.save_as_btn.clicked.connect(self.save_toml_as)
+        toolbar.addWidget(self.save_as_btn)
+        self.choose_toml_btn = QPushButton("Выбрать TOML…")
+        self.choose_toml_btn.clicked.connect(self.load_toml)
+        toolbar.addWidget(self.choose_toml_btn)
+        self._update_toml_tooltips()
 
     def _build_log(self) -> None:
         self.log = QPlainTextEdit()
@@ -226,11 +183,92 @@ class MainWindow(QMainWindow):
         self.log.setMaximumBlockCount(2000)
         self.log.appendPlainText("Журнал готов.")
 
-    def _add_fields(self, form: QFormLayout, specs) -> None:
-        for label, addr, kind in specs:
-            widget = make_field(kind)
-            self.fields[addr] = widget
-            form.addRow(label, widget)
+    def _build_body(self) -> None:
+        central = QWidget()
+        root = QVBoxLayout(central)
+
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("main_tabs")
+        self.tabs.setDocumentMode(True)
+
+        general = QWidget()
+        general_form = QFormLayout(general)
+        general_form.setContentsMargins(12, 12, 12, 12)
+        self._add_specs(general_form, GENERAL_FIELDS)
+        self.tabs.addTab(general, "Общие настройки")
+
+        hp0 = QWidget()
+        form0 = QFormLayout(hp0)
+        form0.setContentsMargins(12, 12, 12, 12)
+        form0.addRow(QLabel("Leg A"))
+        self._add_specs(form0, LEG_A_FIELDS)
+        form0.addRow(QLabel("Leg B"))
+        self._add_specs(form0, LEG_B_FIELDS)
+        self.tabs.addTab(hp0, "HP0 · катод (J10)")
+
+        hp1 = QWidget()
+        form1 = QFormLayout(hp1)
+        form1.setContentsMargins(12, 12, 12, 12)
+        form1.addRow(QLabel(
+            "Leg A / Leg B — комплементарная пара, общие параметры"))
+        self._add_specs(form1, ANODE_FIELDS)
+        self.tabs.addTab(hp1, "HP1 · подложка (J11)")
+
+        channels = QWidget()
+        ch_layout = QVBoxLayout(channels)
+        ch_layout.setContentsMargins(8, 8, 8, 8)
+        self.ch_table = QTableWidget(12, 3)
+        self.ch_table.setHorizontalHeaderLabels(CHANNEL_HEADERS)
+        self.ch_table.setVerticalHeaderLabels([f"CH{ch}" for ch in range(12)])
+        for ch, specs in enumerate(CHANNEL_SPECS):
+            widgets = []
+            for col, spec in enumerate(specs):
+                widget = self._make_field(spec)
+                self.ch_table.setCellWidget(ch, col, widget)
+                widgets.append(widget)
+            self.ch_widgets[ch] = tuple(widgets)
+        ch_layout.addWidget(self.ch_table)
+        self.tabs.addTab(channels, "Каналы CH0…CH11")
+
+        timing = QWidget()
+        timing_layout = QVBoxLayout(timing)
+        timing_layout.setContentsMargins(8, 8, 8, 8)
+        self.timing_panel = TimingPanel()
+        self.timing_strip = self.timing_panel.strip
+        timing_layout.addWidget(self.timing_panel)
+        timing_layout.setStretch(0, 1)
+        self.tabs.addTab(timing, "Сигналы за период")
+
+        self.apply_btn = QPushButton("Применить настройки")
+        self.apply_btn.clicked.connect(self.apply_settings)
+
+        root.addWidget(self.tabs, 1)
+        root.addWidget(self.apply_btn)
+
+        self.status_label = QLabel("Не подключено")
+        root.addWidget(self.status_label)
+        root.addWidget(self.log)
+
+        self.setCentralWidget(central)
+
+    def _add_specs(self, form: QFormLayout, specs) -> None:
+        for spec in specs:
+            widget = self._make_field(spec)
+            form.addRow(spec.label, widget)
+
+    def _make_field(self, spec):
+        widget = make_widget(spec.kind)
+        self.widgets[spec.addr] = widget
+        self.kinds[spec.addr] = spec.kind
+        if isinstance(widget, QComboBox):
+            widget.currentIndexChanged.connect(
+                lambda _i, a=spec.addr: self._on_widget_changed(a))
+            widget.activated.connect(
+                lambda _i, a=spec.addr: self._on_widget_changed(a, force=True))
+        else:
+            widget.valueChanged.connect(
+                lambda _v, a=spec.addr: self._on_widget_changed(a))
+        return widget
 
     def _icon(self, name: str) -> QIcon:
         path = ICON_DIR / f"{name}.svg"
@@ -256,206 +294,552 @@ class MainWindow(QMainWindow):
             self.port_combo.setEditText(current)
         self.log.appendPlainText("Порты: " + (", ".join(ports) if ports else "не найдены"))
 
-    # --- link ---------------------------------------------------------------
-    def toggle_connect(self) -> None:
-        if self.link is not None:
-            self._disconnect()
+    # --- widget/model helpers ------------------------------------------------
+    def _init_widgets(self) -> None:
+        for addr in ALL_ADDRS:
+            self.draft[addr] = 0
+            self._set_widget_raw(addr, 0, mark_invalid=False)
+        self._update_timing_strip()
+
+    def _widget_raw(self, addr: int) -> int:
+        return widget_to_raw(self.kinds[addr], self.widgets[addr])
+
+    def _set_widget_raw(self, addr: int, raw: int, *, mark_invalid: bool = False) -> None:
+        widget = self.widgets[addr]
+        self._updating = True
+        try:
+            raw_to_widget(self.kinds[addr], widget, raw)
+            if mark_invalid:
+                self.invalid[addr] = raw
+                set_invalid_style(widget, True, raw)
+            else:
+                self.invalid.pop(addr, None)
+                set_invalid_style(widget, False)
+        finally:
+            self._updating = False
+
+    def _on_widget_changed(self, addr: int, *, force: bool = False) -> None:
+        if self._updating:
+            return
+        raw = self._widget_raw(addr)
+        if not force and self.draft.get(addr) == raw and addr not in self.invalid:
+            return
+        if addr not in self.dirty:
+            if addr in self.confirmed_regs:
+                self.edit_base[addr] = self.confirmed_regs[addr]
+            else:
+                self.edit_base.pop(addr, None)
+        self.dirty.add(addr)
+        self.draft[addr] = raw
+        if addr in self.invalid:
+            del self.invalid[addr]
+            set_invalid_style(self.widgets[addr], False)
+        self._update_timing_strip()
+
+    def _update_timing_strip(self) -> None:
+        self.timing_panel.set_registers(dict(self.draft))
+
+    def _pending_changes(self) -> list[tuple[int, int]]:
+        pending = []
+        for addr in ALL_ADDRS:
+            raw = self.draft.get(addr, 0)
+            if raw != self.confirmed_regs.get(addr, 0):
+                pending.append((addr, raw))
+        return pending
+
+    def _apply_device_snapshot(self, regs: dict[int, int]) -> None:
+        self.confirmed_regs = {int(k): int(v) for k, v in regs.items()}
+        for addr in ALL_ADDRS:
+            raw = int(self.confirmed_regs.get(addr, 0))
+            if addr in self.dirty:
+                if addr not in self.edit_base:
+                    self.edit_base[addr] = raw
+                continue
+            self.draft[addr] = raw
+            self._set_widget_raw(addr, raw, mark_invalid=not p.value_valid(addr, raw))
+        self._update_timing_strip()
+
+    # --- connection ----------------------------------------------------------
+    def _set_connection_ui(self) -> None:
+        st = self.connection_state
+        if st == "connected":
+            self.connect_btn.setText("Отключить")
+            self.connect_btn.setIcon(self._icon("disconnect"))
+            self.connect_btn.setEnabled(True)
+            self.connect_btn.setStyleSheet("QPushButton { color: #1e7e34; font-weight: 600; }")
+            self.conn_label.setText(f"● Подключено: {self.active_port or '?'}")
+            color = "#1e7e34"
+        elif st == "connecting":
+            self.connect_btn.setText("Подключение…")
+            self.connect_btn.setIcon(self._icon("connect"))
+            self.connect_btn.setEnabled(False)
+            self.connect_btn.setStyleSheet("QPushButton { color: #9a6700; font-weight: 600; }")
+            self.conn_label.setText("◌ Подключение…")
+            color = "#9a6700"
+        elif st == "disconnecting":
+            self.connect_btn.setText("Отключение…")
+            self.connect_btn.setIcon(self._icon("disconnect"))
+            self.connect_btn.setEnabled(False)
+            self.connect_btn.setStyleSheet("QPushButton { color: #9a6700; font-weight: 600; }")
+            self.conn_label.setText("◌ Отключение…")
+            color = "#9a6700"
+        elif st == "lost":
+            self.connect_btn.setText("Подключить")
+            self.connect_btn.setIcon(self._icon("connect"))
+            self.connect_btn.setEnabled(True)
+            self.connect_btn.setStyleSheet("QPushButton { color: #c0392b; font-weight: 600; }")
+            self.conn_label.setText("● Связь потеряна")
+            color = "#c0392b"
+        elif st == "error":
+            self.connect_btn.setText("Подключить")
+            self.connect_btn.setIcon(self._icon("connect"))
+            self.connect_btn.setEnabled(True)
+            self.connect_btn.setStyleSheet("QPushButton { color: #c0392b; font-weight: 600; }")
+            self.conn_label.setText("● Ошибка подключения")
+            color = "#c0392b"
         else:
+            self.connect_btn.setText("Подключить")
+            self.connect_btn.setIcon(self._icon("connect"))
+            self.connect_btn.setEnabled(True)
+            self.connect_btn.setStyleSheet("")
+            self.conn_label.setText("○ Не подключено")
+            color = "#6e7681"
+        self.conn_label.setStyleSheet(f"color: {color}; font-weight: 600; padding: 0 6px;")
+        enabled = st == "connected"
+        self.apply_btn.setEnabled(enabled)
+        self.refresh_btn.setEnabled(enabled)
+        self.run_btn.setEnabled(enabled)
+        if not enabled:
+            self.active_mode = None
+            self._sync_run_button()
+
+    def toggle_connect(self) -> None:
+        if self.connection_state == "connected":
+            self.connection_state = "disconnecting"
+            self._set_connection_ui()
+            self.worker.request_disconnect()
+        elif self.connection_state in ("disconnected", "error", "lost"):
             self._connect()
 
     def _connect(self) -> None:
-        port = self.port_combo.currentText().strip()
-        try:
-            if port.upper() == "SIM":
-                self.device = SimHipims()
-                self.link = LoopbackLink(self.device)
-            else:
-                if port.upper() in ("", "AUTO"):
-                    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-                    try:
-                        detected = autodetect_port()
-                    finally:
-                        QApplication.restoreOverrideCursor()
-                    if detected is None:
-                        self.log.appendPlainText("Автоопределение: контроллер не найден.")
-                        QMessageBox.warning(
-                            self, "Подключение",
-                            "Контроллер HiPIMS не найден ни на одном COM-порте.")
-                        return
-                    port = detected
-                    self.port_combo.setEditText(port)
-                    self.log.appendPlainText(f"Найден порт: {port}")
-                self.device = None
-                self.link = HipimsLink(port)
-        except Exception as exc:
-            QMessageBox.critical(self, "Подключение", str(exc))
-            return
-        self.connect_btn.setText("Отключить")
-        self.log.appendPlainText(f"Подключено: {port}")
-        self.refresh_values()
+        port = self.port_combo.currentText().strip() or "AUTO"
+        self.connection_state = "connecting"
+        self._set_connection_ui()
+        self.log.appendPlainText(f"Подключение: {port}…")
+        self.worker.request_connect(port)
 
-    def _disconnect(self) -> None:
-        if self.link is not None and hasattr(self.link, "close"):
-            try:
-                self.link.close()
-            except Exception:
-                pass
-        self.link = None
-        self.device = None
-        self.connect_btn.setText("Подключить")
+    def _on_connected(self, port: str, state: dict, regs: dict) -> None:
+        self.connection_state = "connected"
+        self.active_port = port
+        self.device_state = state
+        self._apply_device_snapshot(regs)
+        self._last_mode = state.get("mode", 0)
+        self._set_connection_ui()
+        self._update_state_view(state)
+        self.log.appendPlainText(f"Подключено: {port}")
+
+    def _on_connect_failed(self, message: str) -> None:
+        self.connection_state = "error"
+        self.active_port = None
+        self.device_state = None
+        self.active_mode = None
+        self.errors_dialog.set_unknown()
+        self.status_label.setText("Ошибка подключения · состояние неизвестно")
+        self._set_connection_ui()
+        self.log.appendPlainText(f"Подключение: {message}")
+
+    def _on_disconnected(self) -> None:
+        self.connection_state = "disconnected"
+        self.active_port = None
+        self.device_state = None
+        self.active_mode = None
+        self.apply_context = None
+        self._applying = False
+        self.errors_dialog.set_unknown()
         self.status_label.setText("Не подключено")
+        self._set_connection_ui()
         self.log.appendPlainText("Отключено.")
 
+    def _on_link_lost(self, message: str) -> None:
+        self.connection_state = "lost"
+        self.active_port = None
+        self.device_state = None
+        self.active_mode = None
+        self.apply_context = None
+        self._applying = False
+        self.errors_dialog.set_unknown()
+        self.status_label.setText("Связь потеряна · состояние неизвестно")
+        self._set_connection_ui()
+        self.log.appendPlainText(f"Связь потеряна: {message}")
+
+    # --- state and GET -------------------------------------------------------
+    def poll_status(self) -> None:
+        if self.connection_state == "connected":
+            self.worker.request_status()
+
+    def _background_get(self) -> None:
+        if self.connection_state == "connected" and self.apply_context is None:
+            self.worker.request_get("background", background=True)
+
     def refresh_values(self) -> None:
-        if self.link is None:
+        if self.connection_state != "connected":
+            self.log.appendPlainText("Обновление: сначала подключитесь.")
             return
-        try:
-            state, regs = self.link.get()
-        except LinkError as exc:
-            self.log.appendPlainText(f"GET: {exc}")
+        self.log.appendPlainText("GET: запрос текущих настроек…")
+        self.worker.request_get("manual")
+
+    def _on_state_updated(self, state: dict) -> None:
+        if self.connection_state != "connected":
             return
-        self.values = dict(regs)
-        for addr, kind, _ in [(a, k, l) for l, a, k in FIELDS + ANODE_FIELDS]:
-            if addr in self.values:
-                set_field_value(kind, self.fields[addr], self.values[addr])
-        for ch in range(12):
-            enable, delay, width = self.ch_widgets[ch]
-            enable.setCurrentIndex(1 if self.values.get(p.ch_enable(ch)) == 1 else 0)
-            delay.setValue(self.values.get(p.ch_delay(ch), 0) / 50.0)
-            width.setValue(self.values.get(p.ch_width(ch), 0) / 50.0)
+        self.device_state = state
+        mode = state.get("mode", 0)
+        if self._last_mode is not None and mode != self._last_mode:
+            self.log.appendPlainText(f"Режим: {state.get('mode_name', '?')}")
+        self._last_mode = mode
+        self._update_state_view(state)
+
+    def _on_regs_updated(self, state: dict, regs: dict, context: str) -> None:
+        if self.connection_state != "connected":
+            return
+        self.device_state = state
+        self._apply_device_snapshot(regs)
+        self._update_state_view(state)
+        if context == "pre_apply":
+            self._handle_pre_apply(regs)
+        elif context == "post_apply":
+            self.apply_context = None
+        elif context == "manual":
+            self.log.appendPlainText(f"GET: получено {len(regs)} регистров.")
+
+    def _update_state_view(self, state: dict) -> None:
+        self.active_mode = state.get("mode", 0)
+        self._sync_run_button()
         self.errors_dialog.update_state(state)
-        self.status_label.setText(f"{state['mode_name']} · ready={state['ready']}")
+        flags = []
+        if not state.get("settings_ok", True):
+            flags.append("D!")
+        if state.get("fault_a") or state.get("fault_b"):
+            flags.append("FLT")
+        if state.get("tx_failures"):
+            flags.append("S!")
+        if not state.get("ready", False):
+            flags.append("!link")
+        self.status_label.setText(
+            f"{state.get('mode_name', '?')} · ready={state.get('ready')} · " +
+            (" ".join(flags) if flags else "OK")
+        )
+
+    # --- apply and mode ------------------------------------------------------
+    def _confirm_conflicts(self, conflicts: list[tuple[int, int, int, int]]) -> bool:
+        lines = [
+            f"Адрес {addr}: было {old}, на устройстве {fresh}, в черновике {want}"
+            for addr, old, fresh, want in conflicts
+        ]
+        answer = QMessageBox.question(
+            self,
+            "Конфликт настроек",
+            "Настройки изменились на устройстве:\n" + "\n".join(lines) +
+            "\n\nПерезаписать значения устройства?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def apply_settings(self) -> None:
-        if self.link is None:
-            QMessageBox.information(self, "Применить", "Сначала подключитесь.")
+        if self.connection_state != "connected":
+            self.log.appendPlainText("Применение: сначала подключитесь.")
             return
-        pending = []
-        for addr, widget in self.fields.items():
-            kind = next(k for _l, a, k in FIELDS + ANODE_FIELDS if a == addr)
-            raw = raw_from_field(kind, widget)
-            if self.values.get(addr) != raw:
-                pending.append((addr, raw))
-        for ch in range(12):
-            enable, delay, width = self.ch_widgets[ch]
-            for addr, raw in (
-                (p.ch_enable(ch), enable.currentIndex()),
-                (p.ch_delay(ch), round(delay.value() * 50.0)),
-                (p.ch_width(ch), round(width.value() * 50.0)),
-            ):
-                if self.values.get(addr) != raw:
-                    pending.append((addr, raw))
+        if self.apply_context is not None or self._applying:
+            self.log.appendPlainText("Применение уже выполняется.")
+            return
+        pending = self._pending_changes()
         if not pending:
             self.log.appendPlainText("Нет изменений для применения.")
             return
-        for addr, raw in pending:
-            try:
-                self.link.set_register(addr, raw)
-                self.values[addr] = raw
-                self.log.appendPlainText(f"SET {addr} = {raw}")
-            except (LinkError, RuntimeError) as exc:
-                self.log.appendPlainText(f"SET {addr}: {exc}")
+        self.apply_context = {
+            "stage": "checking",
+            "base": dict(self.confirmed_regs),
+            "pending": pending,
+        }
+        self.log.appendPlainText("Проверка текущих настроек (GET)…")
+        self.worker.request_get("pre_apply")
+
+    def _handle_pre_apply(self, regs: dict[int, int]) -> None:
+        ctx = self.apply_context
+        if not ctx or ctx.get("stage") != "checking":
+            return
+        base = ctx["base"]
+        pending = ctx["pending"]
+        conflicts: list[tuple[int, int, int, int]] = []
+        send: list[tuple[int, int]] = []
+        satisfied: list[int] = []
+        for addr, want in pending:
+            fresh = int(regs.get(addr, 0))
+            origin = int(self.edit_base.get(addr, base.get(addr, 0)))
+            if fresh == want:
+                satisfied.append(addr)
+            elif fresh != origin:
+                conflicts.append((addr, origin, fresh, want))
+            else:
+                send.append((addr, want))
+        for addr in satisfied:
+            self.dirty.discard(addr)
+            self.edit_base.pop(addr, None)
+        if conflicts:
+            if not self._confirm_conflicts(conflicts):
+                self.apply_context = None
+                self.log.appendPlainText(
+                    "Применение отменено: настройки на устройстве изменились.")
                 return
-        self.log.appendPlainText("Настройки применены.")
+            send.extend((addr, want) for addr, _old, _fresh, want in conflicts)
+        if not send:
+            self.apply_context = None
+            self.log.appendPlainText("Настройки уже совпадают с устройством.")
+            return
+        self._applying = True
+        batch_id = self.worker.request_apply(send)
+        ctx["stage"] = "sending"
+        ctx["batch_id"] = batch_id
+        self.log.appendPlainText(f"Применение: {len(send)} SET…")
+
+    def _on_apply_finished(self, batch_id: int, succeeded: list, error: str,
+                           cancelled: bool) -> None:
+        self._applying = False
+        ctx = self.apply_context
+        total = len(ctx.get("pending", [])) if ctx else len(succeeded)
+        for addr, _value in succeeded:
+            self.dirty.discard(addr)
+            self.edit_base.pop(addr, None)
+        if error:
+            self.log.appendPlainText(f"Применение: {error}")
+        if cancelled:
+            self.log.appendPlainText(
+                f"Применение остановлено; применено {len(succeeded)} из {total}.")
+        elif succeeded:
+            self.log.appendPlainText(f"Применено SET: {len(succeeded)}.")
+        if self.connection_state == "connected":
+            self.apply_context = {"stage": "post_apply"}
+            self.worker.request_get("post_apply")
+        else:
+            self.apply_context = None
+
+    def _on_command_rejected(self, message: str) -> None:
+        self.log.appendPlainText(f"Команда: {message}")
+
+    def _on_worker_log(self, message: str) -> None:
+        self.log.appendPlainText(message)
+
+    def _choose_mode(self, mode: int) -> None:
+        self.selected_mode = mode
+        if self.connection_state == "connected":
+            self.worker.request_mode(mode)
+            self.log.appendPlainText(f"Режим: запрос {p.MODE_NAMES.get(mode, '?')}")
+        else:
+            self.log.appendPlainText("Режим: сначала подключитесь.")
+        self._sync_run_button()
+
+    def _run_clicked(self) -> None:
+        if self.connection_state != "connected":
+            return
+        if self.active_mode in (1, 2):
+            if self.apply_context and self.apply_context.get("stage") == "checking":
+                self.apply_context = None
+                self.log.appendPlainText("Применение отменено: нажат Стоп.")
+            self.worker.request_stop()
+            self.log.appendPlainText("Стоп: запрос…")
+        else:
+            self.worker.request_mode(self.selected_mode)
+            self.log.appendPlainText(
+                f"Режим: запрос {p.MODE_NAMES.get(self.selected_mode, '?')}")
+
+    def _sync_run_button(self) -> None:
+        running = self.active_mode in (1, 2)
+        if running:
+            self.run_btn.setText("Стоп")
+            self.run_btn.setIcon(self._icon("stop"))
+            self.run_btn.setMenu(None)
+            return
+        if self.selected_mode == 2:
+            self.run_btn.setText("Тест")
+            self.run_btn.setIcon(self._icon("test"))
+        else:
+            self.run_btn.setText("Пуск")
+            self.run_btn.setIcon(self._icon("play"))
+        self.run_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.run_btn.setMenu(self.run_menu)
 
     def set_mode(self, mode: int) -> None:
-        if self.link is None:
-            QMessageBox.information(self, "Режим", "Сначала подключитесь.")
-            return
-        try:
-            state = self.link.mode(mode)
-        except (LinkError, RuntimeError) as exc:
-            self.log.appendPlainText(f"MODE {mode}: {exc}")
-            return
-        self._update_state(state)
-        self.log.appendPlainText(f"Режим: {state['mode_name']}")
-
-    def poll_status(self) -> None:
-        if self.link is None:
-            return
-        try:
-            state = self.link.status()
-        except (LinkError, RuntimeError) as exc:
-            self.log.appendPlainText(f"STATUS: {exc}")
-            return
-        self._update_state(state)
-
-    def _update_state(self, state: dict) -> None:
-        self.errors_dialog.update_state(state)
-        flags = []
-        if not state["settings_ok"]:
-            flags.append("D!")
-        if state["fault_a"] or state["fault_b"]:
-            flags.append("FLT")
-        if state["tx_failures"]:
-            flags.append("S!")
-        if not state["ready"]:
-            flags.append("!link")
-        self.status_label.setText(
-            f"{state['mode_name']} · ready={state['ready']} · " +
-            (" ".join(flags) if flags else "OK")
-        )
+        self._choose_mode(mode)
 
     def show_errors(self) -> None:
         self.errors_dialog.show()
         self.errors_dialog.raise_()
 
-    # --- TOML ---------------------------------------------------------------
-    def save_toml(self) -> None:
-        if self.link is None:
-            QMessageBox.information(self, "Сохранить", "Сначала подключитесь.")
-            return
+    # --- TOML ----------------------------------------------------------------
+    @staticmethod
+    def _read_toml_file(path: Path) -> tuple[str | None, dict[int, int]]:
+        import tomlkit
+
+        doc = tomlkit.loads(path.read_text(encoding="utf-8"))
+        for key in doc.keys():
+            if key not in ("port", "registers"):
+                raise ValueError(f"неизвестная секция [{key}]")
+        port = None
+        if "port" in doc:
+            table = doc["port"]
+            if not isinstance(table, dict):
+                raise ValueError("секция [port] должна быть таблицей")
+            for key in table.keys():
+                if key != "device":
+                    raise ValueError(f"неизвестный ключ port.{key}")
+            if "device" in table:
+                device = table["device"]
+                if not isinstance(device, str) or not device.strip():
+                    raise ValueError("port.device должна быть непустой строкой")
+                port = device.strip()
+        regs: dict[int, int] = {}
+        if "registers" in doc:
+            table = doc["registers"]
+            if not isinstance(table, dict):
+                raise ValueError("секция [registers] должна быть таблицей")
+            for key, value in table.items():
+                try:
+                    addr = int(str(key), 10)
+                except ValueError as exc:
+                    raise ValueError(f"адрес регистра {key!r} не число") from exc
+                if addr < p.REG_PERIOD or addr >= p.NUM_REGS:
+                    raise ValueError(f"адрес {addr} вне диапазона 2..48")
+                if isinstance(value, bool) or not isinstance(value, int):
+                    raise ValueError(f"регистр {addr}: ожидается целое число")
+                raw = int(value)
+                if not p.value_valid(addr, raw):
+                    raise ValueError(f"регистр {addr}: значение {raw} вне диапазона")
+                regs[addr] = raw
+        return port, regs
+
+    def load_toml_file(self, path: str | Path, *, autoload: bool = False) -> bool:
+        try:
+            port, regs = self._read_toml_file(Path(path))
+        except Exception as exc:
+            self.log.appendPlainText(f"TOML не загружен: {exc}")
+            return False
+        for addr, raw in regs.items():
+            if addr not in self.dirty and addr in self.confirmed_regs:
+                self.edit_base[addr] = self.confirmed_regs[addr]
+            self.dirty.add(addr)
+            self.draft[addr] = raw
+            self._set_widget_raw(addr, raw, mark_invalid=False)
+        if port:
+            if self.connection_state == "connected":
+                if port != self.active_port:
+                    self.log.appendPlainText(
+                        f"TOML: порт {port} не применён, активен {self.active_port}.")
+            else:
+                self.port_combo.setEditText(port)
+        self.settings.setValue("last_toml", str(path))
+        self._update_toml_tooltips()
+        self._update_timing_strip()
+        prefix = "Автозагружено" if autoload else "Загружено"
+        self.log.appendPlainText(f"{prefix}: {path} (применение — по кнопке)")
+        return True
+
+    def save_toml_file(self, path: str | Path) -> bool:
         import tomlkit
 
         doc = tomlkit.document()
         doc["port"] = {"device": self.port_combo.currentText().strip()}
-        regs = tomlkit.table()
-        for addr, raw in sorted(self.values.items()):
-            regs[str(addr)] = raw
-        doc["registers"] = regs
-
-        from PyQt6.QtWidgets import QFileDialog
-        path, _ = QFileDialog.getSaveFileName(self, "Сохранить конфигурацию", "hipims.toml", "TOML (*.toml)")
-        if not path:
-            return
-        Path(path).write_text(tomlkit.dumps(doc), encoding="utf-8")
+        table = tomlkit.table()
+        for addr in ALL_ADDRS:
+            table[str(addr)] = int(self.draft.get(addr, 0))
+        doc["registers"] = table
+        try:
+            Path(path).write_text(tomlkit.dumps(doc), encoding="utf-8")
+        except OSError as exc:
+            self.log.appendPlainText(f"TOML не сохранён: {exc}")
+            return False
+        self.settings.setValue("last_toml", str(path))
+        self._update_toml_tooltips()
         self.log.appendPlainText(f"Сохранено: {path}")
+        return True
+
+    def _last_toml_path(self) -> str:
+        return str(self.settings.value("last_toml", "") or "")
+
+    def _update_toml_tooltips(self) -> None:
+        path = self._last_toml_path()
+        if path:
+            self.save_btn.setToolTip(f"Сохранить черновик в {path}")
+        else:
+            self.save_btn.setToolTip(
+                "Сохранить черновик в TOML (первый раз — с выбором файла)")
+        self.save_as_btn.setToolTip(
+            "Выбрать новый файл TOML и сохранить черновик")
+        self.choose_toml_btn.setToolTip(
+            "Открыть другой TOML и запомнить его как текущий")
+
+    def save_toml(self) -> None:
+        path = self._last_toml_path()
+        if not path or not Path(path).is_file():
+            self.save_toml_as()
+            return
+        self.save_toml_file(path)
+
+    def save_toml_as(self) -> None:
+        initial = self._last_toml_path() or "hipims.toml"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Сохранить конфигурацию как", initial, "TOML (*.toml)")
+        if path:
+            self.save_toml_file(path)
 
     def load_toml(self) -> None:
-        from PyQt6.QtWidgets import QFileDialog
-        import tomlkit
+        initial = self._last_toml_path()
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Выбрать конфигурацию TOML", initial, "TOML (*.toml)")
+        if path:
+            self.load_toml_file(path)
 
-        path, _ = QFileDialog.getOpenFileName(self, "Загрузить конфигурацию", "", "TOML (*.toml)")
+    def _autoload_last_toml(self) -> None:
+        path = self._last_toml_path()
         if not path:
             return
-        doc = tomlkit.loads(Path(path).read_text(encoding="utf-8"))
-        port = doc.get("port", {}).get("device")
-        if port:
-            self.port_combo.setEditText(str(port))
-        regs = doc.get("registers", {})
-        for addr, widget in self.fields.items():
-            raw = regs.get(str(addr))
-            if raw is None:
-                continue
-            kind = next(k for _l, a, k in FIELDS + ANODE_FIELDS if a == addr)
-            set_field_value(kind, widget, int(raw))
-            self.values[addr] = int(raw)
-        for ch in range(12):
-            enable, delay, width = self.ch_widgets[ch]
-            for addr, widget in (
-                (p.ch_enable(ch), enable),
-                (p.ch_delay(ch), delay),
-                (p.ch_width(ch), width),
-            ):
-                raw = regs.get(str(addr))
-                if raw is None:
-                    continue
-                if addr == p.ch_enable(ch):
-                    widget.setCurrentIndex(1 if int(raw) == 1 else 0)
-                else:
-                    widget.setValue(int(raw) / 50.0)
-                self.values[addr] = int(raw)
-        self.log.appendPlainText(f"Загружено: {path} (применение — по кнопке)")
+        if not Path(path).is_file():
+            self.log.appendPlainText(f"Автозагрузка: файл не найден: {path}")
+            return
+        self.load_toml_file(path, autoload=True)
+
+    # --- UI state persistence ------------------------------------------------
+    def _restore_timing_view(self) -> None:
+        try:
+            zoom = float(self.settings.value("ui/timing_zoom", 1.0))
+        except (TypeError, ValueError):
+            zoom = 1.0
+        try:
+            scroll = float(self.settings.value("ui/timing_scroll", 0.0))
+        except (TypeError, ValueError):
+            scroll = 0.0
+        self.timing_panel.set_view(zoom, scroll, emit=False)
+        try:
+            tab = int(self.settings.value("ui/tab_index", 0))
+        except (TypeError, ValueError):
+            tab = 0
+        if 0 <= tab < self.tabs.count():
+            self.tabs.setCurrentIndex(tab)
+
+    def _save_timing_view(self, *_args) -> None:
+        self.settings.setValue("ui/timing_zoom", float(self.timing_panel.zoom()))
+        self.settings.setValue("ui/timing_scroll",
+                               float(self.timing_panel.scroll_fraction()))
+
+    # --- lifecycle -----------------------------------------------------------
+    def closeEvent(self, event) -> None:  # noqa: N802
+        self._save_timing_view()
+        self.settings.setValue("ui/tab_index", int(self.tabs.currentIndex()))
+        self.settings.sync()
+        self.timer.stop()
+        self.get_timer.stop()
+        self.worker.shutdown()
+        self.worker.wait(2000)
+        super().closeEvent(event)
 
 
 if __name__ == "__main__":

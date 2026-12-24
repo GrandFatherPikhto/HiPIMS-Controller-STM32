@@ -47,3 +47,11 @@ class ErrorsDialog(QDialog):
         self.nacks.setText(str(state.get("nack_count", 0)))
         self.reboots.setText(str(state.get("reboots", 0)))
         self.losses.setText(str(state.get("losses", 0)))
+
+    def set_unknown(self) -> None:
+        """Link is down or was never established: never show a stale OK."""
+        self.mode.setText("?")
+        self.ready.setText("нет данных")
+        for label in (self.delay_flag, self.fault_a, self.fault_b,
+                      self.spi_failures, self.nacks, self.reboots, self.losses):
+            label.setText("—")
