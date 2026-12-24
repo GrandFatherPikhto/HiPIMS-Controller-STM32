@@ -13,7 +13,8 @@ gate drivers are separate assemblies connected through the board connectors.
 The timing-critical part is implemented in an FPGA (IC1, Cyclone 10 LP 10CL006YE144), the operator
 interface and configuration storage live on an STM32F103C8 (U4). Both run their own firmware, see
 [`docs/firmware-fpga.md`](docs/firmware-fpga.md) and
-[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md).
+[`docs/firmware-stm32-menu.md`](docs/firmware-stm32-menu.md). The PC operator console (PyQt6) is
+described in [`docs/gui.md`](docs/gui.md).
 
 ## What the board does
 
@@ -252,9 +253,11 @@ with a language switcher.
 * [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — historical
   working note from the v099 FPGA bring-up (SPI v2 era): half-bridges, Test mode, period on the
   LCD. Not a current protocol reference.
+* [`docs/gui.md`](docs/gui.md) — PyQt6 operator console: installation and launch,
+  AUTO/SIM connection, tabs and fields, draft/Apply and conflicts, timing strip,
+  TOML workflow and the Errors window.
 * [`docs/uart-protocol.md`](docs/uart-protocol.md) — binary USART protocol between the PC
-  and the STM32, the Python link, simulator, background worker and the PyQt6 GUI
-  (signal timing strip, TOML, connection icons).
+  and the STM32, the Python link, simulator and background worker.
 * [`docs/simulation.md`](docs/simulation.md) — the local `simulation/` scratch area: GHDL testbench
   run, the flash-bridge experiment, and what is tracked in git.
 * [`README_ru.md`](README_ru.md) — Russian version of this file (links to the Russian `docs/*.md`).

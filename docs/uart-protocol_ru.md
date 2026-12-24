@@ -4,7 +4,8 @@
 
 Документ описывает бинарный обмен между ПК-инструментами в
 [`scripts/`](../scripts/README.md) и прошивкой STM32F103C8T6 по USART1
-(PA9 TX, PA10 RX, 115200 8N1), а также PyQt6-GUI поверх него. Через этот же
+(PA9 TX, PA10 RX, 115200 8N1). PyQt6-GUI поверх него описан отдельно в
+[`gui_ru.md`](gui_ru.md) ([English](gui.md)). Через этот же
 порт идёт отладочная консоль, теперь через то же TX-кольцо.
 
 Сторона прошивки: [`hipims_uart.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_uart.c)
@@ -138,6 +139,9 @@ MODE — ровно 1 байт, SET — ровно 5 байт; иначе про
   API, что и `HipimsLink` (`port == "SIM"`).
 
 ## 7. Архитектура и поведение GUI
+
+Руководство и описание интерфейса — в [`gui_ru.md`](gui_ru.md) ([English](gui.md));
+архитектурные детали на уровне протокола кратко ниже.
 
 * **Фоновый поток.** [`LinkWorker`](../scripts/gui/worker.py#L27) выполняет весь
   обмен по порту в `QThread` с очередью приоритетов; GUI-поток только ставит
@@ -275,4 +279,5 @@ MODE — ровно 1 байт, SET — ровно 5 байт; иначе про
   `scripts/tests/test_protocol.py`, а также таблица меню, если меню должно
   следовать за ними.
 * Поведение GUI: `scripts/gui/` и `scripts/tests/test_gui.py`; обнови
-  [ПК и USART](map/gui.md) и [`scripts/README.md`](../scripts/README.md).
+  [`gui_ru.md`](gui_ru.md)/[`gui.md`](gui.md), [ПК и USART](map/gui.md) и
+  [`scripts/README.md`](../scripts/README.md).

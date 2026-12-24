@@ -1,6 +1,7 @@
 # Инструменты HiPIMS Controller v099 (scripts)
 
-GUI и библиотека обмена с контроллером через USART. Протокол описан в
+GUI и библиотека обмена с контроллером через USART. Руководство по GUI — в
+[`docs/gui_ru.md`](../docs/gui_ru.md) ([English](../docs/gui.md)), протокол — в
 [`docs/uart-protocol_ru.md`](../docs/uart-protocol_ru.md)
 ([English](../docs/uart-protocol.md)), краткая карта — в
 [`docs/map/gui.md`](../docs/map/gui.md).

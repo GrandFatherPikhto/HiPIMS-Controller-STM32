@@ -13,7 +13,8 @@ Impulse Magnetron Sputtering) — метод физического осажде
 Таймингово-критичная часть реализована в ПЛИС (IC1, Cyclone 10 LP 10CL006YE144), интерфейс
 оператора и хранение настроек — на STM32F103C8 (U4). У каждого своя прошивка, см.
 [`docs/firmware-fpga_ru.md`](docs/firmware-fpga_ru.md) и
-[`docs/firmware-stm32-menu_ru.md`](docs/firmware-stm32-menu_ru.md).
+[`docs/firmware-stm32-menu_ru.md`](docs/firmware-stm32-menu_ru.md). ПК-пульт оператора на PyQt6
+описан в [`docs/gui_ru.md`](docs/gui_ru.md).
 
 ## Что делает плата
 
@@ -247,9 +248,11 @@ Intel рекомендует 1 кОм, если JTAG сбоит на длинн�
 * [`docs/notes/2026-12-09-v099-fpga_ru.md`](docs/notes/2026-12-09-v099-fpga_ru.md) — историческая рабочая
   заметка периода переноса ПЛИС на v099 (эпоха SPI v2): полумосты, режим Test, период на LCD.
   Не является актуальной справкой по протоколу.
+* [`docs/gui_ru.md`](docs/gui_ru.md) — PyQt6-пульт оператора: установка и запуск,
+  подключение AUTO/SIM, вкладки и поля, черновик/«Применить» и конфликты, плашка
+  сигналов, TOML и окно ошибок.
 * [`docs/uart-protocol_ru.md`](docs/uart-protocol_ru.md) — бинарный USART-протокол между ПК
-  и STM32, Python-ссылка, эмулятор, фоновый поток и PyQt6-GUI (плашка сигналов,
-  TOML, иконки подключения).
+  и STM32, Python-ссылка, эмулятор и фоновый поток.
 * [`docs/simulation_ru.md`](docs/simulation_ru.md) — рабочий каталог `simulation/`: прогон тестбенча
   в GHDL, эксперимент flash-bridge и что из этого попадает в git.
 * [`README.md`](README.md) — английская версия этого файла.

@@ -4,8 +4,9 @@ Language: **English** | [Русский](uart-protocol_ru.md)
 
 This document describes the binary exchange between the PC tools in
 [`scripts/`](../scripts/README.md) and the STM32F103C8T6 firmware over USART1
-(PA9 TX, PA10 RX, 115200 8N1), as well as the PyQt6 GUI built on top of it.
-The same port also carries the debug console, now through the same TX ring.
+(PA9 TX, PA10 RX, 115200 8N1). The PyQt6 GUI built on top of it is described
+separately in [`gui.md`](gui.md) ([Русский](gui_ru.md)). The same port also
+carries the debug console, now through the same TX ring.
 
 Firmware side: [`hipims_uart.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_uart.c)
 and [`hipims_uart.h`](../firmware/STM32F103C8T6/LCD_Menu/include/hipims_uart.h).
@@ -135,6 +136,9 @@ Status header (13 bytes): `mode u8`, `ready u8`, `settings_ok u8`,
   request API as `HipimsLink` (`port == "SIM"`).
 
 ## 7. GUI architecture and behaviour
+
+The user guide and UI layout are in [`gui.md`](gui.md) ([Русский](gui_ru.md));
+the protocol-level GUI behaviour is summarised below.
 
 * **Worker thread.** [`LinkWorker`](../scripts/gui/worker.py#L27) owns all
   serial I/O in a `QThread` with a priority queue; the GUI thread only
@@ -273,4 +277,5 @@ Status header (13 bytes): `mode u8`, `ready u8`, `settings_ok u8`,
   `scripts/tests/test_protocol.py`, plus the menu table if the menu should
   follow.
 * GUI behaviour: `scripts/gui/` and `scripts/tests/test_gui.py`; update
-  [PC and USART](map/gui.md) and [`scripts/README.md`](../scripts/README.md).
+  [`gui.md`](gui.md)/[`gui_ru.md`](gui_ru.md), [PC and USART](map/gui.md) and
+  [`scripts/README.md`](../scripts/README.md).

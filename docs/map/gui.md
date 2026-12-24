@@ -7,8 +7,9 @@
 [`scripts/gui/`](../../scripts/gui). Она управляет тем же STM32 по USART1
 (PA9/PA10, 115200 8N1), что и LCD-меню, через бинарный протокол поверх
 [`hipims_uart.c`](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_uart.c).
-Полное описание протокола и GUI — в
-[`docs/uart-protocol_ru.md`](../uart-protocol_ru.md)
+Руководство по GUI — в [`gui_ru.md`](../gui_ru.md) ([English](../gui.md)),
+полное описание протокола — в
+[`uart-protocol_ru.md`](../uart-protocol_ru.md)
 ([English](../uart-protocol.md)). Протокол не обходит правила запуска: запись
 задержки идёт через
 [`hipims_sync_precommit_check()`](../../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c#L215),
