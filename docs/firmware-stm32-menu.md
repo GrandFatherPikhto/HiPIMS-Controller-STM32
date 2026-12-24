@@ -144,9 +144,15 @@ root
   the result on both sides: 8 380 000 with a −50 step gives 8 363 607, −26 000 with +50 gives
   −25 000, and a value one step away from a bound moves by that step if it stays in range.
   Opening the item, a zero step and leaving with a long press without rotation do not change flash.
-  Values too large for the 15 columns of "value + step" (for example INT32_MIN, INT32_MAX,
-  1 073 741 824) are shown as `!OVER` (negative — `-!OVER`) with the marker in column 16; the
-  Errors screen shows `D!` in that case.
+  On every draw and background tick the menu cache is compared with `storage_get()`: if a stored
+  delay changed or was corrupted after load, the item shows the current stored value, including
+  direct navigation and an already-open screen. A draft already changed by the operator is never
+  overwritten by background polls; an untouched draft follows `storage_get()`, including when the
+  error appears during editing. If the cache is corrupted right before the first rotation (before
+  the next `draw()` or `tick()`), editing starts from the current `storage_get()` value. Confirming
+  a delay without change never writes a stale value to flash. Values too large for the 15 columns of
+  "value + step" (for example INT32_MIN, INT32_MAX, 1 073 741 824) are shown as `!OVER` (negative —
+  `-!OVER`) with the marker in column 16; the Errors screen shows `D!` in that case.
 * **Widths** — from 0 to 8 388 607 cycles.
 * **Anode Deadtime** — a separate `HIPIMS_MENU_DEADTIME` kind, 0..100 cycles (0..2000 ns), drawn in
   nanoseconds; in the FPGA this is an addition to the hard 300 ns floor, the sum saturates at
@@ -191,7 +197,7 @@ These are three independent indicators and should not be confused:
 | `R<n>` in the Errors title | `hipims_sync_reboots()` | number of detected FPGA reboots (0xFD signature: `0xA5` after an FPGA reset, `0x5B` after a watchdog expiry), counted from the first synchronisation after STM32 start; several resets between polls appear as one. The watchdog does not increment R |
 | Link loss `!` | Errors title | no confirmed synchronisation: the state check failed (no ACK, unexpected bits 5..7 or a wrong signature). The loss counter `hipims_sync_losses()` grows when the link leaves the ready state; it is not displayed and is used for redraws. FLT readings may be stale while `!` is shown |
 | SPI errors `S!` | Errors value row | failed writes (`hipims_spi_tx_failures()` ≠ 0) or an unconfirmed link. The number of rejected attempts `hipims_spi_nack_count()` is kept separately. A single NACK may be hidden by a retry and not cause a link loss |
-| Unrepresentable delay `D!` | Errors value row | at least one of the 14 delays (Leg B, CH0…CH11, anode) is outside −25 000…8 363 607. On/Test are refused, a running mode is stopped to Off, a temporary 0 is sent to the FPGA, and the stored value stays in flash until fixed in the menu |
+| Unrepresentable delay `D!` | Errors value row | at least one of the 14 delays (Leg B, CH0…CH11, anode) is outside −25 000…8 363 607. On/Test are refused, a running mode is stopped to Off, a temporary 0 is sent to the FPGA, and the stored value stays in flash until fixed in the menu. On `D!` the menu aligns the displayed delays with `storage_get()`; confirming without rotation never overwrites the stored value |
 
 ## 5. SPI master
 
@@ -226,7 +232,8 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   only when an edit is finished (long press, `hipims_menu_on_commit`), not on every encoder click.
 * Invalid values from old flash are not rewritten on load: binary enables are shown as Off and
   written as 0 only when the item is confirmed, out-of-range delays are shown as stored until they
-  are fixed (see 4.1 and 7).
+  are fixed (see 4.1 and 7). A mismatch between the menu cache and `storage_get()` for delays is
+  refreshed on screen and never writes a stale value when confirmed without rotation.
 * When the log is full (170 records), the page is erased and the current values of all 48 registers
   are written again (compaction).
 * The default period on a clean flash is 450 000 (500 000 cycles in the menu, 10 ms).
@@ -235,16 +242,26 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
 
 [`hipims_menu_glue.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_menu_glue.c):
 
-* `hipims_menu_on_commit(item, value)` (called by the menu when an edit of a register-backed item
-  finishes): takes the address from the item tag, subtracts the period offset if required, stores
-  the value in flash (`storage_set`) and queues the register for the FPGA (`hipims_sync_update`).
-  Enable is not stored: it calls `hipims_sync_select` and the actual `hipims_sync_mode()` is
-  mirrored back onto the screen, including a refusal (then Off).
+* `hipims_menu_on_commit(item, value, changed)` (called by the menu when an edit of a
+  register-backed item finishes): takes the address from the item tag, subtracts the period offset
+  if required, stores the value in flash (`storage_set`) and queues the register for the FPGA
+  (`hipims_sync_update`). `changed` is true when the operator changed the value by rotation or a
+  choice click. For a delay with `changed == false` and a stale cache compared with `storage_get()`,
+  the stale value is not written: the cache is realigned to `storage_get()`,
+  `hipims_sync_update` is called, and flash keeps the stored value. With `changed == true` the
+  clamped draft is written. Enable is not stored: it calls `hipims_sync_select` and the actual
+  `hipims_sync_mode()` is mirrored back onto the screen, including a refusal (then Off).
+* `hipims_menu_on_read_value(item, value)` is called when editing starts and before the first
+  value-changing rotation while `changed` is still false. For the 14 delays it returns
+  `storage_get()`, so a corrupted cache never becomes the starting point of an edit; other items
+  receive `value` unchanged.
 * `hipims_menu_on_action_text(title, value)` builds the Errors rows (`Errors R…`, `A:… B:…`, `S!`,
   `S!D!` or `D!`); `hipims_menu_on_action(item)` performs the manual fault reset
   (`hipims_sync_reset_fault`, SPI counters cleared only with a healthy link).
 * `hipims_menu_glue_load_from_storage()` fills the items from flash (adds 50 000 to Period) and
-  always starts with Enable = Off; `hipims_menu_glue_tick()` mirrors the mode and diagnostics.
+  always starts with Enable = Off; `hipims_menu_glue_tick()` and `hipims_menu_glue_draw()` mirror
+  the mode and diagnostics and align the 14 delays with `storage_get()` without overwriting a changed
+  draft (an untouched draft follows storage).
 * Delay validation in `hipims_sync.c` (`hipims_sync_settings_ok()`): all 14 delays (Leg B,
   CH0…CH11, anode) are checked against −25 000…8 363 607 via `storage_get`. With an invalid delay
   `hipims_sync_select()` refuses On/Test and keeps a healthy Off session; `configure()` does not
@@ -362,7 +379,12 @@ menu_sync_test.exe
 * `menu_sync_host` links the real `hipims_menu.c`, `hipims_menu_glue.c` and `hipims_sync.c`: `D!`
   appears and clears, On is refused with one and with two invalid delays, after the last fix the
   state machine stays Off and needs a manual start, and a reset from Errors with a corrupted cache
-  stops generation to Off without a new ENABLE=1.
+  stops generation to Off without a new ENABLE=1. It also checks a menu cache mismatch against
+  `storage_get()` on direct navigation and on an already-open screen, confirm without rotation not
+  writing a stale value, an error appearing during editing (untouched draft refreshed, changed draft
+  preserved), cache corruption right before the first rotation without `draw()` or `tick()`, two bad
+  delays while `D!` is already set, fixing them one by one and a manual start; the `storage_set` stub
+  counts only real data changes.
 Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions
@@ -393,15 +415,20 @@ generator, template or YAML: changing the interface means editing one file.
 * The twelve identical channels are described once by `HIPIMS_CH_ITEMS(n, prev, next)`: one code
   path for CH0…CH11, addresses come from `HIPIMS_REG_CH_ENABLE/DELAY/WIDTH(n)`, so the CH7 → CH8
   transition automatically skips the anode block 31…35.
-* State machine: current screen, mode (navigation/editing), draft values, step index, `dirty` flag
-  and two row buffers. Navigation: the top level cycles `Enable → Options → Errors`, the `Options`
-  list (`Period` … `HP2 - Anode`) does not wrap, the `Leg B`, each `Channel n` and `HP2 - Anode`
-  submenus cycle. A positive step moves forward, `−128/127` are handled without overflow, a zero step
-  changes nothing.
+* State machine: current screen, mode (navigation/editing), draft values, step index, `dirty`,
+  `update` and `edit_changed` flags, and two row buffers. Navigation: the top level cycles
+  `Enable → Options → Errors`, the `Options` list (`Period` … `HP2 - Anode`) does not wrap, the
+  `Leg B`, each `Channel n` and `HP2 - Anode` submenus cycle. A positive step moves forward, `−128/127`
+  are handled without overflow, a zero step changes nothing.
 * Editing: a short press enters the item; while editing, rotation changes the value within limits, a
   short press cycles the choice (`Off → On → Test` for Enable) or the step factor, and Deadtime has
-  no click action. A long press finishes editing and calls `hipims_menu_on_commit`; on a branch or in
-  navigation it goes to the parent. The service `root` has no screen.
+  no click action. Changing the TIME step factor alone does not count as a value change;
+  `edit_changed` stays set until editing ends, even if the operator rotates back to the starting
+  value. A long press finishes editing and calls `hipims_menu_on_commit(item, value, changed)`; on a
+  branch or in navigation it goes to the parent. The service `root` has no screen.
+* When editing starts and before the first value-changing rotation the menu asks for the current
+  value through `hipims_menu_on_read_value(item, value)`; the glue returns `storage_get()` for the
+  14 delays, so a corrupted cache never becomes the starting point of an edit.
 * Time formatting: the magnitude is computed with unsigned subtraction (INT32_MIN does not overflow),
   microseconds are `mag / 50` and nanoseconds `(mag % 50) * 20`; valid values and long step labels
   are truncated as before, while values that do not fit in the 15 columns of "value + step" are

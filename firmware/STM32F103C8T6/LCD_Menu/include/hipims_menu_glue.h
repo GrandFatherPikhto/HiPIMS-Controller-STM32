@@ -6,8 +6,10 @@
  *
  * The menu engine knows nothing about flash, SPI or the synchronisation
  * layer: it owns the screen tree, the edit state and the formatting, and
- * calls back into the three hooks declared in hipims_menu.h.
+ * calls back into the hooks declared in hipims_menu.h.
  *
+ *   hipims_menu_on_read_value   - fresh stored value when editing starts or
+ *                                 before the first rotation of an edit session
  *   hipims_menu_on_commit       - register-backed leaf finished editing
  *   hipims_menu_on_action_text  - Errors screen title/value rows
  *   hipims_menu_on_action       - Errors click: manual fault reset
@@ -19,7 +21,8 @@ void hipims_menu_glue_load_from_storage(void);
 
 /* Refresh the displayed Enable mode and the Errors screen after a status
  * poll: mirrors hipims_sync_mode() even while the operator is editing, so a
- * link change never leaves a hidden "On" in the editor. */
+ * link change never leaves a hidden "On" in the editor. Also realigns stale
+ * delay values with storage_get() unless the operator changed the draft. */
 void hipims_menu_glue_tick(void);
 
 /* Recover the LCD if it lost sync, run the menu update and, when the screen

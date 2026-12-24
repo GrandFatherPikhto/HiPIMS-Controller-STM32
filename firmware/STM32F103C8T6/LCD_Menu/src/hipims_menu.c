@@ -324,6 +324,7 @@ static struct {
     uint8_t state; /* 0 = navigation, 1 = editing */
     bool dirty;
     bool update;
+    bool edit_changed; /* operator changed the current edit draft */
     int32_t value[HIPIMS_MENU_ITEM_COUNT];  /* choice index or raw cycles */
     uint8_t factor[HIPIMS_MENU_ITEM_COUNT]; /* step index for TIME items */
     char title[HIPIMS_MENU_BUF_LEN];
@@ -435,6 +436,21 @@ static void edit_position(uint8_t item, int8_t delta)
 {
     const menu_entry_t *e = &s_menu_items[item];
     int32_t old_value = s_menu.value[item];
+
+    /* A delay stored value may have changed behind the menu RAM cache right
+     * before the first rotation, before any draw/tick could refresh it. While
+     * the draft is still untouched, start from the fresh value. */
+    if (!s_menu.edit_changed)
+    {
+        int32_t fresh = hipims_menu_on_read_value(item, old_value);
+        if (fresh != old_value)
+        {
+            old_value = fresh;
+            s_menu.value[item] = fresh;
+            s_menu.dirty = true;
+        }
+    }
+
     int32_t value = old_value;
 
     switch ((hipims_menu_kind_t)e->kind)
@@ -482,6 +498,7 @@ static void edit_position(uint8_t item, int8_t delta)
     if (value != old_value)
     {
         s_menu.value[item] = value;
+        s_menu.edit_changed = true;
         s_menu.dirty = true;
     }
 }
@@ -524,7 +541,13 @@ void hipims_menu_enter(void)
 
     if (s_menu.state == 0)
     {
+        int32_t fresh = hipims_menu_on_read_value(item, s_menu.value[item]);
+        if (fresh != s_menu.value[item])
+        {
+            s_menu.value[item] = fresh;
+        }
         s_menu.state = 1;
+        s_menu.edit_changed = false;
         s_menu.dirty = true;
         return;
     }
@@ -536,9 +559,11 @@ void hipims_menu_enter(void)
         int32_t count = (int32_t)e->choice_count;
         if (count > 0)
         {
-            int32_t idx = clamp_choice(e, s_menu.value[item]);
+            int32_t before = s_menu.value[item];
+            int32_t idx = clamp_choice(e, before);
             if (idx + 1 < count) { s_menu.value[item] = idx + 1; }
             else { s_menu.value[item] = 0; }
+            if (s_menu.value[item] != before) { s_menu.edit_changed = true; }
         }
         break;
     }
@@ -565,12 +590,14 @@ void hipims_menu_back(void)
 
     if (s_menu.state != 0)
     {
+        bool changed = s_menu.edit_changed;
         s_menu.state = 0;
+        s_menu.edit_changed = false;
         s_menu.dirty = true;
         const menu_entry_t *e = &s_menu_items[item];
         if (e->tag != HIPIMS_MENU_NO_TAG)
         {
-            hipims_menu_on_commit(item, s_menu.value[item]);
+            hipims_menu_on_commit(item, s_menu.value[item], changed);
         }
     }
     else
@@ -745,4 +772,9 @@ void hipims_menu_set_value(uint8_t item, int32_t value)
     default:
         break; /* branches and the action leaf hold no value */
     }
+}
+
+bool hipims_menu_edit_changed(uint8_t item)
+{
+    return s_menu.state != 0 && s_menu.current == item && s_menu.edit_changed;
 }

@@ -150,12 +150,26 @@ uint8_t hipims_menu_tag(uint8_t item);
 int32_t hipims_menu_get_value(uint8_t item);
 void hipims_menu_set_value(uint8_t item, int32_t value);
 
+/* True while editing this item and the operator has already changed its
+ * value in the current edit session (rotation or choice click). The flag
+ * stays set until editing ends, even if the operator rotates back to the
+ * starting value; switching the TIME step factor does not set it. */
+bool hipims_menu_edit_changed(uint8_t item);
+
 /* --- hooks implemented by the application glue (hipims_menu_glue.c) ------- */
+
+/* Called when editing starts and before the first value-changing rotation of
+ * an edit session. Returns the value the draft should start from: the glue
+ * returns storage_get() for the signed delay registers and passes value
+ * through unchanged for every other item. */
+int32_t hipims_menu_on_read_value(uint8_t item, int32_t value);
 
 /* Called once when an edit is finished (long press) for every register-backed
  * leaf. The value is the item's raw value: register cycles for time fields,
- * choice index for enables, deadtime cycles (1 LSB = 20 ns) for Deadtime. */
-void hipims_menu_on_commit(uint8_t item, int32_t value);
+ * choice index for enables, deadtime cycles (1 LSB = 20 ns) for Deadtime.
+ * changed is true when the operator changed the value during this edit
+ * session; it is false for view-and-confirm without rotation. */
+void hipims_menu_on_commit(uint8_t item, int32_t value, bool changed);
 
 /* Called when the action leaf (Errors) builds its two display rows. */
 void hipims_menu_on_action_text(char *title, char *value);

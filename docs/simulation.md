@@ -116,7 +116,12 @@ menu_sync_test.exe
   two-sided delay clamping, flash untouched without rotation and the `!OVER` / `-!OVER` rows.
 * `test/menu_sync_host.c` — the menu, the glue and the sync state machine together: `D!` appears and
   clears, On is refused with one and with two invalid delays, a manual start is needed after the
-  fix, and a reset from Errors with a corrupted cache stops to Off without a new ENABLE=1.
+  fix, and a reset from Errors with a corrupted cache stops to Off without a new ENABLE=1. It also
+  covers a menu cache mismatch against `storage_get` on direct navigation and on an already-open
+  screen, confirm without rotation not writing a stale value, an error appearing during editing
+  (untouched draft refreshed, changed draft preserved), cache corruption right before the first
+  rotation without `draw()`/`tick()`, two bad delays while `D!` is already set and a manual start;
+  the `storage_set` stub counts only real data changes.
 * No board is needed. A `PASS: ...` line means success; details are in "Verification without a
   board" of [`firmware-stm32-menu.md`](firmware-stm32-menu.md).
 

@@ -14,8 +14,37 @@
  * Menu hooks (declared in hipims_menu.h)
  * ------------------------------------------------------------------------- */
 
+/* The 14 signed delay registers checked by hipims_sync.c (Leg B, CH0..CH11,
+ * anode). The menu keeps a RAM copy of the stored values; these are aligned
+ * with storage_get() so a corrupted cache cannot show or commit a stale
+ * delay. */
+static bool is_delay_tag(uint8_t tag)
+{
+    if (tag == HIPIMS_REG_LEGB_DELAY || tag == HIPIMS_REG_ANODE_DELAY)
+    {
+        return true;
+    }
+    for (uint8_t ch = 0; ch < HIPIMS_NUM_PROBE_CH; ++ch)
+    {
+        if (tag == (uint8_t)HIPIMS_REG_CH_DELAY(ch)) { return true; }
+    }
+    return false;
+}
+
+/* An edit starts from the stored delay even if the RAM copy became stale
+ * right before the first rotation and no draw/tick refreshed it yet. */
+int32_t hipims_menu_on_read_value(uint8_t item, int32_t value)
+{
+    uint8_t tag = hipims_menu_tag(item);
+    if (tag != HIPIMS_MENU_NO_TAG && is_delay_tag(tag))
+    {
+        return storage_get(tag);
+    }
+    return value;
+}
+
 /* Each register-backed leaf commits only when the operator exits edit mode. */
-void hipims_menu_on_commit(uint8_t item, int32_t value)
+void hipims_menu_on_commit(uint8_t item, int32_t value, bool changed)
 {
     uint8_t reg_addr = hipims_menu_tag(item);
     if (reg_addr == HIPIMS_MENU_NO_TAG || reg_addr >= HIPIMS_NUM_REGS) { return; }
@@ -39,6 +68,23 @@ void hipims_menu_on_commit(uint8_t item, int32_t value)
     {
         value -= HIPIMS_PERIOD_OFFSET_CYCLES;
     }
+
+    /* Viewing a delay and confirming without rotation must not write the
+     * stale menu cache over a value that changed in storage behind it.
+     * Realign the menu and keep the stored value; only an operator change
+     * writes the draft. */
+    if (!changed && is_delay_tag(reg_addr))
+    {
+        int32_t stored = storage_get(reg_addr);
+        if (value != stored)
+        {
+            hipims_menu_set_value(item, stored);
+            hipims_menu_set_dirty();
+            hipims_sync_update(reg_addr);
+            return;
+        }
+    }
+
     storage_set(reg_addr, value);
     hipims_sync_update(reg_addr);
 }
@@ -134,11 +180,34 @@ void hipims_menu_glue_load_from_storage(void)
     }
 }
 
+/* Align the 14 delay items with storage_get() whenever the menu RAM copy is
+ * stale (e.g. corrupted cache after boot). Navigation and an already-open
+ * screen refresh immediately; an operator-modified draft is never overwritten,
+ * while an untouched draft follows storage_get(). */
+static void reconcile_delay_values(void)
+{
+    uint8_t count = hipims_menu_item_count();
+    for (uint8_t item = 0; item < count; item++)
+    {
+        uint8_t tag = hipims_menu_tag(item);
+        if (tag == HIPIMS_MENU_NO_TAG || !is_delay_tag(tag)) { continue; }
+
+        int32_t stored = storage_get(tag);
+        if (hipims_menu_get_value(item) == stored) { continue; }
+        if (hipims_menu_edit_changed(item)) { continue; }
+
+        hipims_menu_set_value(item, stored);
+        hipims_menu_set_dirty();
+    }
+}
+
 void hipims_menu_glue_tick(void)
 {
     static enable_mode_t displayed;
     static uint32_t losses, reboots;
     static uint8_t errors;
+
+    reconcile_delay_values();
 
     if (displayed != hipims_sync_mode() || losses != hipims_sync_losses())
     {
@@ -174,6 +243,8 @@ static void pad_to_lcd_row(const char *in, char out[HIPIMS_LCD_ROW_LEN + 1])
 
 void hipims_menu_glue_draw(void)
 {
+    reconcile_delay_values();
+
     if (!lcd1602_frame_ok())
     {
         if (!lcd1602_recover()) return;
