@@ -47,7 +47,12 @@ def main() -> int:
 
     from .main_window import MainWindow
 
-    app = QApplication(sys.argv)
+    # Match hipims-gui.desktop in GNOME/Wayland and the X11 WM_CLASS.
+    argv = list(sys.argv)
+    if sys.platform.startswith("linux"):
+        argv[0] = "hipims-gui"
+    app = QApplication(argv)
+    app.setDesktopFileName("hipims-gui")
     window = MainWindow()
     app.setWindowIcon(window.windowIcon())
     window.show()

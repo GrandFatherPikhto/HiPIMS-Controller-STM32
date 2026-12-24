@@ -522,7 +522,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "HiPiMS-Controller-STM32-v099.kicad_pro",
+    "filename": "HiPIMS-Controller-STM32-v1.00.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -715,18 +715,18 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "HiPiMS-Controller-STM32-v099.kicad_sch",
-        "name": "HiPiMS-Controller-STM32-v099",
+        "filename": "HiPIMS-Controller-STM32-v1.00.kicad_sch",
+        "name": "HiPIMS-Controller-STM32-v1.00",
         "uuid": "4f015a3d-e263-4455-b5bc-807bc0b3eaa6"
       }
     ],
-    "used_designators": "#FLG1-14,#FLG16-17,#PWR1-127,C1-128,D1-6,FB1-10,H1-4,IC1,J1-12,R1-51,SW1,U1-15,Y1-3",
+    "used_designators": "#FLG1-14,#FLG16-17,#PWR1-129,C1-128,D1-6,FB1-10,H1-4,IC1,J1-12,Q2-6,R1-61,SW1,U1-15,Y1-3",
     "variants": []
   },
   "sheets": [
     [
       "4f015a3d-e263-4455-b5bc-807bc0b3eaa6",
-      "HiPiMS-Controller-STM32-v099"
+      "HiPIMS-Controller-STM32-v1.00"
     ],
     [
       "f3be5608-0e48-471e-a055-ed1cc50426bd",
@@ -745,7 +745,12 @@
       "Connector"
     ]
   ],
-  "text_variables": {},
+  "text_variables": {
+    "AUTHOR": "GrandfatherPikhto",
+    "DATE": "27 Nov 2026",
+    "PRODUCT": "HiPIMSController",
+    "VERSION": "1.00"
+  },
   "tuning_profiles": {
     "meta": {
       "version": 0

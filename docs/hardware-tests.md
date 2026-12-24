@@ -5,6 +5,23 @@ Language: **English** | [Русский](hardware-tests_ru.md)
 Confirmed bench results for the v099 board and the recovery test plan. GHDL simulation and the host
 `sync_host.c` test are listed separately at the end and are not bench results.
 
+## Linux migration check (2026-12-24)
+
+The owner confirmed that the power stage was disconnected. Quartus Standard 25.1std.0
+Build 1129 compiled the current RTL for 10CL006YE144C8G. USB-Blaster `09fb:6001` was
+accessible as the normal user; `jtagconfig --debug` read ID `020F10DD`, IR and the bypass
+chain at 6 MHz TCK. Existing udev rules were sufficient.
+
+The first SOF load failed with JTAG chain access and CONF_DONE errors. After a successful
+diagnostic JTAG read, loading the same SOF again reported
+`Configuration succeeded -- 1 device(s) configured` and `Successfully performed operation(s)`.
+The cause of the initial failure is unknown. Only FPGA SRAM was programmed; U5 was unchanged.
+An EPCQ32A/ASx1 JIC was generated, but flash programming and verification were not performed
+in this session. Cold boot, On/Test recovery and output waveforms were not checked in this run.
+
+Separately from hardware, all five C host checks and both GHDL 5.0.1 (mcode) testbenches
+passed. GHDL ran from Ubuntu packages extracted into a temporary directory.
+
 ## Bench setup
 
 * Controller board v099, SPI v3 firmware pair (STM32 + FPGA), flash U5.

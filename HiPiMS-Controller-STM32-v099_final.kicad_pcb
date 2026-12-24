@@ -231,7 +231,7 @@
 		(property ki_fp_filters "MountingHole*Pad*")
 		(path "/f4095af2-975e-44dd-8d90-99bcb8253e5b")
 		(sheetname "/")
-		(sheetfile "HiPiMS-Controller-STM32-v099.kicad_sch")
+		(sheetfile "HiPIMS-Controller-STM32-v1.00.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -7647,7 +7647,7 @@
 		(property ki_fp_filters "MountingHole*Pad*")
 		(path "/ee8e45df-978b-4172-b33f-35c4cbf0cefb")
 		(sheetname "/")
-		(sheetfile "HiPiMS-Controller-STM32-v099.kicad_sch")
+		(sheetfile "HiPIMS-Controller-STM32-v1.00.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -12771,7 +12771,7 @@
 		(property ki_fp_filters "MountingHole*Pad*")
 		(path "/d946a6be-fc94-4bbb-819c-a2dfe26f6b1b")
 		(sheetname "/")
-		(sheetfile "HiPiMS-Controller-STM32-v099.kicad_sch")
+		(sheetfile "HiPIMS-Controller-STM32-v1.00.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -24720,7 +24720,7 @@
 		(property ki_fp_filters "MountingHole*Pad*")
 		(path "/9dd3ce6b-4974-4b6d-b928-626fb3d4d37d")
 		(sheetname "/")
-		(sheetfile "HiPiMS-Controller-STM32-v099.kicad_sch")
+		(sheetfile "HiPIMS-Controller-STM32-v1.00.kicad_sch")
 		(units
 			(unit
 				(name "A")

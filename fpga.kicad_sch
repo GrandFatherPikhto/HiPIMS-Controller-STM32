@@ -9286,7 +9286,7 @@
 			(uuid "868bbb47-0e5d-4d21-bb4e-bb91b61269d3")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR061")
 					(unit 1)
@@ -9399,7 +9399,7 @@
 			(uuid "c1f8ca43-f310-4967-a4cf-ff99de6f6f9a")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C70")
 					(unit 1)
@@ -9511,7 +9511,7 @@
 			(uuid "572a0af3-04e1-45c6-a07f-1f957af33852")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C86")
 					(unit 1)
@@ -9624,7 +9624,7 @@
 			(uuid "690b8519-a6fa-486e-b571-7da1213ca910")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C59")
 					(unit 1)
@@ -9737,7 +9737,7 @@
 			(uuid "9f9061bd-c616-4b50-be3d-6a3dda467241")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C68")
 					(unit 1)
@@ -9852,7 +9852,7 @@
 			(uuid "f6445193-dea5-4e6f-9bb8-6d31fdcdd22f")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C108")
 					(unit 1)
@@ -9966,7 +9966,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R22")
 					(unit 1)
@@ -10044,7 +10044,7 @@
 			(uuid "812c0053-69f4-4516-8ccb-42ee199a98dd")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR076")
 					(unit 1)
@@ -10157,7 +10157,7 @@
 			(uuid "9e72bba3-88c6-4b0d-8973-925d3d4a85d9")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C78")
 					(unit 1)
@@ -10247,7 +10247,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#FLG012")
 					(unit 1)
@@ -10325,7 +10325,7 @@
 			(uuid "170285d4-5a28-417f-a349-1062f953b46c")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR057")
 					(unit 1)
@@ -10438,7 +10438,7 @@
 			(uuid "26ba5bc6-96d2-4dce-8c74-830412dea329")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C83")
 					(unit 1)
@@ -10551,7 +10551,7 @@
 			(uuid "72a1e951-e9ed-47cc-b820-91f8fe5ed497")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C50")
 					(unit 1)
@@ -10664,7 +10664,7 @@
 			(uuid "bc0cfd53-c4f3-40af-b4ca-d6a08f3aa273")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C73")
 					(unit 1)
@@ -10780,7 +10780,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C94")
 					(unit 1)
@@ -10893,7 +10893,7 @@
 			(uuid "47d6e327-3c64-4d8d-9cf9-e9097774b3d1")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C48")
 					(unit 1)
@@ -10971,7 +10971,7 @@
 			(uuid "b932f20e-a175-46c4-915d-c01cf23b1c0b")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR067")
 					(unit 1)
@@ -11084,7 +11084,7 @@
 			(uuid "cc78191b-6560-4911-b11f-65e5b437b5e1")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C53")
 					(unit 1)
@@ -11198,7 +11198,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "FB10")
 					(unit 1)
@@ -11276,7 +11276,7 @@
 			(uuid "b0e3e0da-d9aa-4b7a-81b5-fc897bb9cd2f")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR073")
 					(unit 1)
@@ -11366,7 +11366,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR053")
 					(unit 1)
@@ -11479,7 +11479,7 @@
 			(uuid "8e2d2166-8807-4062-a907-07d0b7476678")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C66")
 					(unit 1)
@@ -12108,7 +12108,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "IC1")
 					(unit 1)
@@ -12186,7 +12186,7 @@
 			(uuid "630a6d97-56eb-4c68-a1ea-ed4e0288fc48")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR058")
 					(unit 1)
@@ -12299,7 +12299,7 @@
 			(uuid "39146b80-118a-4082-abd2-e2cacb7e0da1")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R26")
 					(unit 1)
@@ -12414,7 +12414,7 @@
 			(uuid "346b863d-53eb-4668-80a7-0742885ec696")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C109")
 					(unit 1)
@@ -12492,7 +12492,7 @@
 			(uuid "174b9eed-8832-4914-b3a5-b373526d4ea4")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR059")
 					(unit 1)
@@ -12607,7 +12607,7 @@
 			(uuid "db11ef3a-8813-4b7e-8ddd-dac08a2f68a7")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C114")
 					(unit 1)
@@ -12723,7 +12723,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C103")
 					(unit 1)
@@ -12801,7 +12801,7 @@
 			(uuid "8a726456-d97c-4f27-83cc-5728e1eb76af")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#FLG014")
 					(unit 1)
@@ -12891,7 +12891,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR055")
 					(unit 1)
@@ -13006,7 +13006,7 @@
 			(uuid "55cb5ec9-48aa-4ee9-878c-d16ba46ddd11")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C111")
 					(unit 1)
@@ -13122,7 +13122,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C45")
 					(unit 1)
@@ -13235,7 +13235,7 @@
 			(uuid "b0037a53-37d3-4ee0-9d10-f915ca630a61")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C105")
 					(unit 1)
@@ -13348,7 +13348,7 @@
 			(uuid "16b97755-45ee-4736-a4b3-ee7635f4c945")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C57")
 					(unit 1)
@@ -13461,7 +13461,7 @@
 			(uuid "abe018df-899c-4620-8745-e9c655fd5282")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C84")
 					(unit 1)
@@ -13574,7 +13574,7 @@
 			(uuid "5304f3e5-ba45-4284-9ad6-f0573f7c81e7")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C97")
 					(unit 1)
@@ -13690,7 +13690,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C95")
 					(unit 1)
@@ -13823,7 +13823,7 @@
 			(uuid "8db3afe0-ed5e-423e-82b2-ac26ff1b78cb")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "U5")
 					(unit 1)
@@ -13937,7 +13937,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R21")
 					(unit 1)
@@ -14027,7 +14027,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR054")
 					(unit 1)
@@ -14143,7 +14143,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C62")
 					(unit 1)
@@ -14259,7 +14259,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C100")
 					(unit 1)
@@ -14372,7 +14372,7 @@
 			(uuid "3d9b45cd-e8c1-441e-ac43-0a6997e02493")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C99")
 					(unit 1)
@@ -14487,7 +14487,7 @@
 			(uuid "8d3ad89f-2b99-48fe-90f1-0074f7326f91")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R17")
 					(unit 1)
@@ -14600,7 +14600,7 @@
 			(uuid "7032ff33-76de-4998-8455-f51abfb9c35e")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C51")
 					(unit 1)
@@ -14714,7 +14714,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R25")
 					(unit 1)
@@ -14827,7 +14827,7 @@
 			(uuid "365199fe-9f10-4db3-9baf-c771c475a52e")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C90")
 					(unit 1)
@@ -14964,7 +14964,7 @@
 			(uuid "a6310c10-fcdc-4a14-85a3-a7cf499cea56")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "J7")
 					(unit 1)
@@ -15054,7 +15054,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR064")
 					(unit 1)
@@ -15132,7 +15132,7 @@
 			(uuid "7537fba8-869c-4621-ac54-d5de065afa84")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR072")
 					(unit 1)
@@ -15245,7 +15245,7 @@
 			(uuid "0fa54a49-0c7d-4d85-a549-d331b890afcb")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C89")
 					(unit 1)
@@ -15361,7 +15361,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C102")
 					(unit 1)
@@ -15474,7 +15474,7 @@
 			(uuid "3dbcb70f-5fe4-440b-8b2c-79dc0f7dba0b")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C106")
 					(unit 1)
@@ -15587,7 +15587,7 @@
 			(uuid "796367cc-0579-4a53-80eb-0c816d930f62")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C104")
 					(unit 1)
@@ -15700,7 +15700,7 @@
 			(uuid "9e7747bd-9e63-4525-b3b2-94d9346cfa91")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C56")
 					(unit 1)
@@ -15813,7 +15813,7 @@
 			(uuid "bdefa727-d7f0-41ab-b38d-67b6a30142db")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C81")
 					(unit 1)
@@ -15929,7 +15929,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C101")
 					(unit 1)
@@ -16043,7 +16043,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R15")
 					(unit 1)
@@ -16133,7 +16133,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#FLG010")
 					(unit 1)
@@ -16246,7 +16246,7 @@
 			(uuid "c5eedf4e-3058-49fd-8f5d-cf790d6f44cd")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C58")
 					(unit 1)
@@ -16360,7 +16360,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R24")
 					(unit 1)
@@ -16438,7 +16438,7 @@
 			(uuid "d554cd78-344e-4e18-ad9b-df770c56005b")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR075")
 					(unit 1)
@@ -16552,7 +16552,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R23")
 					(unit 1)
@@ -16630,7 +16630,7 @@
 			(uuid "4f614d55-4138-4405-a023-af5cb6e3ee01")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR071")
 					(unit 1)
@@ -16743,7 +16743,7 @@
 			(uuid "149c3858-fbb0-4394-80de-c2dd179768b4")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C98")
 					(unit 1)
@@ -16856,7 +16856,7 @@
 			(uuid "6b7393a9-da78-43c2-8cd7-defdef29300b")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C107")
 					(unit 1)
@@ -16969,7 +16969,7 @@
 			(uuid "79b30648-6dab-4db7-8cbb-f021e448d2a2")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C67")
 					(unit 1)
@@ -17082,7 +17082,7 @@
 			(uuid "bddc642f-48f0-4a24-94a8-4ebeb63bb287")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C76")
 					(unit 1)
@@ -17195,7 +17195,7 @@
 			(uuid "c2f3babd-ebd1-4918-b0db-d5bbec4ec048")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C55")
 					(unit 1)
@@ -17308,7 +17308,7 @@
 			(uuid "e25fb769-3506-468f-b969-065c5d6327c1")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R27")
 					(unit 1)
@@ -17386,7 +17386,7 @@
 			(uuid "52eeec5c-5835-4ff1-ab13-535b230a1e9c")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR062")
 					(unit 1)
@@ -17499,7 +17499,7 @@
 			(uuid "c2889051-70b3-4dc1-905c-d4adcceaa04d")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C64")
 					(unit 1)
@@ -17577,7 +17577,7 @@
 			(uuid "bc05b389-3143-4283-91ac-b8d5979183b2")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR060")
 					(unit 1)
@@ -17693,7 +17693,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C61")
 					(unit 1)
@@ -17808,7 +17808,7 @@
 			(uuid "956c45d9-6df6-4afb-a22e-a08fa40192c7")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C115")
 					(unit 1)
@@ -17898,7 +17898,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#FLG011")
 					(unit 1)
@@ -18011,7 +18011,7 @@
 			(uuid "047ffff7-5298-4a88-bc1d-30828fad055f")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C71")
 					(unit 1)
@@ -18101,7 +18101,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR066")
 					(unit 1)
@@ -18217,7 +18217,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C47")
 					(unit 1)
@@ -18333,7 +18333,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C92")
 					(unit 1)
@@ -18448,7 +18448,7 @@
 			(uuid "f90e4030-b656-433b-8f17-0ac08b970757")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C112")
 					(unit 1)
@@ -18560,7 +18560,7 @@
 			(uuid "ded7e261-6b25-4623-b395-bedc2787c8ab")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C85")
 					(unit 1)
@@ -18650,7 +18650,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR056")
 					(unit 1)
@@ -18763,7 +18763,7 @@
 			(uuid "c0771557-b8d4-40d6-8f25-6f1108965a5f")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C91")
 					(unit 1)
@@ -18876,7 +18876,7 @@
 			(uuid "6f3c5d8f-3edb-41d6-b4d8-60ef1d77faa9")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C74")
 					(unit 1)
@@ -18989,7 +18989,7 @@
 			(uuid "0db617ce-8bf6-4fc3-a239-84e9f45c8ed2")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C75")
 					(unit 1)
@@ -19102,7 +19102,7 @@
 			(uuid "534a439c-ffb4-435b-8f87-3ab0ed5e9fb9")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C88")
 					(unit 1)
@@ -19192,7 +19192,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR069")
 					(unit 1)
@@ -19305,7 +19305,7 @@
 			(uuid "038007c0-2014-4ede-b7b9-af884f126646")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C79")
 					(unit 1)
@@ -19421,7 +19421,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C46")
 					(unit 1)
@@ -19499,7 +19499,7 @@
 			(uuid "5eb9393d-b0b1-4b6d-a5c8-963d4024800f")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#FLG013")
 					(unit 1)
@@ -19612,7 +19612,7 @@
 			(uuid "03ee827b-c497-497c-ab95-4903763987df")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C77")
 					(unit 1)
@@ -19725,7 +19725,7 @@
 			(uuid "d7d73f99-704e-4b0b-998e-410860f3a5ab")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C49")
 					(unit 1)
@@ -19838,7 +19838,7 @@
 			(uuid "0458285f-91d7-4aba-bd5c-1e4c273ad61c")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C87")
 					(unit 1)
@@ -19952,7 +19952,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "FB9")
 					(unit 1)
@@ -20042,7 +20042,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR063")
 					(unit 1)
@@ -20156,7 +20156,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "FB8")
 					(unit 1)
@@ -20269,7 +20269,7 @@
 			(uuid "d3a1abcb-6940-4761-956f-76d2a9cffce1")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R19")
 					(unit 1)
@@ -20382,7 +20382,7 @@
 			(uuid "ba25465c-c0db-4fb1-aeb1-56aa109b1f14")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C72")
 					(unit 1)
@@ -20498,7 +20498,7 @@
 			(uuid "1d44f327-d1a9-4ae6-b956-a80d138f5421")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R18")
 					(unit 1)
@@ -20614,7 +20614,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C60")
 					(unit 1)
@@ -20704,7 +20704,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#FLG09")
 					(unit 1)
@@ -20819,7 +20819,7 @@
 			(uuid "b4d2e6d5-f1b3-4699-b764-eabf3d89945e")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C113")
 					(unit 1)
@@ -20897,7 +20897,7 @@
 			(uuid "4e448f5b-33bc-4106-8814-2160e18561c6")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR070")
 					(unit 1)
@@ -21010,7 +21010,7 @@
 			(uuid "b1dcb0a3-5fd2-48de-90e0-d2a390a9a292")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C82")
 					(unit 1)
@@ -21123,7 +21123,7 @@
 			(uuid "7365ba75-6901-41cd-8d46-b437fe202b92")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C54")
 					(unit 1)
@@ -21239,7 +21239,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C93")
 					(unit 1)
@@ -21317,7 +21317,7 @@
 			(uuid "ff47daa6-5a29-4dc2-ba7c-2ba0dee4401a")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR074")
 					(unit 1)
@@ -21430,7 +21430,7 @@
 			(uuid "20a01da8-0a67-42ea-91f7-2d7e698ecd30")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C96")
 					(unit 1)
@@ -21549,7 +21549,7 @@
 			(uuid "ae8c8bfd-9dbd-4c13-9e88-40ec2b5f1e7c")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "Y3")
 					(unit 1)
@@ -21663,7 +21663,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "FB7")
 					(unit 1)
@@ -21778,7 +21778,7 @@
 			(uuid "909dbaec-5ee8-40ea-88c8-e6bb011e9465")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R16")
 					(unit 1)
@@ -21891,7 +21891,7 @@
 			(uuid "00a84e94-f086-42cc-b23d-2b162e3f5a1e")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C69")
 					(unit 1)
@@ -22006,7 +22006,7 @@
 			(uuid "9730397f-9ad0-4e06-a3c0-514a2fe7329e")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C110")
 					(unit 1)
@@ -22119,7 +22119,7 @@
 			(uuid "80aab299-ff55-4a27-8654-8780f4c35326")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C52")
 					(unit 1)
@@ -22209,7 +22209,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR065")
 					(unit 1)
@@ -22325,7 +22325,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C44")
 					(unit 1)
@@ -22439,7 +22439,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "R20")
 					(unit 1)
@@ -22552,7 +22552,7 @@
 			(uuid "06c6e7e1-304e-454e-af45-d2ffdd0d7616")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C65")
 					(unit 1)
@@ -22630,7 +22630,7 @@
 			(uuid "6ad05148-016c-4607-9f5b-c209c0bc5f85")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "#PWR068")
 					(unit 1)
@@ -22743,7 +22743,7 @@
 			(uuid "10a11bea-0274-42a3-9af7-85402c8119a9")
 		)
 		(instances
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C80")
 					(unit 1)
@@ -22859,7 +22859,7 @@
 					(unit 1)
 				)
 			)
-			(project "HiPiMS-Controller-STM32-v099"
+			(project "HiPIMS-Controller-STM32-v1.00"
 				(path "/4f015a3d-e263-4455-b5bc-807bc0b3eaa6/6eec4580-86cc-4e6b-9585-21eb982de4cd"
 					(reference "C63")
 					(unit 1)
