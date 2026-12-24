@@ -11,6 +11,7 @@ from hipims.timing import (
     clamp_window,
     clamp_zoom,
     clip_segment,
+    cycles_at_pixel,
     format_us,
     time_ticks,
     visible_window,
@@ -232,6 +233,21 @@ class TestTimingGeometry(unittest.TestCase):
         start = 11250
         scroll = start / float(period - span)
         self.assertEqual(visible_window(period, zoom, scroll), (start, span))
+
+    def test_cursor_pixel_mapping(self):
+        # Full period window across a 704-pixel plot (x=84..788).
+        self.assertEqual(cycles_at_pixel(84, 84, 788, 0, 500000), 0)
+        self.assertEqual(cycles_at_pixel(436, 84, 788, 0, 500000), 250000)
+        self.assertEqual(cycles_at_pixel(788, 84, 788, 0, 500000), 500000)
+        # Outside the plot and degenerate windows produce no cursor.
+        self.assertIsNone(cycles_at_pixel(83, 84, 788, 0, 500000))
+        self.assertIsNone(cycles_at_pixel(789, 84, 788, 0, 500000))
+        self.assertIsNone(cycles_at_pixel(100, 84, 84, 0, 500000))
+        self.assertIsNone(cycles_at_pixel(100, 84, 788, 0, 0))
+        # Zoomed/scrolled window: absolute cycles, not relative to its left edge.
+        self.assertEqual(cycles_at_pixel(436, 84, 788, 22500, 5000), 25000)
+        self.assertEqual(cycles_at_pixel(84, 84, 788, 22500, 5000), 22500)
+        self.assertEqual(cycles_at_pixel(788, 84, 788, 22500, 5000), 27500)
 
 
 if __name__ == "__main__":

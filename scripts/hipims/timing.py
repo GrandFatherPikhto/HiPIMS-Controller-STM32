@@ -362,3 +362,20 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
                 f"задержка {format_us(delay / 50.0)} мкс, "
                 f"ширина {format_us(width / 50.0)} мкс")
     return Timeline(period, tuple(rows), True)
+
+
+def cycles_at_pixel(x: float, x_left: float, x_right: float,
+                    start_cycles: int, span_cycles: int) -> int | None:
+    """Map a plot x coordinate to an absolute cycle in the visible window.
+
+    Returns None outside the plot or for a degenerate window, and clamps
+    coordinates within half a pixel of the plot edges.
+    """
+    span = int(span_cycles)
+    if span <= 0 or x_right <= x_left:
+        return None
+    if x < x_left - 0.5 or x > x_right + 0.5:
+        return None
+    fraction = (float(x) - float(x_left)) / float(x_right - x_left)
+    fraction = min(1.0, max(0.0, fraction))
+    return int(start_cycles) + int(round(fraction * span))

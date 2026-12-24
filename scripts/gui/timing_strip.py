@@ -27,6 +27,7 @@ from hipims.timing import (
     clamp_window,
     clamp_zoom,
     clip_segment,
+    cycles_at_pixel,
     format_us,
     time_ticks,
     visible_window,
@@ -59,6 +60,7 @@ class TimingStrip(QWidget):
         self.timeline: Timeline = build_timeline({})
         self.zoom = 1.0
         self.scroll_fraction = 0.0
+        self.cursor_x: float | None = None
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(800, TOP + ROWS * ROW_H + 8)
@@ -68,6 +70,15 @@ class TimingStrip(QWidget):
         count = max(1, row_count)
         available = max(float(count * ROW_H), self.height() - TOP - 8.0)
         return float(TOP), available / count
+
+    def _plot_bounds(self, row_count: int | None = None
+                     ) -> tuple[float, float, float, float]:
+        """Return plot x0, x1, top and bottom in widget coordinates."""
+        rows = len(self.timeline.rows) if row_count is None else row_count
+        x0 = float(LEFT_W + 6)
+        x1 = max(x0 + 20.0, float(self.width() - RIGHT))
+        top, _row_h = self._row_metrics(rows)
+        return x0, x1, top, top + rows * _row_h
 
     def set_registers(self, regs: dict[int, int]) -> None:
         self.timeline = build_timeline(dict(regs))
@@ -90,15 +101,48 @@ class TimingStrip(QWidget):
         return visible_window(timeline.period_cycles, self.zoom,
                               self.scroll_fraction)
 
+    def cursor_cycles(self) -> int | None:
+        if self.cursor_x is None:
+            return None
+        start_cycles, span_cycles = self.view_window()
+        if span_cycles <= 0:
+            return None
+        x0, x1, _top, _bottom = self._plot_bounds()
+        return cycles_at_pixel(self.cursor_x, x0, x1, start_cycles,
+                               span_cycles)
+
+    def cursor_us(self) -> float | None:
+        cycles = self.cursor_cycles()
+        return None if cycles is None else cycles / 50.0
+
+    def _update_cursor(self, x: float, y: float) -> None:
+        new_x: float | None = None
+        if self.timeline.valid and self.timeline.period_cycles:
+            x0, x1, _top, bottom = self._plot_bounds()
+            if x0 <= x <= x1 and 0.0 <= y <= bottom:
+                new_x = min(max(x, x0), x1)
+        if new_x != self.cursor_x:
+            self.cursor_x = new_x
+            self.update()
+
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         rows = self.timeline.rows
         top, row_h = self._row_metrics(len(rows))
-        idx = int((event.position().y() - top) // row_h)
+        pos = event.position()
+        idx = int((pos.y() - top) // row_h)
         if 0 <= idx < len(rows):
             self.setToolTip(f"{rows[idx].label}: {rows[idx].details}")
         else:
             self.setToolTip("")
+        self._update_cursor(pos.x(), pos.y())
         super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self.setToolTip("")
+        if self.cursor_x is not None:
+            self.cursor_x = None
+            self.update()
+        super().leaveEvent(event)
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         painter = QPainter(self)
@@ -109,10 +153,8 @@ class TimingStrip(QWidget):
 
         timeline = self.timeline
         rows = timeline.rows
-        x0 = LEFT_W + 6
-        x1 = max(x0 + 20, self.width() - RIGHT)
-        top, row_h = self._row_metrics(len(rows))
-        bottom = top + len(rows) * row_h
+        x0, x1, top, bottom = self._plot_bounds(len(rows))
+        _top, row_h = self._row_metrics(len(rows))
         pad = max(2.0, row_h * 0.25)
 
         painter.setFont(QFont("Segoe UI", 8))
@@ -270,6 +312,25 @@ class TimingStrip(QWidget):
                                  seg.start >= start_cycles,
                                  seg.end <= window_end))
                 draw_wave(runs)
+
+        if self.cursor_x is not None:
+            cycles = cycles_at_pixel(self.cursor_x, x0, x1, start_cycles,
+                                     span_cycles)
+            if cycles is not None:
+                cx = self.cursor_x
+                painter.setPen(QPen(QColor(230, 237, 243, 210), 1.0))
+                painter.drawLine(QLineF(cx, top - 4.0, cx, bottom))
+                label = f"{format_us(cycles / 50.0)} мкс"
+                metrics = painter.fontMetrics()
+                badge_w = metrics.horizontalAdvance(label) + 12.0
+                badge_x = max(x0, min(x1 - badge_w, cx - badge_w / 2.0))
+                badge = QRectF(badge_x, 2.0, badge_w, 16.0)
+                painter.setPen(QPen(QColor("#79c0ff"), 1.0))
+                painter.setBrush(QColor("#1f6feb"))
+                painter.drawRoundedRect(badge, 4.0, 4.0)
+                painter.setPen(QPen(QColor("#ffffff")))
+                painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, label)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
 
 
 class TimingPanel(QWidget):

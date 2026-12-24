@@ -13,8 +13,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 qt = None
 try:
     from PyQt6 import QtWidgets  # noqa: F401
-    from PyQt6.QtCore import QSettings
-    from PyQt6.QtGui import QImage, QPainter
+    from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt
+    from PyQt6.QtGui import QImage, QMouseEvent, QPainter
     from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QSizePolicy
     qt = True
 except ImportError:
@@ -621,6 +621,96 @@ class TestGuiSim(unittest.TestCase):
         painter.end()
         self.assertFalse(image.isNull())
         self.assertNotEqual(image.constBits(), None)
+
+    def test_timing_cursor_follows_mouse_and_readout(self):
+        window = self.make_window(autoload=False)
+        strip = window.timing_strip
+        panel = window.timing_panel
+        window.widgets[p.REG_PERIOD].setValue(1000.0)  # 1 ms -> 50 000 cycles
+        window.widgets[p.REG_LEGA_WIDTH].setValue(20.0)
+        self.app.processEvents()
+        strip.resize(800, strip.minimumHeight())
+        self.assertEqual(strip._plot_bounds()[:2], (84.0, 788.0))
+
+        def move(x, y):
+            event = QMouseEvent(
+                QEvent.Type.MouseMove, QPointF(x, y), QPointF(x, y),
+                Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier)
+            strip.mouseMoveEvent(event)
+
+        def move_fraction(fx, fy):
+            x0, x1, top, bottom = strip._plot_bounds()
+            move(x0 + fx * (x1 - x0), top + fy * (bottom - top))
+
+        # Full period: the cursor maps its pixel x to absolute microseconds.
+        move_fraction(0.5, 0.5)
+        self.assertAlmostEqual(strip.cursor_cycles(), 25000, delta=20)
+        self.assertAlmostEqual(strip.cursor_us(), 500.0, delta=0.3)
+        move_fraction(0.0, 0.0)
+        self.assertEqual(strip.cursor_cycles(), 0)
+        self.assertEqual(strip.cursor_us(), 0.0)
+        move_fraction(1.0, 1.0)
+        self.assertEqual(strip.cursor_cycles(), 50000)
+        self.assertEqual(strip.cursor_us(), 1000.0)
+
+        # Hovering inside the plot adds the cursor line and time badge.
+        x0, x1, _top, _bottom = strip._plot_bounds()
+        strip.cursor_x = (x0 + x1) / 2.0
+        with_cursor = QImage(800, strip.height(),
+                             QImage.Format.Format_ARGB32)
+        with_cursor.fill(0)
+        painter = QPainter(with_cursor)
+        strip.render(painter)
+        painter.end()
+        strip.cursor_x = None
+        without_cursor = QImage(800, strip.height(),
+                                QImage.Format.Format_ARGB32)
+        without_cursor.fill(0)
+        painter = QPainter(without_cursor)
+        strip.render(painter)
+        painter.end()
+        self.assertNotEqual(with_cursor, without_cursor)
+
+        # Zoomed and scrolled window: time stays absolute in the period.
+        panel.zoom_slider.setValue(10)
+        self.app.processEvents()
+        self.assertEqual(strip.view_window(), (22500, 5000))
+        move_fraction(0.5, 0.5)
+        self.assertAlmostEqual(strip.cursor_cycles(), 25000, delta=10)
+        self.assertAlmostEqual(strip.cursor_us(), 500.0, delta=0.2)
+        move_fraction(0.0, 0.0)
+        self.assertEqual(strip.cursor_cycles(), 22500)
+        move_fraction(1.0, 1.0)
+        self.assertEqual(strip.cursor_cycles(), 27500)
+
+        # The label column and leaving the widget clear the cursor.
+        x0, _x1, top, bottom = strip._plot_bounds()
+        move(x0 - 5.0, (top + bottom) / 2.0)
+        self.assertIsNone(strip.cursor_cycles())
+        move_fraction(0.5, 0.5)
+        self.assertIsNotNone(strip.cursor_cycles())
+        strip.leaveEvent(QEvent(QEvent.Type.Leave))
+        self.assertIsNone(strip.cursor_cycles())
+        self.assertIsNone(strip.cursor_us())
+
+        # Reset restores the full period; the right edge maps to the period end.
+        panel.reset_btn.click()
+        self.app.processEvents()
+        self.assertEqual(strip.view_window(), (0, 50000))
+        move_fraction(1.0, 1.0)
+        self.assertEqual(strip.cursor_cycles(), 50000)
+
+        # An invalid period never paints a cursor.
+        strip.set_registers({p.REG_PERIOD: -1})
+        move_fraction(0.5, 0.5)
+        self.assertIsNone(strip.cursor_cycles())
+        image = QImage(800, strip.height(), QImage.Format.Format_ARGB32)
+        image.fill(0)
+        painter = QPainter(image)
+        strip.render(painter)
+        painter.end()
+        self.assertFalse(image.isNull())
 
     def test_timing_strip_vertical_stretch(self):
         window = self.make_window(autoload=False)
