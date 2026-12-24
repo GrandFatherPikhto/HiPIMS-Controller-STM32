@@ -27,7 +27,7 @@ void debug_init(void)
     init.DataWidth          = LL_USART_DATAWIDTH_8B;
     init.StopBits           = LL_USART_STOPBITS_1;
     init.Parity             = LL_USART_PARITY_NONE;
-    init.TransferDirection  = LL_USART_DIRECTION_TX;
+    init.TransferDirection  = LL_USART_DIRECTION_TX_RX;
     init.HardwareFlowControl = LL_USART_HWCONTROL_NONE;
     init.OverSampling       = LL_USART_OVERSAMPLING_16;
     LL_USART_Init(DEBUG_USART, &init);

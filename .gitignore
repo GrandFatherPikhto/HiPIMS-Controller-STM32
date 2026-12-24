@@ -71,6 +71,7 @@ fp-info-cache
 
 .gitignore
 !/.gitignore
+!/scripts/.gitignore
 
 techdocs/
 out/

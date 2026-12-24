@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hipims-controller-tools"
+version = "0.1.0"
+description = "UART GUI and configuration tools for the HiPIMS Controller v099 STM32"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pyserial>=3.5,<4",
+    "tomlkit>=0.13,<1",
+]
+
+[project.optional-dependencies]
+gui = [
+    "PyQt6>=6.6,<7",
+]
+
+[project.scripts]
+hipims-gui = "gui.__main__:main"
+
+[tool.setuptools]
+packages = ["gui", "hipims"]
+py-modules = []

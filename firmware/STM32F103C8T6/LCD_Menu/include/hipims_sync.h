@@ -11,6 +11,11 @@ void hipims_sync_poll(void);
 void hipims_sync_select(enable_mode_t requested);
 void hipims_sync_update(uint8_t addr);
 void hipims_sync_reset_fault(void);
+/* Validate the currently stored delays and stop to Off if any is invalid,
+ * WITHOUT reconfiguring or polling (so a pending Test is not restored). Call
+ * before a delay draft overwrites its stored value, so a corrupted value still
+ * stops an active On/Test instead of being masked by the operator's fix. */
+void hipims_sync_precommit_check(void);
 enable_mode_t hipims_sync_mode(void);
 bool hipims_sync_ready(void);
 /* True when every stored delay (Leg B, CH0..CH11, anode) fits the FPGA's

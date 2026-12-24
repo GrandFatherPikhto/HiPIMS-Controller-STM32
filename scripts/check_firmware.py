@@ -24,18 +24,20 @@ def rtl_files():
 def host_checks(work):
     menu_sources = [MCU / "src/hipims_menu.c", MCU / "src/hipims_menu_glue.c"]
     tests = {
-        "sync_host": ([MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"], [[]]),
+        "sync_host": ([MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"], [[]], []),
         "menu_host": ([MCU / "test/menu_host.c", *menu_sources],
                       [[MCU / "test/menu_host.golden"],
-                       ["--fields", MCU / "test/menu_host.fields"]]),
+                       ["--fields", MCU / "test/menu_host.fields"]], []),
         "menu_sync_host": ([MCU / "test/menu_sync_host.c", *menu_sources,
-                            MCU / "src/hipims_sync.c"], [[]]),
+                            MCU / "src/hipims_sync.c"], [[]], []),
+        "uart_host": ([MCU / "test/uart_host.c", MCU / "src/hipims_uart.c"],
+                      [[]], ["-DHIPIMS_UART_HOST"]),
     }
-    for name, (sources, runs) in tests.items():
+    for name, (sources, runs, defines) in tests.items():
         print("Host", name, flush=True)
         exe = work / (name + (".exe" if os.name == "nt" else ""))
         subprocess.run([os.getenv("CC", "cc"), "-std=gnu11", "-I", MCU / "include",
-                        *sources, "-o", exe], cwd=work, check=True)
+                        *defines, *sources, "-o", exe], cwd=work, check=True)
         for extra in runs:
             subprocess.run([exe, *extra], cwd=work, check=True, timeout=30)
 

@@ -249,8 +249,10 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   choice click. For a delay with `changed == false` and a stale cache compared with `storage_get()`,
   the stale value is not written: the cache is realigned to `storage_get()`,
   `hipims_sync_update` is called, and flash keeps the stored value. With `changed == true` the
-  clamped draft is written. Enable is not stored: it calls `hipims_sync_select` and the actual
-  `hipims_sync_mode()` is mirrored back onto the screen, including a refusal (then Off).
+  clamped draft is written; before replacing a delay `hipims_sync_precommit_check()` validates and
+  stops the OLD stored settings first, so a corrupted value is not erased before the check. Enable
+  is not stored: it calls `hipims_sync_select` and the actual `hipims_sync_mode()` is mirrored back
+  onto the screen, including a refusal (then Off).
 * `hipims_menu_on_read_value(item, value)` is called when editing starts and before the first
   value-changing rotation while `changed` is still false. For the 14 delays it returns
   `storage_get()`, so a corrupted cache never becomes the starting point of an edit; other items
@@ -384,7 +386,10 @@ menu_sync_test.exe
   writing a stale value, an error appearing during editing (untouched draft refreshed, changed draft
   preserved), cache corruption right before the first rotation without `draw()` or `tick()`, two bad
   delays while `D!` is already set, fixing them one by one and a manual start; the `storage_set` stub
-  counts only real data changes.
+  counts only real data changes. It also checks a changed delay confirmed after cache corruption
+  before the next poll, in both event orders for On and Test, RUN_ACTIVE and the 0x20/0xA0/0xE0 bits,
+  the start count, the written draft, no invalid value on SPI, no automatic Test return, and a healthy
+  delay edit that keeps On running.
 Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions

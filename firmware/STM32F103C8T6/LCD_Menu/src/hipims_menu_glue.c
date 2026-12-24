@@ -85,6 +85,14 @@ void hipims_menu_on_commit(uint8_t item, int32_t value, bool changed)
         }
     }
 
+    /* Before replacing a delay register, validate the OLD stored settings: a
+     * corrupted delay must still stop an active On/Test (and cancel a pending
+     * Test) even though the operator's confirmed draft would overwrite it. */
+    if (is_delay_tag(reg_addr))
+    {
+        hipims_sync_precommit_check();
+    }
+
     storage_set(reg_addr, value);
     hipims_sync_update(reg_addr);
 }

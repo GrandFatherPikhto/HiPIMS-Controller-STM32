@@ -91,6 +91,7 @@ bool hipims_sync_settings_ok(void) { return g_settings_ok; }
 uint32_t hipims_sync_losses(void) { return g_losses; }
 uint32_t hipims_sync_reboots(void) { return g_reboots; }
 void hipims_sync_reset_fault(void) { journal("rst"); }
+void hipims_sync_precommit_check(void) {} /* no-op; the real stop is covered in menu_sync_host */
 
 /* --- fake fault flags and SPI counters ----------------------------------- */
 static bool g_fault_a;

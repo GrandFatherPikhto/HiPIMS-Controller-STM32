@@ -12,6 +12,7 @@
 #include "hipims_spi.h"
 #include "hipims_sync.h"
 #include "hipims_storage.h"
+#include "hipims_uart.h"
 
 /* HSE 8MHz crystal x9 PLL -> 72MHz SYSCLK/HCLK, APB1=36MHz, APB2=72MHz. */
 static void SystemClock_Config(void)
@@ -41,6 +42,7 @@ int main(void)
 {
     SystemClock_Config();
     debug_init();
+    hipims_uart_init();
     debug_str("HIPIMS boot\r\n");
     hipims_spi_init();
     lcd1602_init();
@@ -77,6 +79,7 @@ int main(void)
         hipims_menu_glue_draw();
         hipims_fault_tick();
         hipims_menu_glue_tick();
+        hipims_uart_tick();
         LL_mDelay(10);
     }
 }

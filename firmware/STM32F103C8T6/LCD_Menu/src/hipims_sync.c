@@ -212,6 +212,12 @@ void hipims_sync_reset_fault(void)
         !check_state(expected(ENABLE_ON))) lost();
 }
 
+void hipims_sync_precommit_check(void)
+{
+    (void)check_delays();
+    stop_invalid_settings();
+}
+
 enable_mode_t hipims_sync_mode(void) { return mode; }
 bool hipims_sync_ready(void) { return ready; }
 bool hipims_sync_settings_ok(void) { return settings_ok; }

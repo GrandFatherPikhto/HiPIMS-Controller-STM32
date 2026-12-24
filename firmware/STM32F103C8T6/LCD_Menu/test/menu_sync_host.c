@@ -406,6 +406,86 @@ static void cache_divergence_flow(void)
     assert(!hipims_sync_settings_ok() && hipims_sync_mode() == ENABLE_OFF && spi_starts == 2);
 }
 
+/* A delay corrupted behind an open edit draft, committed before the periodic
+ * FPGA poll. The menu must validate the OLD stored settings before replacing
+ * them, so an active On/Test still stops instead of being masked by the fix. */
+static void delay_before_confirm_case(enable_mode_t target, bool poll_first)
+{
+    memset(flash, 0, sizeof flash);
+    flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    flash[HIPIMS_REG_ANODE_DELAY] = 200;
+    spi_reset();
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+    hipims_sync_select(target);
+    assert(hipims_sync_mode() == target && spi_starts == 1);
+    assert((hipims_spi_last_status() & 0xE0) == (target == ENABLE_ON ? 0xA0 : 0xE0));
+
+    enable_to_anode_delay();
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_ANODE_DELAY) == 200);
+    hipims_menu_enter();
+    hipims_menu_position(+1);
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_ANODE_DELAY) == 250);
+
+    unsigned changes = storage_changes;
+    flash[HIPIMS_REG_ANODE_DELAY] = 8380000; /* corrupt the stored delay */
+
+    if (poll_first)
+    {
+        hipims_sync_poll();
+        assert(hipims_sync_mode() == ENABLE_OFF && hipims_sync_ready());
+        assert((hipims_spi_last_status() & 0xE0) == 0x20);
+    }
+    else
+    {
+        hipims_menu_glue_draw();
+        hipims_menu_glue_tick();
+    }
+
+    hipims_menu_back(); /* confirm the 250 draft */
+    assert(flash[HIPIMS_REG_ANODE_DELAY] == 250);
+    assert(storage_changes == changes + 1);
+    assert(spi_starts == 1);
+    assert(hipims_sync_mode() == ENABLE_OFF);
+
+    hipims_sync_poll();
+    assert(hipims_sync_mode() == ENABLE_OFF && hipims_sync_ready());
+    assert((hipims_spi_last_status() & 0xE0) == 0x20);
+    assert(spi_starts == 1);
+    assert(hipims_sync_settings_ok());
+}
+
+/* Editing a valid delay while On must not stop the healthy session. */
+static void delay_before_confirm_healthy(void)
+{
+    memset(flash, 0, sizeof flash);
+    flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    flash[HIPIMS_REG_ANODE_DELAY] = 200;
+    spi_reset();
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_ON && spi_starts == 1);
+
+    enable_to_anode_delay();
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_ANODE_DELAY) == 200);
+    hipims_menu_enter();
+    hipims_menu_position(+1);
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_ANODE_DELAY) == 250);
+
+    unsigned changes = storage_changes;
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_ANODE_DELAY] == 250);
+    assert(storage_changes == changes + 1);
+    assert(hipims_sync_mode() == ENABLE_ON && hipims_sync_ready());
+    assert((hipims_spi_last_status() & 0xE0) == 0xA0);
+    assert(spi_starts == 1);
+}
+
 int main(void)
 {
     memset(flash, 0, sizeof flash);
@@ -541,6 +621,14 @@ int main(void)
 
     cache_divergence_flow();
 
-    puts("PASS: menu + sync integration, D! appears/clears, manual restart, reset guard, cache reconcile");
+    /* Delayed confirmation after a corrupted stored delay: both orderings for
+     * On and Test, plus a healthy delay edit that must not stop On. */
+    delay_before_confirm_case(ENABLE_ON, true);
+    delay_before_confirm_case(ENABLE_ON, false);
+    delay_before_confirm_case(ENABLE_TEST, true);
+    delay_before_confirm_case(ENABLE_TEST, false);
+    delay_before_confirm_healthy();
+
+    puts("PASS: menu + sync integration, D! appears/clears, manual restart, reset guard, cache reconcile, delay-before-confirm");
     return 0;
 }
