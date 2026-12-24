@@ -50,6 +50,7 @@ architecture rtl of Generator is
     signal hp1_a_reset_n, hp1_b_reset_n : std_logic;
     signal period        : time_t;
     signal leg_a_width   : time_t;
+    signal leg_a_enable  : std_logic;
     signal leg_b_enable  : std_logic;
     signal leg_b_delay   : delay_t;
     signal leg_b_width   : time_t;
@@ -127,6 +128,7 @@ begin
 
     period       <= to_unsigned(regs(REG_PERIOD), TIME_WIDTH);
     leg_a_width  <= to_unsigned(regs(REG_LEGA_WIDTH), TIME_WIDTH);
+    leg_a_enable <= '1' when regs(REG_LEGA_ENABLE) = 1 else '0';
     leg_b_enable <= '1' when regs(REG_LEGB_ENABLE) = 1 else '0';
     leg_b_delay  <= to_signed(regs(REG_LEGB_DELAY), TIME_WIDTH + 1);
     leg_b_width  <= to_unsigned(regs(REG_LEGB_WIDTH), TIME_WIDTH);
@@ -153,6 +155,7 @@ begin
             test_mode       => test_active,
             period          => period,
             leg_a_width     => leg_a_width,
+            leg_a_enable    => leg_a_enable,
             leg_b_enable    => leg_b_enable,
             leg_b_delay     => leg_b_delay,
             leg_b_width     => leg_b_width,

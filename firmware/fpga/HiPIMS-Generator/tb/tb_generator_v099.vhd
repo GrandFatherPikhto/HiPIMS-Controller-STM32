@@ -139,9 +139,9 @@ begin
             write_reg(addr, 0, x"01");
         end loop;
         write_reg(2, 0, x"01");
-        write_reg(47, 0, x"00", true);
+        write_reg(REG_LEGA_ENABLE, 0, x"00", true);
         write_reg(REG_ENABLE, 1, x"01");
-        write_reg(47, 0, x"01");
+        write_reg(REG_LEGA_ENABLE, 0, x"01");
         write_reg(REG_STATUS, 0, x"21");
         assert hp0_reset_n = '0' and hp1_b_reset_n = '0' severity failure;
         write_reg(REG_TEST, 0);
@@ -149,6 +149,7 @@ begin
         write_reg(REG_STATUS, 0, x"21");
         write_reg(2, 10000);
         write_reg(3, 2000);
+        write_reg(REG_LEGA_ENABLE, 1);
         write_reg(4, 1);
         write_reg(5, 1000);
         write_reg(6, 4000);
@@ -250,6 +251,16 @@ begin
         assert ch(11) = '1' and now - edge_time = 1 ms
             report "Minimum full period must be exactly 1ms" severity failure;
 
+        -- Leg A Off: HP0 A stays low while Test/CH11 keeps running.
+        write_reg(REG_LEGA_ENABLE, 0, x"ED");
+        wait until rising_edge(ch(11)) for 2 ms;
+        assert ch(11) = '1' report "CH11 stopped with Leg A Off" severity failure;
+        for i in 1 to 60000 loop
+            wait until falling_edge(clk);
+            assert hp0_a = '0'
+                report "Leg A Off must keep HP0 A low" severity failure;
+        end loop;
+
         -- Last good poll extends the deadline. Damaged polls do not.
         write_reg(REG_STATUS, 0, x"ED");
         wait for 12 ms;
@@ -270,6 +281,7 @@ begin
             write_reg(addr, 0, x"01");
         end loop;
         write_reg(REG_LEGA_WIDTH, 10000);
+        write_reg(REG_LEGA_ENABLE, 1);
         write_reg(REG_TEST, 0);
         write_reg(REG_STATUS, 0, x"21");
         write_reg(REG_ENABLE, 1);

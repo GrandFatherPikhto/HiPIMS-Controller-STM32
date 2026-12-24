@@ -38,7 +38,10 @@ package spi_regs_pkg is
     constant REG_ANODE_DEADTIME : integer := REG_ANODE_ENABLE + 4;                 -- 35
 
     constant REG_EXTRA_CH_BASE : integer := REG_ANODE_DEADTIME + 1; -- CH8..CH11
-    constant NUM_REGS : integer := REG_EXTRA_CH_BASE + (NUM_PROBE_CHANNELS - 8) * 3;
+    -- Leg A (cathode) master enable (2026-12-24), appended after the CH block
+    -- so the existing addresses 2..47 keep their meaning.
+    constant REG_LEGA_ENABLE : integer := REG_EXTRA_CH_BASE + (NUM_PROBE_CHANNELS - 8) * 3; -- 48
+    constant NUM_REGS : integer := REG_LEGA_ENABLE + 1; -- 49
 
     function probe_reg_base (channel : natural) return natural;
 

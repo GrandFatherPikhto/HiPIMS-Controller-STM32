@@ -23,7 +23,8 @@ entity pulse_generator is
 
         period        : in  time_t;    -- clock cycles; caller keeps <= MAX_PERIOD_CYCLES
 
-        leg_a_width   : in  time_t;    -- leg A (currently used) starts at time 0 (= MARGIN_PRE)
+        leg_a_width   : in  time_t;    -- leg A (cathode) starts at time 0 (= MARGIN_PRE)
+        leg_a_enable  : in  std_logic; -- leg A (cathode) master on/off; Off = run without cathode
         leg_b_enable  : in  std_logic; -- leg B (currently unused) master on/off
         leg_b_delay   : in  delay_t;   -- relative to leg A start, may be negative
         leg_b_width   : in  time_t;
@@ -96,7 +97,7 @@ begin
         port map (
             clk        => clk,
             rst_n      => rst_n,
-            enable     => effective_enable,
+            enable     => effective_enable and leg_a_enable,
             time_cnt   => time_cnt,
             start_time => to_unsigned(MARGIN_PRE_CYCLES, TIME_WIDTH),
             width      => leg_a_width,
@@ -121,7 +122,7 @@ begin
         port map (
             clk       => clk,
             rst_n     => rst_n,
-            leg_a_req => leg_a_req and effective_enable,
+            leg_a_req => leg_a_req and effective_enable and leg_a_enable,
             leg_b_req => leg_b_req and effective_enable,
             leg_a_out => leg_a_out,
             leg_b_out => leg_b_out
