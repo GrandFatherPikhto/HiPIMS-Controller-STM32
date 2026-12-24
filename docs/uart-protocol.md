@@ -173,10 +173,10 @@ the protocol-level GUI behaviour is summarised below.
 * **Snapshot, draft and Apply.** The confirmed device snapshot is separate from
   the form draft; only fields whose draft differs from the snapshot are sent.
   Apply first requests a fresh `GET`
-  ([`_handle_pre_apply()`](../scripts/gui/main_window.py#L567)), compares it
+  ([`_handle_pre_apply()`](../scripts/gui/main_window.py#L580)), compares it
   with the value at the moment editing started and asks for confirmation on a
-  conflict ([`_confirm_conflicts()`](../scripts/gui/main_window.py#L533)). On
-  completion ([`_on_apply_finished()`](../scripts/gui/main_window.py#L605))
+  conflict ([`_confirm_conflicts()`](../scripts/gui/main_window.py#L536)). On
+  completion ([`_on_apply_finished()`](../scripts/gui/main_window.py#L608))
   the succeeded fields are cleared from the dirty set and a follow-up `GET`
   refreshes the snapshot. Periodic `GET` runs every 2 s and never overwrites
   fields the operator has changed.
@@ -193,61 +193,68 @@ the protocol-level GUI behaviour is summarised below.
   is not sent until the operator explicitly changes it.
 * **TOML.** `[port] device = "COM…"` and `[registers]` with `addr = raw` entries
   for addresses 2..48. The file is fully validated before the form is touched
-  ([`_read_toml_file()`](../scripts/gui/main_window.py#L680)); loading fills
+  ([`_read_toml_file()`](../scripts/gui/main_window.py#L683)); loading fills
   the draft (and the port combo only while disconnected) without applying
-  anything ([`load_toml_file()`](../scripts/gui/main_window.py#L720)). Saving
+  anything ([`load_toml_file()`](../scripts/gui/main_window.py#L723)). Saving
   works offline and stores all 47 draft values
-  ([`save_toml_file()`](../scripts/gui/main_window.py#L746)). «Сохранить TOML»
+  ([`save_toml_file()`](../scripts/gui/main_window.py#L749)). «Сохранить TOML»
   writes to the current file without a dialog (the dialog opens only when the
   file is still absent or has disappeared)
-  ([`save_toml()`](../scripts/gui/main_window.py#L780)); «Сохранить как…»
-  selects a new file ([`save_toml_as()`](../scripts/gui/main_window.py#L787))
+  ([`save_toml()`](../scripts/gui/main_window.py#L783)); «Сохранить как…»
+  selects a new file ([`save_toml_as()`](../scripts/gui/main_window.py#L790))
   and «Выбрать TOML…» opens and loads another file
-  ([`load_toml()`](../scripts/gui/main_window.py#L794)). The path of the last
+  ([`load_toml()`](../scripts/gui/main_window.py#L797)). The path of the last
   loaded/saved file is kept in `QSettings` and reloaded on start
-  ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L801)).
-* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L53) draws
+  ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L804)).
+* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L62) draws
   the visible part of the period left-to-right like a logic analyser, with a
   µs ruler on top and rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B` and
-  `CH0…CH11`. The strip stretches vertically with the window: row height and the
-  logic level swing are recomputed from the available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L69)). Each signal is drawn
-  as a continuous logic trace: the low level
+  `CH0…CH11`; only enabled signals are drawn, and with none enabled the strip
+  shows «Нет включённых сигналов». The strip stretches vertically with the
+  window: row height and the logic level swing are recomputed from the
+  available height
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L79)). Each shown signal is
+  drawn as a continuous logic trace: the low level
   spans the full window width, while high pulses add transitions and high
-  levels (as in Kingst), so the zero state is visible on idle and disabled
-  channels too. The scale starts 500 µs before leg A (`MARGIN_PRE` = 25 000
+  levels (as in Kingst), so the zero state is visible on enabled idle channels
+  too. The scale starts 500 µs before leg A (`MARGIN_PRE` = 25 000
   cycles; the full period includes 500 µs before and after the working
   window). This is a fixed FPGA margin, not a form field: Leg B, anode and
   channel delays are measured from the Leg A start (for example, Leg B Delay
   200 µs starts at 700 µs). The geometry is computed without Qt in
-  [`build_timeline()`](../scripts/hipims/timing.py#L276): full period =
+  [`build_timeline()`](../scripts/hipims/timing.py#L292): full period =
   raw + 50 000, Leg A starts at 25 000, negative delays and segments beyond
-  the period are clipped, disabled channels are dimmed (Leg A Off dims `HP0 A`),
+  the period are clipped, disabled channels stay computed but are hidden in the
+  strip (Leg A Off hides `HP0 A`),
   dense PWM is shown as
   a band, and an invalid period shows a message instead of a picture. Anode
-  legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L251):
+  legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L267):
   complementary PWM burst (`REG_ANODE_PERIOD + 1` cycles), dead time 15 cycles
   (300 ns) + `REG_ANODE_DEADTIME`, A priority, pulses cut by the window end.
   The strip follows the form draft live, including a loaded TOML. A thin
   vertical cursor follows the mouse inside the plot and shows the absolute time
   from the period start in a badge near the top
-  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L367)); it clears when the
+  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L386)); it clears when the
   mouse leaves the plot.
-  [`TimingPanel`](../scripts/gui/timing_strip.py#L337) adds a 1–64× zoom slider,
+  [`TimingPanel`](../scripts/gui/timing_strip.py#L397) adds a 1–64× zoom slider,
   an «До, мкс» row (slider plus exact end field), horizontal panning, a
-  «По периоду» reset button and a «Центр по запуску» button that centers the
+  «По периоду» reset button, a «Центр по запуску» button that centers the
   window on the Leg A start (keeping the span when zoomed, 1000 µs at 1×, via
-  [`window_for_center()`](../scripts/hipims/timing.py#L384)); the visible
+  [`window_for_center()`](../scripts/hipims/timing.py#L403)) and a
+  «Вид сигналов…» dialog for per-signal colour and line width (Kingst default
+  palette, [`SignalStyleDialog`](../scripts/gui/signal_style_dialog.py#L29),
+  saved as `ui/signal_styles`); the visible
   window and ruler ticks are computed in
-  [`visible_window()`](../scripts/hipims/timing.py#L107),
-  [`window_for_end()`](../scripts/hipims/timing.py#L121) and
-  [`window_ticks()`](../scripts/hipims/timing.py#L157), and zooming keeps the
+  [`visible_window()`](../scripts/hipims/timing.py#L122),
+  [`window_for_end()`](../scripts/hipims/timing.py#L136) and
+  [`window_ticks()`](../scripts/hipims/timing.py#L172), and zooming keeps the
   view centre. An end left of the current start resets the start to 0; the
   actual zoom is shown fractionally (for example ×8.33) and the minimum window
-  is 1/64 of the period. Zoom and scroll position are stored in `QSettings`
-  (`ui/timing_zoom`, `ui/timing_scroll`) and restored on start
-  ([`_restore_timing_view()`](../scripts/gui/main_window.py#L811),
-  [`_save_timing_view()`](../scripts/gui/main_window.py#L828)).
+  is 1/64 of the period. Zoom, scroll and trace style are stored in `QSettings`
+  (`ui/timing_zoom`, `ui/timing_scroll`, `ui/signal_styles`) and restored on
+  start
+  ([`_restore_timing_view()`](../scripts/gui/main_window.py#L814),
+  [`_save_timing_view()`](../scripts/gui/main_window.py#L845)).
 
 ## 8. Verification without a board
 
@@ -258,7 +265,7 @@ the protocol-level GUI behaviour is summarised below.
   (malformed RESET with an extra byte does not restart `On`, a valid RESET
   does, a width `SET` reaches the LCD and survives view-and-confirm). Both are
   part of `python scripts/check_firmware.py host` (five C tests plus GHDL).
-* PC unit tests (63 tests, PyQt6 tests skipped if Qt is missing) from
+* PC unit tests (66 tests, PyQt6 tests skipped if Qt is missing) from
   `scripts/`:
 
   ```sh

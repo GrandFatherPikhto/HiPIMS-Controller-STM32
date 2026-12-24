@@ -109,9 +109,10 @@ Notes:
 
 * **Leg A enable** controls the cathode pulse. Switching it Off allows runs
   without the cathode while the substrate (HP1) and CH channels keep working.
-  In the timing strip the `HP0 A` row is dimmed, but its geometry stays
-  computed. The LCD menu has the same Enable switch under Leg A; the default is
-  On, so old flash keeps the cathode running after an upgrade.
+  In the timing strip the `HP0 A` row is hidden when Leg A enable is Off, while
+  its geometry is still computed. The LCD menu has the same Enable switch under
+  Leg A; the default is On, so old flash keeps the cathode running after an
+  upgrade.
 * **HP1 / подложка** has two bridge halves A and B, but the FPGA generates them
   complementarily from one register set, therefore HP1 shows shared pair fields.
   The LCD menu still calls this channel «HP2 - Anode» for historical reasons;
@@ -126,7 +127,7 @@ Notes:
   of the hard 300 ns dead-time floor (0…100 raw cycles = 0…2000 ns).
 * Field labels and the field catalogue are in
   [`fields.py`](../scripts/gui/fields.py). The HP1 shared pair and Leg A/Leg B
-  groupings are created in [`_build_body()`](../scripts/gui/main_window.py#L186).
+  groupings are created in [`_build_body()`](../scripts/gui/main_window.py#L189).
 
 ## 4. Draft, Apply, conflicts and invalid values
 
@@ -136,13 +137,13 @@ fields whose draft value differs from the confirmed snapshot are sent when
 
 1. A fresh `GET` is requested; the value at the moment editing started is
    compared with the returned snapshot
-   ([`_handle_pre_apply()`](../scripts/gui/main_window.py#L567)).
+   ([`_handle_pre_apply()`](../scripts/gui/main_window.py#L580)).
 2. If the device changed a field behind the draft, a confirmation dialog shows
-   the conflict ([`_confirm_conflicts()`](../scripts/gui/main_window.py#L533));
+   the conflict ([`_confirm_conflicts()`](../scripts/gui/main_window.py#L536));
    cancelling leaves the draft unchanged and sends nothing.
 3. On confirmation the changed fields are sent as `SET` commands in order, then
    a control `GET` refreshes the snapshot. Succeeded fields are removed from the
-   dirty set ([`_on_apply_finished()`](../scripts/gui/main_window.py#L605)); a
+   dirty set ([`_on_apply_finished()`](../scripts/gui/main_window.py#L608)); a
    failed field stays in the draft for recovery.
 
 Periodic `STATUS` runs every 500 ms and background `GET` every 2 s; neither
@@ -156,29 +157,37 @@ received in a `GET`.
 
 ## 5. Timing strip
 
-The «Сигналы за период» tab contains [`TimingPanel`](../scripts/gui/timing_strip.py#L337)
-with [`TimingStrip`](../scripts/gui/timing_strip.py#L53), drawn like a logic
+The «Сигналы за период» tab contains [`TimingPanel`](../scripts/gui/timing_strip.py#L397)
+with [`TimingStrip`](../scripts/gui/timing_strip.py#L62), drawn like a logic
 analyser:
 
-* Rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`. Every signal is drawn
-  as a continuous logic trace: the low level spans the full window width, while
-  high pulses add transitions and high levels (as in Kingst), so the zero state
-  is visible on idle and disabled channels too. Disabled channels are dimmed;
-  `HP0 A` is dimmed when **Leg A enable** is Off.
+* Rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`, but only signals that
+  are enabled in the form are shown (the timeline still computes all 16 rows).
+  If nothing is enabled the strip shows «Нет включённых сигналов». Every shown
+  signal is drawn as a continuous logic trace: the low level spans the full
+  window width, while high pulses add transitions and high levels (as in
+  Kingst), so the zero state stays visible on enabled idle channels too.
+* Default trace colours follow the Kingst palette in row order (violet, blue,
+  green, yellow, orange, red, …); colours and line width (`0.5…8 px`, default
+  `1.6 px`) are edited per shown signal in the **Вид сигналов…** dialog
+  ([`SignalStyleDialog`](../scripts/gui/signal_style_dialog.py#L29)). The
+  «По умолчанию» button restores Kingst colours and line width. Changes are
+  stored in `QSettings` as `ui/signal_styles` and restored on start.
 * The strip stretches vertically with the window: row height and logic-level
   swing are recomputed from the available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L69)).
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L79)).
 * The scale starts at 0 of the full period, 500 µs before Leg A (`MARGIN_PRE` =
   25 000 cycles; the full period includes 500 µs before and after the working
   window). This is a fixed FPGA margin, not a form field: Leg B, anode and
   channel delays are measured from the Leg A start (for example, Leg B Delay
   200 µs starts at 700 µs).
-* Geometry is computed without Qt in [`build_timeline()`](../scripts/hipims/timing.py#L276):
+* Geometry is computed without Qt in [`build_timeline()`](../scripts/hipims/timing.py#L292):
   full period = raw period + 50 000, Leg A starts at 25 000, negative delays and
-  segments beyond the period are clipped, disabled channels are dimmed, dense
-  PWM is shown as a band, and an invalid period shows a message instead of a
-  picture. Anode legs A/B are computed in
-  [`_anode_legs()`](../scripts/hipims/timing.py#L251): complementary PWM burst
+  segments beyond the period are clipped, disabled channels stay in the
+  geometry but are hidden in the strip, dense PWM is shown as a band, and an
+  invalid period shows a message instead of a picture. Anode legs A/B are
+  computed in
+  [`_anode_legs()`](../scripts/hipims/timing.py#L267): complementary PWM burst
   (`REG_ANODE_PERIOD + 1` cycles), dead time 15 cycles (300 ns) +
   `REG_ANODE_DEADTIME`, A priority, pulses cut by the window end.
 * The strip follows the form draft live, including a loaded TOML.
@@ -187,8 +196,8 @@ analyser:
   the period start (for example `700.02 мкс`), also in a zoomed/scrolled
   window. It disappears when the pointer leaves the plot; the row tooltip still
   shows signal parameters. Pixel-to-cycle mapping is
-  [`cycles_at_pixel()`](../scripts/hipims/timing.py#L367), the current readout
-  is [`cursor_us()`](../scripts/gui/timing_strip.py#L115).
+  [`cycles_at_pixel()`](../scripts/hipims/timing.py#L386), the current readout
+  is [`cursor_us()`](../scripts/gui/timing_strip.py#L174).
 
 Controls:
 
@@ -204,16 +213,20 @@ Controls:
   at 500 µs from period zero. In a zoomed window the current span is kept and
   only the position changes; at 1× it selects a 1000 µs window (500 µs on each
   side of the start). The window is clamped to the period bounds; the helper is
-  [`window_for_center()`](../scripts/hipims/timing.py#L384) and the button
-  handler is [`center_on_start()`](../scripts/gui/timing_strip.py#L486).
-* Zoom and scroll are stored in `QSettings` (`ui/timing_zoom`,
-  `ui/timing_scroll`) and restored on start
-  ([`_restore_timing_view()`](../scripts/gui/main_window.py#L811),
-  [`_save_timing_view()`](../scripts/gui/main_window.py#L828)).
+  [`window_for_center()`](../scripts/hipims/timing.py#L403) and the button
+  handler is [`center_on_start()`](../scripts/gui/timing_strip.py#L555).
+* **Вид сигналов…** opens a dialog for the shown signals: click a colour swatch
+  to choose a trace colour and set the line width in `px`; «По умолчанию»
+  restores Kingst defaults. The button is disabled when no signal is enabled.
+  Colour/width changes are applied live and stored as `ui/signal_styles`.
+* Zoom, scroll and trace styles are stored in `QSettings` (`ui/timing_zoom`,
+  `ui/timing_scroll`, `ui/signal_styles`) and restored on start
+  ([`_restore_timing_view()`](../scripts/gui/main_window.py#L814),
+  [`_save_timing_view()`](../scripts/gui/main_window.py#L845)).
 * Visible window and ticks are computed in
-  [`visible_window()`](../scripts/hipims/timing.py#L107),
-  [`window_for_end()`](../scripts/hipims/timing.py#L121) and
-  [`window_ticks()`](../scripts/hipims/timing.py#L157).
+  [`visible_window()`](../scripts/hipims/timing.py#L122),
+  [`window_for_end()`](../scripts/hipims/timing.py#L136) and
+  [`window_ticks()`](../scripts/hipims/timing.py#L172).
 
 ## 6. TOML configuration
 
@@ -235,27 +248,27 @@ device = "COM5"
   by the same [`value_valid()`](../scripts/hipims/protocol.py#L75) policy as
   the firmware.
 * The whole file is validated before the form is touched
-  ([`_read_toml_file()`](../scripts/gui/main_window.py#L680)): only the `port`
+  ([`_read_toml_file()`](../scripts/gui/main_window.py#L683)): only the `port`
   and `registers` sections are allowed, `device` must be a non-empty string,
   register keys must be integers 2..48, values must be integers (not strings or
   booleans) inside the valid range. Any error rejects the whole file and leaves
   the form, draft and port unchanged.
 * Loading fills the draft only and does not apply anything
-  ([`load_toml_file()`](../scripts/gui/main_window.py#L720)). The port is
+  ([`load_toml_file()`](../scripts/gui/main_window.py#L723)). The port is
   placed into the port combo only while disconnected; if the window is already
   connected to another port, the active port is kept and a note is written to
   the log. Loaded registers are marked as dirty and will be sent on Apply.
 * Saving works offline and writes all 47 draft values plus the current port
-  ([`save_toml_file()`](../scripts/gui/main_window.py#L746)). **Сохранить TOML**
+  ([`save_toml_file()`](../scripts/gui/main_window.py#L749)). **Сохранить TOML**
   writes to the remembered file without a dialog
-  ([`save_toml()`](../scripts/gui/main_window.py#L780)); the dialog opens only
+  ([`save_toml()`](../scripts/gui/main_window.py#L783)); the dialog opens only
   when no file is remembered or the file disappeared. **Сохранить как…**
-  selects a new file ([`save_toml_as()`](../scripts/gui/main_window.py#L787));
+  selects a new file ([`save_toml_as()`](../scripts/gui/main_window.py#L790));
   **Выбрать TOML…** opens and loads another file
-  ([`load_toml()`](../scripts/gui/main_window.py#L794)). Button tooltips show
+  ([`load_toml()`](../scripts/gui/main_window.py#L797)). Button tooltips show
   the current path.
 * The last loaded/saved path is kept in `QSettings` (`last_toml`) and loaded
-  automatically at start ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L801)).
+  automatically at start ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L804)).
   If the remembered file is missing, the event is logged and the window starts
   with defaults; autoload only fills the draft and never sends `SET`.
 
@@ -297,12 +310,13 @@ keeps the last 2000 lines of connection, Apply, TOML and error messages.
 
 | File | Role |
 | --- | --- |
-| [`scripts/gui/main_window.py`](../scripts/gui/main_window.py#L57) | Main window, toolbar, tabs, draft/snapshot, Apply/GET logic, TOML actions, timing panel embedding |
+| [`scripts/gui/main_window.py`](../scripts/gui/main_window.py#L58) | Main window, toolbar, tabs, draft/snapshot, Apply/GET logic, TOML actions, timing panel embedding |
 | [`scripts/gui/fields.py`](../scripts/gui/fields.py) | `FieldSpec` catalogue, labels and `ALL_ADDRS` |
 | [`scripts/gui/widgets.py`](../scripts/gui/widgets.py#L12) | `CycleSpinBox`, `DeadtimeSpinBox`, raw-value conversion, invalid style |
 | [`scripts/gui/worker.py`](../scripts/gui/worker.py#L27) | `LinkWorker` `QThread`: serial I/O, priority queue, coalescing, Stop epoch, async connect |
-| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L53) | `TimingStrip` painting and `TimingPanel` controls |
-| [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L276) | Pure period-timing geometry without Qt |
+| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L62) | `TimingStrip` painting and `TimingPanel` controls |
+| [`scripts/gui/signal_style_dialog.py`](../scripts/gui/signal_style_dialog.py#L29) | «Вид сигналов…» dialog: colour and line width per signal |
+| [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L292) | Pure period-timing geometry without Qt |
 | [`scripts/gui/errors_dialog.py`](../scripts/gui/errors_dialog.py#L8) | Errors window |
 | [`scripts/gui/__main__.py`](../scripts/gui/__main__.py#L11) | Entry point and `QT_QPA_PLATFORM` sanitising |
 | [`scripts/hipims/protocol.py`](../scripts/hipims/protocol.py), [`link.py`](../scripts/hipims/link.py), [`sim.py`](../scripts/hipims/sim.py) | Frame layer, strict serial link and simulator |
@@ -321,16 +335,17 @@ set "QT_QPA_PLATFORM=offscreen"
 ```
 
 In Linux/macOS set `QT_QPA_PLATFORM=offscreen` for the command. Currently there
-are 63 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
+are 66 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
 [`test_timing.py`](../scripts/tests/test_timing.py) (no Qt), and
 [`test_gui.py`](../scripts/tests/test_gui.py) (Qt offscreen, skipped when PyQt6
 is not installed). GUI tests cover connection and icons, TOML save/load and
 autoload, units and invalid values, GET/conflicts, Apply and Stop priority,
-link loss, timing strip painting and vertical stretch, mouse cursor time
-readout, «Центр по запуску» button, zoom and end slider persistence, tabs,
-Leg A enable, SIM and `QT_QPA_PLATFORM` normalisation.
+link loss, timing strip painting and vertical stretch, only enabled signals,
+colour/line dialog and `ui/signal_styles`, mouse cursor time readout,
+«Центр по запуску» button, zoom and end slider persistence, tabs, Leg A enable,
+SIM and `QT_QPA_PLATFORM` normalisation.
 
 Firmware-side checks are described in [`uart-protocol.md`](uart-protocol.md),
 section 8. For a headless session keep the `QT_QPA_PLATFORM` setting in a
