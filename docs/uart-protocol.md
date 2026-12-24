@@ -206,12 +206,12 @@ the protocol-level GUI behaviour is summarised below.
   ([`load_toml()`](../scripts/gui/main_window.py#L794)). The path of the last
   loaded/saved file is kept in `QSettings` and reloaded on start
   ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L801)).
-* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L52) draws
+* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L53) draws
   the visible part of the period left-to-right like a logic analyser, with a
   µs ruler on top and rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B` and
   `CH0…CH11`. The strip stretches vertically with the window: row height and the
   logic level swing are recomputed from the available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L68)). Each signal is drawn
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L69)). Each signal is drawn
   as a continuous logic trace: the low level
   spans the full window width, while high pulses add transitions and high
   levels (as in Kingst), so the zero state is visible on idle and disabled
@@ -233,9 +233,12 @@ the protocol-level GUI behaviour is summarised below.
   from the period start in a badge near the top
   ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L367)); it clears when the
   mouse leaves the plot.
-  [`TimingPanel`](../scripts/gui/timing_strip.py#L336) adds a 1–64× zoom slider,
-  an «До, мкс» row (slider plus exact end field), horizontal panning and a
-  «По периоду» reset button; the visible window and ruler ticks are computed in
+  [`TimingPanel`](../scripts/gui/timing_strip.py#L337) adds a 1–64× zoom slider,
+  an «До, мкс» row (slider plus exact end field), horizontal panning, a
+  «По периоду» reset button and a «Центр по запуску» button that centers the
+  window on the Leg A start (keeping the span when zoomed, 1000 µs at 1×, via
+  [`window_for_center()`](../scripts/hipims/timing.py#L384)); the visible
+  window and ruler ticks are computed in
   [`visible_window()`](../scripts/hipims/timing.py#L107),
   [`window_for_end()`](../scripts/hipims/timing.py#L121) and
   [`window_ticks()`](../scripts/hipims/timing.py#L157), and zooming keeps the
@@ -255,7 +258,7 @@ the protocol-level GUI behaviour is summarised below.
   (malformed RESET with an extra byte does not restart `On`, a valid RESET
   does, a width `SET` reaches the LCD and survives view-and-confirm). Both are
   part of `python scripts/check_firmware.py host` (five C tests plus GHDL).
-* PC unit tests (60 tests, PyQt6 tests skipped if Qt is missing) from
+* PC unit tests (62 tests, PyQt6 tests skipped if Qt is missing) from
   `scripts/`:
 
   ```sh

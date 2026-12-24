@@ -129,8 +129,8 @@ Qt падает с «no Qt platform plugin could be initialized».
 ## 5. Плашка сигналов
 
 Вкладка «Сигналы за период» содержит
-[`TimingPanel`](../scripts/gui/timing_strip.py#L336) с
-[`TimingStrip`](../scripts/gui/timing_strip.py#L52), нарисованную в стиле
+[`TimingPanel`](../scripts/gui/timing_strip.py#L337) с
+[`TimingStrip`](../scripts/gui/timing_strip.py#L53), нарисованную в стиле
 логического анализатора:
 
 * Строки `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`. Каждый сигнал
@@ -140,7 +140,7 @@ Qt падает с «no Qt platform plugin could be initialized».
   `HP0 A` приглушается при **Leg A enable = Off**.
 * Плашка растягивается по вертикали вместе с окном: высота строк и размах
   логических уровней пересчитываются по доступной высоте
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L68)).
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L69)).
 * Шкала идёт от 0 полного периода, за 500 мкс до старта плеча A (`MARGIN_PRE` =
   25 000 тактов; полный период включает по 500 мкс до и после рабочего окна).
   Это аппаратный запас ПЛИС, а не поле формы: задержки Leg B, анода и каналов
@@ -160,7 +160,7 @@ Qt падает с «no Qt platform plugin could be initialized».
   или сдвинутом окне. При выходе мыши за пределы графика курсор исчезает;
   подсказка строки по-прежнему показывает параметры сигнала. Перевод пикселя
   в такты — [`cycles_at_pixel()`](../scripts/hipims/timing.py#L367), текущий
-  отсчёт — [`cursor_us()`](../scripts/gui/timing_strip.py#L114).
+  отсчёт — [`cursor_us()`](../scripts/gui/timing_strip.py#L115).
 
 Управление:
 
@@ -172,6 +172,12 @@ Qt падает с «no Qt platform plugin could be initialized».
 * Горизонтальная **прокрутка** двигает окно, не меняя его ширину; при смене
   масштаба центр окна сохраняется.
 * **По периоду** возвращает масштаб 1× и начало 0.
+* **Центр по запуску** центрирует видимое окно по запуску плеча A (катода) —
+  500 мкс от нуля периода. В увеличенном окне сохраняется его ширина и меняется
+  только положение; при 1× выбирается окно 1000 мкс (по 500 мкс в обе стороны
+  от запуска). Окно обрезается границами периода; расчёт —
+  [`window_for_center()`](../scripts/hipims/timing.py#L384), обработчик кнопки —
+  [`center_on_start()`](../scripts/gui/timing_strip.py#L486).
 * Масштаб и прокрутка запоминаются в `QSettings` (`ui/timing_zoom`,
   `ui/timing_scroll`) и восстанавливаются при старте
   ([`_restore_timing_view()`](../scripts/gui/main_window.py#L811),
@@ -269,7 +275,7 @@ enable по умолчанию On) и отказом `MODE` (возврат в `
 | [`scripts/gui/fields.py`](../scripts/gui/fields.py) | Каталог `FieldSpec`, подписи и `ALL_ADDRS` |
 | [`scripts/gui/widgets.py`](../scripts/gui/widgets.py#L12) | `CycleSpinBox`, `DeadtimeSpinBox`, преобразование сырых значений, стиль ошибок |
 | [`scripts/gui/worker.py`](../scripts/gui/worker.py#L27) | `LinkWorker` `QThread`: обмен по порту, приоритетная очередь, объединение, эпоха Stop, асинхронное подключение |
-| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L52) | Отрисовка `TimingStrip` и элементы `TimingPanel` |
+| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L53) | Отрисовка `TimingStrip` и элементы `TimingPanel` |
 | [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L276) | Чистая геометрия периода без Qt |
 | [`scripts/gui/errors_dialog.py`](../scripts/gui/errors_dialog.py#L8) | Окно ошибок |
 | [`scripts/gui/__main__.py`](../scripts/gui/__main__.py#L11) | Точка входа и нормализация `QT_QPA_PLATFORM` |
@@ -288,7 +294,7 @@ set "QT_QPA_PLATFORM=offscreen"
 .venv/Scripts/python -m unittest discover -s tests -v
 ```
 
-В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 60 тестов:
+В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 62 тестов:
 [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
@@ -297,8 +303,8 @@ set "QT_QPA_PLATFORM=offscreen"
 PyQt6). GUI-тесты покрывают подключение и иконки, сохранение/загрузку и
 автозагрузку TOML, единицы и недопустимые значения, GET/конфликты, Apply и
 приоритет «Стоп», потерю связи, отрисовку плашки и вертикальное растягивание,
-курсор мыши с хронометражем, сохранение масштаба и строки «До», вкладки,
-Leg A enable, SIM и нормализацию `QT_QPA_PLATFORM`.
+курсор мыши с хронометражем, кнопку «Центр по запуску», сохранение масштаба и
+строки «До», вкладки, Leg A enable, SIM и нормализацию `QT_QPA_PLATFORM`.
 
 Проверки прошивки описаны в [`uart-protocol_ru.md`](uart-protocol_ru.md),
 раздел 8. Для запуска без дисплея держи `QT_QPA_PLATFORM=offscreen` в отдельном

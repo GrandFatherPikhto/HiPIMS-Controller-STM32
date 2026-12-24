@@ -127,8 +127,8 @@ received in a `GET`.
 
 ## 5. Timing strip
 
-The «Сигналы за период» tab contains [`TimingPanel`](../scripts/gui/timing_strip.py#L336)
-with [`TimingStrip`](../scripts/gui/timing_strip.py#L52), drawn like a logic
+The «Сигналы за период» tab contains [`TimingPanel`](../scripts/gui/timing_strip.py#L337)
+with [`TimingStrip`](../scripts/gui/timing_strip.py#L53), drawn like a logic
 analyser:
 
 * Rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`. Every signal is drawn
@@ -138,7 +138,7 @@ analyser:
   `HP0 A` is dimmed when **Leg A enable** is Off.
 * The strip stretches vertically with the window: row height and logic-level
   swing are recomputed from the available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L68)).
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L69)).
 * The scale starts at 0 of the full period, 500 µs before Leg A (`MARGIN_PRE` =
   25 000 cycles; the full period includes 500 µs before and after the working
   window). This is a fixed FPGA margin, not a form field: Leg B, anode and
@@ -159,7 +159,7 @@ analyser:
   window. It disappears when the pointer leaves the plot; the row tooltip still
   shows signal parameters. Pixel-to-cycle mapping is
   [`cycles_at_pixel()`](../scripts/hipims/timing.py#L367), the current readout
-  is [`cursor_us()`](../scripts/gui/timing_strip.py#L114).
+  is [`cursor_us()`](../scripts/gui/timing_strip.py#L115).
 
 Controls:
 
@@ -171,6 +171,12 @@ Controls:
 * Horizontal **scrollbar** moves the window without changing its span; zooming
   keeps the view centre.
 * **По периоду** returns to 1× and start 0.
+* **Центр по запуску** centers the visible window on the Leg A (cathode) start
+  at 500 µs from period zero. In a zoomed window the current span is kept and
+  only the position changes; at 1× it selects a 1000 µs window (500 µs on each
+  side of the start). The window is clamped to the period bounds; the helper is
+  [`window_for_center()`](../scripts/hipims/timing.py#L384) and the button
+  handler is [`center_on_start()`](../scripts/gui/timing_strip.py#L486).
 * Zoom and scroll are stored in `QSettings` (`ui/timing_zoom`,
   `ui/timing_scroll`) and restored on start
   ([`_restore_timing_view()`](../scripts/gui/main_window.py#L811),
@@ -266,7 +272,7 @@ keeps the last 2000 lines of connection, Apply, TOML and error messages.
 | [`scripts/gui/fields.py`](../scripts/gui/fields.py) | `FieldSpec` catalogue, labels and `ALL_ADDRS` |
 | [`scripts/gui/widgets.py`](../scripts/gui/widgets.py#L12) | `CycleSpinBox`, `DeadtimeSpinBox`, raw-value conversion, invalid style |
 | [`scripts/gui/worker.py`](../scripts/gui/worker.py#L27) | `LinkWorker` `QThread`: serial I/O, priority queue, coalescing, Stop epoch, async connect |
-| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L52) | `TimingStrip` painting and `TimingPanel` controls |
+| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L53) | `TimingStrip` painting and `TimingPanel` controls |
 | [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L276) | Pure period-timing geometry without Qt |
 | [`scripts/gui/errors_dialog.py`](../scripts/gui/errors_dialog.py#L8) | Errors window |
 | [`scripts/gui/__main__.py`](../scripts/gui/__main__.py#L11) | Entry point and `QT_QPA_PLATFORM` sanitising |
@@ -286,7 +292,7 @@ set "QT_QPA_PLATFORM=offscreen"
 ```
 
 In Linux/macOS set `QT_QPA_PLATFORM=offscreen` for the command. Currently there
-are 60 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
+are 62 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
 [`test_timing.py`](../scripts/tests/test_timing.py) (no Qt), and
@@ -294,8 +300,8 @@ are 60 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
 is not installed). GUI tests cover connection and icons, TOML save/load and
 autoload, units and invalid values, GET/conflicts, Apply and Stop priority,
 link loss, timing strip painting and vertical stretch, mouse cursor time
-readout, zoom and end slider persistence, tabs, Leg A enable, SIM and
-`QT_QPA_PLATFORM` normalisation.
+readout, «Центр по запуску» button, zoom and end slider persistence, tabs,
+Leg A enable, SIM and `QT_QPA_PLATFORM` normalisation.
 
 Firmware-side checks are described in [`uart-protocol.md`](uart-protocol.md),
 section 8. For a headless session keep the `QT_QPA_PLATFORM` setting in a
