@@ -33,6 +33,30 @@ Qt падает с «no Qt platform plugin could be initialized».
 [`sanitize_qt_platform()`](../scripts/gui/__main__.py#L11) сам обрезает пробелы и
 сбрасывает недоступное в Windows имя платформы.
 
+### Автономный исполняемый файл
+
+Автономная сборка собирается [`build_release.py`](../scripts/build_release.py)
+по конфигурации PyInstaller
+[`packaging/hipims-gui.spec`](../scripts/packaging/hipims-gui.spec). Один раз
+установи группу сборки и запусти скрипт:
+
+```sh
+cd scripts
+.venv/Scripts/python -m pip install -e ".[gui,build]"
+.venv/Scripts/python build_release.py
+```
+
+Готовый самодостаточный файл появляется в `scripts/releases/`:
+`HiPIMS-Controller-v099-windows-x64.exe` в Windows 10/11 x64 (в Linux та же
+команда даёт `HiPIMS-Controller-v099-linux-x64`). Внутри — Python, плагины
+PyQt6/Qt и SVG-иконки; Python на целевом ПК не нужен. `scripts/releases/`
+игнорируется git.
+
+Один x64-файл подходит и для Windows 10, и для Windows 11 — отдельные сборки
+не нужны. Windows 8/8.1 вне поддерживаемого диапазона текущего стека
+Python 3.13 + PyQt6 6.12/Qt 6.12; для неё понадобилась бы отдельная
+legacy-сборка на старом Python/Qt.
+
 ## 2. Подключение, режим и кнопки запуска
 
 В панели инструментов:

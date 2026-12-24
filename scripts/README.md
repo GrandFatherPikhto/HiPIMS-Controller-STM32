@@ -30,6 +30,28 @@ hipims-gui
 Qt падает с «no Qt platform plugin could be initialized». `python -m gui` сам
 обрезает пробелы и сбрасывает недоступную в Windows платформу.
 
+## Сборка исполняемого файла
+
+Автономный exe собирается PyInstaller по конфигурации
+[`packaging/hipims-gui.spec`](packaging/hipims-gui.spec) (точка входа —
+[`packaging/launcher.py`](packaging/launcher.py)); запуск — через
+[`build_release.py`](build_release.py):
+
+```sh
+.venv/Scripts/python -m pip install -e ".[gui,build]"
+.venv/Scripts/python build_release.py
+```
+
+Готовый файл кладётся в `releases/`:
+`HiPIMS-Controller-v099-windows-x64.exe` (Windows 10/11 x64). В Linux та же
+команда с `.venv/bin/python` собирает `HiPIMS-Controller-v099-linux-x64`.
+Внутри уже есть Python, PyQt6/Qt, плагины и SVG-иконки; на целевом ПК
+устанавливать Python не нужно. Каталог `releases/` в `.gitignore`.
+
+Отдельные exe для Windows 10 и 11 не нужны — один x64-файл работает на обеих.
+Windows 8/8.1 не поддерживается текущим Python 3.13 + PyQt6 6.12/Qt 6.12;
+если она нужна, потребуется отдельная legacy-сборка на старом Python/Qt.
+
 Порт по умолчанию — `AUTO`: при подключении фоновый поток опрашивает USB
 COM-порты коротким PING и выбирает тот, где отвечает контроллер. Можно вручную
 выбрать COM-порт (J4 USART1, 115200 8N1) или `SIM`, а кнопка «Порты» обновляет

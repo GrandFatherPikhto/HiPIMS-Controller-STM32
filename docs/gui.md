@@ -33,6 +33,30 @@ trailing space and Qt aborts with «no Qt platform plugin could be initialized»
 [`sanitize_qt_platform()`](../scripts/gui/__main__.py#L11) trims whitespace and
 drops an unusable Windows platform name automatically.
 
+### Standalone executable
+
+Standalone builds are produced by [`build_release.py`](../scripts/build_release.py)
+from the PyInstaller configuration in
+[`packaging/hipims-gui.spec`](../scripts/packaging/hipims-gui.spec). Install the
+build extra once, then run the script:
+
+```sh
+cd scripts
+.venv/Scripts/python -m pip install -e ".[gui,build]"
+.venv/Scripts/python build_release.py
+```
+
+The single self-contained file is written to `scripts/releases/`:
+`HiPIMS-Controller-v099-windows-x64.exe` on Windows 10/11 x64 (on Linux the
+same command produces `HiPIMS-Controller-v099-linux-x64`). Python, PyQt6/Qt
+plugins and the SVG icons are inside; no Python installation is needed on the
+target PC. `scripts/releases/` is ignored by git.
+
+One x64 executable covers both Windows 10 and Windows 11; separate builds are
+not needed. Windows 8/8.1 is outside the supported range of the current
+Python 3.13 + PyQt6 6.12/Qt 6.12 stack; supporting it would require a separate
+legacy build with an older Python/Qt toolchain.
+
 ## 2. Connection, mode and run controls
 
 The toolbar contains:
