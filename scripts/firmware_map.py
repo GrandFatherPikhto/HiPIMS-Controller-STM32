@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 import re
 
-from check_firmware import FPGA, MCU, ROOT, TB, rtl_files
+from check_firmware import FPGA, MCU, ROOT, TBS, rtl_files
 
 INDEX = ROOT / "docs/map/index.md"
 
@@ -86,7 +86,7 @@ def generate():
     c_files = list((MCU / "src").rglob("*.c")) + list((MCU / "test").rglob("*.c"))
     c_files += list((FPGA / "simulation").glob("*/check.c"))
     headers = [p for folder in (MCU / "include", MCU / "src") for p in folder.rglob("*.h")]
-    inputs = [*c_files, *headers, *rtl, TB, qsf, FPGA / "Generator.sdc",
+    inputs = [*c_files, *headers, *rtl, *TBS, qsf, FPGA / "Generator.sdc",
               FPGA / "Generator.qpf", MCU / "platformio.ini"]
     lines = [
         "# Индекс прошивок v099", "",
@@ -110,9 +110,9 @@ def generate():
               *menu_table(MCU / "test/menu_host.fields", MCU / "src/hipims_menu.c",
                           MCU / "include/hipims_menu.h"),
               "", "## FPGA в порядке анализа", "",
-              f"Источники {link(qsf)} и отдельный тестбенч. Для generate указан один экземпляр шаблона.",
+              f"Источники {link(qsf)} и отдельные тестбенчи. Для generate указан один экземпляр шаблона.",
               "", "| Файл | Строк | Прямые инстанцирования work |", "| --- | ---: | --- |"]
-    for path in [*rtl, TB]:
+    for path in [*rtl, *TBS]:
         instances = symbols(path, r"(?i)^[ \t]*\w+\s*:\s*entity\s+work\.(\w+)")
         lines.append(f"| {link(path)} | {len(read(path).splitlines())} | {instances} |")
     lines += ["", "## Имена SPI", ""]

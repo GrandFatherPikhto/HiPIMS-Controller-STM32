@@ -536,6 +536,8 @@ class TestGuiSim(unittest.TestCase):
         link.calls.clear()
         window.apply_settings()
         self.assertTrue(process_until(self.app, link.started.is_set, timeout=1.5))
+        self.assertEqual(window.run_btn.text(), "Стоп")
+        self.assertTrue(window.run_btn.isEnabled())
         window._run_clicked()  # Stop while the first SET is in flight
         self.assertTrue(process_until(
             self.app,
@@ -551,6 +553,216 @@ class TestGuiSim(unittest.TestCase):
         self.assertNotIn(3, window.dirty)
         self.assertIn(5, window.dirty)
         self.assertIn(6, window.dirty)
+
+    def test_stop_invalidates_queued_start_and_reset(self):
+        class DelayedModeLink(ScriptedLink):
+            def __init__(self):
+                super().__init__({p.REG_LEGA_WIDTH: 200,
+                                  p.REG_LEGA_ENABLE: 1})
+                self.mode_entered = threading.Event()
+                self.mode_release = threading.Event()
+                self.first_start = True
+
+            def mode(self, value):
+                if value != 0 and self.first_start:
+                    self.first_start = False
+                    self.mode_entered.set()
+                    self.mode_release.wait(2.0)
+                return super().mode(value)
+
+        link = DelayedModeLink()
+        window = self.make_window(lambda _port: link)
+        self.connect(window, "SIM")
+        link.calls.clear()
+        window._run_clicked()
+        self.assertTrue(process_until(self.app, link.mode_entered.is_set))
+        self.assertEqual(window.run_btn.text(), "Стоп")
+        self.assertTrue(window.run_btn.isEnabled())
+        self.assertTrue(window.worker.request_reset())
+        window._choose_mode(1)  # must not enqueue a duplicate start
+        window._run_clicked()   # Stop while waiting for the start ack
+        self.assertTrue(window.run_btn.isEnabled())
+        link.mode_release.set()
+        window.worker.request_status()
+        self.assertTrue(process_until(
+            self.app,
+            lambda: link.mode_value == 0 and window.active_mode == 0
+            and window.run_btn.text() == "Пуск"
+            and "status" in link.calls))
+        modes = [c for c in link.calls
+                 if isinstance(c, tuple) and c[0] == "mode"]
+        self.assertEqual(modes, [("mode", 1), ("mode", 0)])
+        self.assertNotIn("reset", link.calls)
+        self.assertEqual(window.run_btn.text(), "Пуск")
+        self.assertTrue(window.run_btn.isEnabled())
+
+        # A new explicit start after confirmed Off is allowed.
+        link.calls.clear()
+        window._run_clicked()
+        self.assertTrue(process_until(
+            self.app,
+            lambda: link.mode_value == 1 and window.active_mode == 1))
+        self.assertIn(("mode", 1), link.calls)
+
+    def test_start_blocked_during_apply_and_draft_revert(self):
+        link = ScriptedLink({p.REG_LEGA_WIDTH: 200,
+                             p.REG_LEGA_ENABLE: 1})
+        window = self.make_window(lambda _port: link)
+        self.connect(window, "SIM")
+        link.calls.clear()
+        window.widgets[p.REG_LEGA_WIDTH].setValue(14.0)  # raw 700
+        self.assertFalse(window.run_btn.isEnabled())
+        self.assertIn("не применён", window.draft_label.text())
+        window._choose_mode(1)
+        window._run_clicked()
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == "mode"
+                             for c in link.calls))
+        self.assertIn("Запуск запрещён", window.log.toPlainText())
+        self.assertTrue(window.revert_btn.isEnabled())
+        window.revert_draft()
+        self.assertEqual(window.draft[p.REG_LEGA_WIDTH], 200)
+        self.assertEqual(link.registers[p.REG_LEGA_WIDTH], 200)
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == "set"
+                             for c in link.calls))
+        self.assertTrue(window.run_btn.isEnabled())
+
+        # Apply in progress blocks On and Test, never queues a deferred start.
+        window.widgets[p.REG_LEGA_WIDTH].setValue(14.0)  # 700
+        window.widgets[p.REG_LEGB_WIDTH].setValue(8.0)   # 400
+        link.block_addr = p.REG_LEGA_WIDTH
+        link.calls.clear()
+        window.apply_settings()
+        self.assertTrue(process_until(self.app, link.started.is_set))
+        self.assertFalse(window.run_btn.isEnabled())
+        window._choose_mode(1)
+        window._choose_mode(2)
+        window._run_clicked()
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == "mode"
+                             for c in link.calls))
+        self.assertIn("идёт применение настроек", window.log.toPlainText())
+        self.assertTrue(process_until(
+            self.app, lambda: window.apply_context is None))
+        self.assertEqual(link.registers[p.REG_LEGA_WIDTH], 700)
+        self.assertEqual(link.registers[p.REG_LEGB_WIDTH], 400)
+        self.assertTrue(window.run_btn.isEnabled())
+
+    def test_leg_a_draft_mismatch_blocks_start_and_reverts(self):
+        link = ScriptedLink({p.REG_LEGA_WIDTH: 10000,
+                             p.REG_LEGA_ENABLE: 1})
+        window = self.make_window(lambda _port: link)
+        self.connect(window, "SIM")
+        link.calls.clear()
+        window.widgets[p.REG_LEGA_ENABLE].setCurrentIndex(0)
+        self.assertEqual(window.draft[p.REG_LEGA_ENABLE], 0)
+        self.assertEqual(link.registers[p.REG_LEGA_ENABLE], 1)
+        self.assertNotIn("hp0a",
+                         [r.key for r in window.timing_strip.shown_rows()])
+        self.assertFalse(window.run_btn.isEnabled())
+        window._run_clicked()
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == "mode"
+                             for c in link.calls))
+        self.assertIn("черновик не применён", window.log.toPlainText())
+        window.revert_draft()
+        self.assertEqual(window.draft[p.REG_LEGA_ENABLE], 1)
+        self.assertIn("hp0a",
+                      [r.key for r in window.timing_strip.shown_rows()])
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == "set"
+                             for c in link.calls))
+        self.assertTrue(window.run_btn.isEnabled())
+
+    def test_start_blocked_when_device_not_ready(self):
+        link = ScriptedLink({p.REG_LEGA_WIDTH: 200,
+                             p.REG_LEGA_ENABLE: 1})
+        link.ready = False
+        window = self.make_window(lambda _port: link)
+        self.connect(window, "SIM")
+        link.calls.clear()
+        self.assertFalse(window.run_btn.isEnabled())
+        window._choose_mode(1)
+        self.assertFalse(any(c == ("mode", 1) for c in link.calls))
+        self.assertIn("контроллер не готов", window.log.toPlainText())
+        link.ready = True
+        window.worker.request_status()
+        self.assertTrue(process_until(
+            self.app,
+            lambda: window.run_btn.isEnabled() and "status" in link.calls))
+
+    def test_apply_preserves_newer_draft_during_pre_apply_get(self):
+        class SlowGetLink(ScriptedLink):
+            def __init__(self, regs):
+                super().__init__(regs)
+                self.block_get = False
+                self.get_entered = threading.Event()
+                self.get_release = threading.Event()
+
+            def get(self):
+                if self.block_get:
+                    self.block_get = False
+                    self.get_entered.set()
+                    self.get_release.wait(2.0)
+                return super().get()
+
+        link = SlowGetLink({p.REG_LEGA_WIDTH: 200,
+                            p.REG_LEGA_ENABLE: 1})
+        window = self.make_window(lambda _port: link)
+        self.connect(window, "SIM")
+        link.calls.clear()
+        window.widgets[p.REG_LEGA_WIDTH].setValue(14.0)  # 700
+        link.block_get = True
+        window.apply_settings()
+        self.assertTrue(process_until(self.app, link.get_entered.is_set))
+        link.registers[p.REG_LEGA_WIDTH] = 700  # equals the old target
+        window.widgets[p.REG_LEGA_WIDTH].setValue(17.0)  # newer 850
+        link.get_release.set()
+        self.assertTrue(process_until(
+            self.app, lambda: window.apply_context is None))
+        self.assertEqual(link.registers[p.REG_LEGA_WIDTH], 700)
+        self.assertEqual(window.draft[p.REG_LEGA_WIDTH], 850)
+        self.assertIn(p.REG_LEGA_WIDTH, window.dirty)
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == "set"
+                             for c in link.calls))
+        self.assertIn("черновик изменён во время проверки",
+                      window.log.toPlainText())
+        self.assertFalse(window.run_btn.isEnabled())
+
+        link.calls.clear()
+        window.apply_settings()
+        self.assertTrue(process_until(
+            self.app,
+            lambda: link.registers[p.REG_LEGA_WIDTH] == 850
+            and window.apply_context is None))
+        self.assertEqual(window.draft[p.REG_LEGA_WIDTH], 850)
+        self.assertNotIn(p.REG_LEGA_WIDTH, window.dirty)
+        self.assertTrue(window.run_btn.isEnabled())
+
+    def test_apply_preserves_newer_draft_during_set(self):
+        link = ScriptedLink({p.REG_LEGA_WIDTH: 200,
+                             p.REG_LEGA_ENABLE: 1})
+        window = self.make_window(lambda _port: link)
+        self.connect(window, "SIM")
+        link.calls.clear()
+        window.widgets[p.REG_LEGA_WIDTH].setValue(14.0)  # 700
+        link.block_addr = p.REG_LEGA_WIDTH
+        window.apply_settings()
+        self.assertTrue(process_until(self.app, link.started.is_set))
+        window.widgets[p.REG_LEGA_WIDTH].setValue(17.0)  # newer 850
+        self.assertTrue(process_until(
+            self.app, lambda: window.apply_context is None))
+        self.assertEqual(link.registers[p.REG_LEGA_WIDTH], 700)
+        self.assertEqual(window.draft[p.REG_LEGA_WIDTH], 850)
+        self.assertIn(p.REG_LEGA_WIDTH, window.dirty)
+        self.assertFalse(window.run_btn.isEnabled())
+
+        link.block_addr = None
+        link.calls.clear()
+        window.apply_settings()
+        self.assertTrue(process_until(
+            self.app,
+            lambda: link.registers[p.REG_LEGA_WIDTH] == 850
+            and window.apply_context is None))
+        self.assertEqual(window.draft[p.REG_LEGA_WIDTH], 850)
+        self.assertNotIn(p.REG_LEGA_WIDTH, window.dirty)
+        self.assertTrue(window.run_btn.isEnabled())
 
     def test_partial_apply_failure_and_recovery(self):
         link = ScriptedLink()
@@ -596,11 +808,12 @@ class TestGuiSim(unittest.TestCase):
         self.assertEqual([r.label for r in window.timing_strip.timeline.rows[:4]],
                          ["HP0 A", "HP0 B", "Анод A", "Анод B"])
         window.widgets[p.REG_PERIOD].setValue(1000.0)
+        window.widgets[p.REG_LEGA_ENABLE].setCurrentIndex(1)
         window.widgets[p.REG_LEGA_WIDTH].setValue(20.0)  # 1000 cycles
         self.assertTrue(window.draft[p.REG_LEGA_WIDTH] == 1000)
         rows = {r.key: r for r in window.timing_strip.timeline.rows}
         self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
-                         [(25000, 26000)])
+                         [(25002, 26002)])
         path = self.write_toml(regs={
             p.REG_PERIOD: 450000,
             p.REG_LEGA_ENABLE: 1,
@@ -616,9 +829,10 @@ class TestGuiSim(unittest.TestCase):
         rows = {r.key: r for r in window.timing_strip.timeline.rows}
         self.assertTrue(rows["hp0a"].enabled)
         self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
-                         [(25000, 35000)])
-        self.assertEqual([(s.start, s.end) for s in rows["hp0b"].segments],
-                         [(30000, 32000)])
+                         [(25002, 35002)])
+        # Leg B's request is entirely inside Leg A's window, so the real
+        # interlock suppresses B.
+        self.assertEqual(rows["hp0b"].segments, ())
         self.assertTrue(rows["ch2"].enabled)
         self.assertEqual([(s.start, s.end) for s in rows["ch2"].segments],
                          [(12500, 13000)])
@@ -1031,13 +1245,12 @@ class TestGuiSim(unittest.TestCase):
         rows = {r.key: r for r in window.timing_strip.timeline.rows}
         self.assertTrue(rows["hp0a"].enabled)
         self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
-                         [(25000, 26000)])
+                         [(25002, 26002)])
         enable.setCurrentIndex(0)
         self.assertEqual(window.draft[p.REG_LEGA_ENABLE], 0)
         rows = {r.key: r for r in window.timing_strip.timeline.rows}
         self.assertFalse(rows["hp0a"].enabled)
-        self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
-                         [(25000, 26000)])
+        self.assertEqual(rows["hp0a"].segments, ())
 
         path = self.write_toml("leg_a.toml", regs={48: 1}, port="COM9")
         self.assertTrue(window.load_toml_file(path))

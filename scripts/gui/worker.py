@@ -32,6 +32,7 @@ class LinkWorker(QThread):
     stateUpdated = pyqtSignal(object)
     regsUpdated = pyqtSignal(object, object, str)  # state, regs, context
     applyFinished = pyqtSignal(int, object, str, bool)  # batch, succeeded, error, cancelled
+    modeFinished = pyqtSignal(int, object)  # requested mode, state or None if stale/failed
     commandRejected = pyqtSignal(str)
     log = pyqtSignal(str)
 
@@ -50,6 +51,7 @@ class LinkWorker(QThread):
         self._batches: dict[int, dict] = {}
         self._next_batch = 1
         self._stopping = False
+        self._start_pending = False
 
     # --- thread-safe API (called from the GUI thread) -----------------------
     def _enqueue_locked(self, priority: int, command: tuple) -> None:
@@ -61,25 +63,47 @@ class LinkWorker(QThread):
             self._enqueue_locked(priority, command)
 
     def request_connect(self, port: str) -> None:
-        self._enqueue(PRIO_USER, ("connect", port))
+        with self._lock:
+            self._epoch += 1
+            self._start_pending = False
+            self._cancel_batches_locked()
+            self._enqueue_locked(PRIO_USER, ("connect", port))
 
     def request_disconnect(self) -> None:
         with self._lock:
             self._epoch += 1
+            self._start_pending = False
             self._cancel_batches_locked()
             self._enqueue_locked(PRIO_URGENT, ("disconnect",))
 
     def request_stop(self) -> None:
         with self._lock:
             self._epoch += 1
+            self._start_pending = False
             self._cancel_batches_locked()
-            self._enqueue_locked(PRIO_URGENT, ("mode", 0))
+            self._enqueue_locked(PRIO_URGENT, ("mode", 0, None))
 
-    def request_mode(self, mode: int) -> None:
-        self._enqueue(PRIO_USER, ("mode", int(mode)))
+    def request_mode(self, mode: int) -> bool:
+        mode = int(mode)
+        with self._lock:
+            if mode == 0:
+                self._epoch += 1
+                self._start_pending = False
+                self._cancel_batches_locked()
+                self._enqueue_locked(PRIO_URGENT, ("mode", 0, None))
+                return True
+            if not self._link_alive or self._start_pending:
+                return False
+            self._start_pending = True
+            self._enqueue_locked(PRIO_USER, ("mode", mode, self._epoch))
+            return True
 
-    def request_reset(self) -> None:
-        self._enqueue(PRIO_USER, ("reset",))
+    def request_reset(self) -> bool:
+        with self._lock:
+            if not self._link_alive:
+                return False
+            self._enqueue_locked(PRIO_USER, ("reset", self._epoch))
+            return True
 
     def request_status(self) -> None:
         with self._lock:
@@ -160,9 +184,9 @@ class LinkWorker(QThread):
         elif kind == "get":
             self._do_get(cmd[1], cmd[2])
         elif kind == "mode":
-            self._do_mode(cmd[1])
+            self._do_mode(cmd[1], cmd[2])
         elif kind == "reset":
-            self._do_reset()
+            self._do_reset(cmd[1])
         elif kind == "set":
             self._do_set(cmd[1], cmd[2], cmd[3], cmd[4])
 
@@ -170,6 +194,7 @@ class LinkWorker(QThread):
         self._close_link()
         with self._lock:
             self._epoch += 1
+            self._start_pending = False
             self._cancel_batches_locked()
             self._link_alive = False
             self._status_pending = False
@@ -207,6 +232,7 @@ class LinkWorker(QThread):
             self._status_pending = False
             self._get_pending = False
             self._epoch += 1
+            self._start_pending = False
             self._cancel_batches_locked()
         self.disconnected.emit()
 
@@ -238,26 +264,55 @@ class LinkWorker(QThread):
             with self._lock:
                 self._get_pending = False
 
-    def _do_mode(self, mode: int) -> None:
+    def _do_mode(self, mode: int, epoch: int | None) -> None:
         link = self._link
         if link is None:
+            if mode != 0:
+                with self._lock:
+                    self._start_pending = False
+            self.modeFinished.emit(mode, None)
+            return
+        with self._lock:
+            stale = mode != 0 and epoch != self._epoch
+            if stale:
+                self._start_pending = False
+        if stale:
+            self.modeFinished.emit(mode, None)
             return
         try:
             state = link.mode(mode)
         except Exception as exc:
             self._handle_error(exc)
+            if mode != 0:
+                with self._lock:
+                    self._start_pending = False
+            self.modeFinished.emit(mode, None)
             return
+        with self._lock:
+            stale = mode != 0 and epoch != self._epoch
+            if mode != 0:
+                self._start_pending = False
+        if stale:
+            self.modeFinished.emit(mode, None)
+            return
+        self.modeFinished.emit(mode, state)
         self.stateUpdated.emit(state)
 
-    def _do_reset(self) -> None:
+    def _do_reset(self, epoch: int) -> None:
         link = self._link
         if link is None:
             return
+        with self._lock:
+            if epoch != self._epoch:
+                return
         try:
             state = link.reset_fault()
         except Exception as exc:
             self._handle_error(exc)
             return
+        with self._lock:
+            if epoch != self._epoch:
+                return
         self.stateUpdated.emit(state)
 
     def _do_set(self, batch_id: int, addr: int, value: int, epoch: int) -> None:
@@ -325,5 +380,6 @@ class LinkWorker(QThread):
             self._status_pending = False
             self._get_pending = False
             self._epoch += 1
+            self._start_pending = False
             self._cancel_batches_locked()
         self.linkLost.emit(message)

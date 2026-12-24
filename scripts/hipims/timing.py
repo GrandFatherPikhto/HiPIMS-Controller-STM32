@@ -13,6 +13,7 @@ ZOOM_MIN = 1
 ZOOM_MAX = 64
 ANODE_DEAD_FLOOR = 15   # 300 ns floor in anode_channel.vhd
 ANODE_DEAD_MAX = 5000   # 100 us saturation in anode_channel.vhd
+HP0_DEAD_CYCLES = 50    # DEAD_TIME_CYCLES in leg_interlock.vhd (1 us @ 50 MHz)
 
 # Kingst-style saturated trace colours, assigned to rows in display order.
 _PALETTE = [
@@ -289,6 +290,136 @@ def _anode_legs(pwm_top: int, extra_dead: int) -> tuple[tuple[int, int], tuple[i
     return (a_off, a_high), (b_off, b_high)
 
 
+def _merge_intervals(intervals: list[tuple[int, int]],
+                     period: int) -> list[tuple[int, int]]:
+    clipped: list[tuple[int, int]] = []
+    for start, end in intervals:
+        s = max(0, min(period, int(start)))
+        e = max(0, min(period, int(end)))
+        if e > s:
+            clipped.append((s, e))
+    clipped.sort()
+    merged: list[list[int]] = []
+    for s, e in clipped:
+        if merged and s <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    return [(s, e) for s, e in merged]
+
+
+def _pulse_channel_intervals(windows: list[tuple[int, int]],
+                             period: int) -> list[tuple[int, int]]:
+    """Cycles where pulse_channel outputs high for [start, end) windows.
+
+    pulse_channel.vhd registers its comparison, so pulse_out in cycle p
+    reflects time_cnt from cycle p - 1: the request is delayed by one cycle.
+    """
+    shifted: list[tuple[int, int]] = []
+    if period <= 0:
+        return shifted
+    for start, end in windows:
+        s = max(0, min(period, int(start)))
+        e = max(0, min(period, int(end)))
+        if e <= s:
+            continue
+        if e < period:
+            shifted.append((s + 1, e + 1))
+        else:
+            if s + 1 < period:
+                shifted.append((s + 1, period))
+            shifted.append((0, 1))
+    return _merge_intervals(shifted, period)
+
+
+def _hp0_legs(period: int, windows_a: list[tuple[int, int]],
+              windows_b: list[tuple[int, int]],
+              dead: int = HP0_DEAD_CYCLES
+              ) -> tuple[list[Segment], list[Segment]]:
+    """Calculated steady-state HP0 A/B outputs for the real RTL.
+
+    Models pulse_channel (one cycle of pipeline) and leg_interlock (one more
+    cycle, A priority when both requests overlap, 50-cycle dead time) exactly,
+    without a per-cycle loop over the whole period: each constant-request
+    segment is stepped exactly for at most dead + 3 cycles and then settled.
+    This is a calculated model of the FPGA, not a measured waveform.
+    """
+    if period <= 0:
+        return [], []
+    req_a = _pulse_channel_intervals(windows_a, period)
+    req_b = _pulse_channel_intervals(windows_b, period)
+    points = {0, period}
+    for s, e in req_a:
+        points.add(s)
+        points.add(e)
+    for s, e in req_b:
+        points.add(s)
+        points.add(e)
+    ordered = sorted(points)
+    segments: list[tuple[int, int, bool, bool]] = []
+    for s, e in zip(ordered, ordered[1:]):
+        if e <= s:
+            continue
+        ra = any(a <= s < b for a, b in req_a)
+        rb = any(a <= s < b for a, b in req_b)
+        segments.append((s, e, ra, rb))
+
+    def settled(ra: bool, rb: bool) -> tuple[int, int, int, int]:
+        if ra:
+            return 1, 0, 0, dead
+        if rb:
+            return 0, 1, dead, 0
+        return 0, 0, dead, dead
+
+    def run_period(state: tuple[int, int, int, int]
+                   ) -> tuple[tuple[int, int, int, int],
+                              list[Segment], list[Segment]]:
+        runs_a: list[Segment] = []
+        runs_b: list[Segment] = []
+        open_a = open_b = False
+        start_a = start_b = 0
+
+        def record(a: int, b: int, pos: int) -> None:
+            nonlocal open_a, open_b, start_a, start_b
+            if a and not open_a:
+                start_a = pos
+                open_a = True
+            elif not a and open_a:
+                runs_a.append(Segment(start_a, pos))
+                open_a = False
+            if b and not open_b:
+                start_b = pos
+                open_b = True
+            elif not b and open_b:
+                runs_b.append(Segment(start_b, pos))
+                open_b = False
+
+        for seg_start, seg_end, ra, rb in segments:
+            steps = min(seg_end - seg_start, dead + 3)
+            pos = seg_start
+            for _ in range(steps):
+                a, b, ca, cb = state
+                record(a, b, pos)
+                a_next = 1 if (ra and b == 0 and cb >= dead) else 0
+                b_next = 1 if (rb and not ra and a == 0 and
+                               ca >= dead) else 0
+                ca_next = 0 if a else min(dead, ca + 1)
+                cb_next = 0 if b else min(dead, cb + 1)
+                state = (a_next, b_next, ca_next, cb_next)
+                pos += 1
+            if pos < seg_end:
+                state = settled(ra, rb)
+                record(state[0], state[1], pos)
+        record(0, 0, period)
+        return state, runs_a, runs_b
+
+    state = (0, 0, dead, dead)
+    for _ in range(2):
+        state, _, _ = run_period(state)
+    _state, runs_a, runs_b = run_period(state)
+    return runs_a, runs_b
+
+
 def build_timeline(regs: dict[int, int]) -> Timeline:
     raw_period = int(regs.get(p.REG_PERIOD, 0))
     valid = p.value_valid(p.REG_PERIOD, raw_period)
@@ -310,23 +441,40 @@ def build_timeline(regs: dict[int, int]) -> Timeline:
         rows.append(SignalRow(key, label, color, enabled, tuple(segments),
                               pwm, details))
 
-    # HP0 A (Leg A / cathode enable; missing key from an old draft means On)
+    # HP0 A and HP0 B go through pulse_channel + leg_interlock in the FPGA.
+    # Leg A (cathode enable; missing key from an old draft means On) has
+    # priority on a tie; the interlock keeps a 50-cycle (1 us) dead time
+    # between the legs, so the effective outputs differ from raw requests.
     leg_a_enable = _safe(regs, p.REG_LEGA_ENABLE, 1) == 1
     leg_a_width = _safe(regs, p.REG_LEGA_WIDTH)
-    seg = clip_segment(MARGIN_PRE, MARGIN_PRE + leg_a_width, 0, period)
-    add_row("hp0a", "HP0 A", colors["hp0a"], leg_a_enable,
-            [seg] if seg else [], f"ширина {format_us(leg_a_width / 50.0)} мкс")
-
-    # HP0 B
     leg_b_enable = _safe(regs, p.REG_LEGB_ENABLE) == 1
     leg_b_delay = _safe(regs, p.REG_LEGB_DELAY)
     leg_b_width = _safe(regs, p.REG_LEGB_WIDTH)
-    seg = clip_segment(MARGIN_PRE + leg_b_delay,
-                       MARGIN_PRE + leg_b_delay + leg_b_width, 0, period)
+
+    seg_a = clip_segment(MARGIN_PRE, MARGIN_PRE + leg_a_width, 0, period)
+    b_start = MARGIN_PRE + leg_b_delay
+    seg_b = clip_segment(b_start, b_start + leg_b_width, 0, period)
+    windows_a = [(seg_a.start, seg_a.end)] if (leg_a_enable and seg_a) else []
+    windows_b = [(seg_b.start, seg_b.end)] if (leg_b_enable and seg_b) else []
+    hp0a_segments, hp0b_segments = _hp0_legs(period, windows_a, windows_b)
+    interlock_note = ("расчётная модель leg_interlock: приоритет A, "
+                      "пауза 50 циклов (1 мкс)")
+    a_details = f"ширина {format_us(leg_a_width / 50.0)} мкс"
+    if not leg_a_enable:
+        a_details += ", Leg A выключен"
+    a_details += ", " + interlock_note
+    add_row("hp0a", "HP0 A", colors["hp0a"], leg_a_enable,
+            hp0a_segments, a_details)
+
+    b_details = (f"задержка {format_us(leg_b_delay / 50.0)} мкс, "
+                 f"ширина {format_us(leg_b_width / 50.0)} мкс")
+    if not leg_b_enable:
+        b_details += ", Leg B выключен"
+    elif windows_b and not hp0b_segments:
+        b_details += ", подавлен приоритетом A"
+    b_details += ", " + interlock_note
     add_row("hp0b", "HP0 B", colors["hp0b"], leg_b_enable,
-            [seg] if seg else [],
-            f"задержка {format_us(leg_b_delay / 50.0)} мкс, "
-            f"ширина {format_us(leg_b_width / 50.0)} мкс")
+            hp0b_segments, b_details)
 
     # Anode PWM burst: HP1 half-bridge legs A/B with dead time
     anode_enable = _safe(regs, p.REG_ANODE_ENABLE) == 1

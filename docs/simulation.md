@@ -80,6 +80,9 @@ $files = @(
 
 * The list repeats `set_global_assignment -name VHDL_FILE` from `Generator.qsf`; the testbench is
   analysed last.
+* `python scripts/check_firmware.py rtl` analyses all RTL in QSF order and runs both testbenches:
+  `tb_generator_v099` and `tb_hp0_interlock` (the latter checks exact HP0 A/B output cycles,
+  A priority, the 50-cycle dead time boundary and Leg A Off).
 * The testbench requires VHDL-2008; its watchdog is shortened to 20 ms (1 s in hardware).
 * `work-obj08.cf` is created in the run directory and is not tracked.
 * `spi.vcd` opens in GTKWave; `spi.opt` is a list of signal names from `tb_generator_v099`, not a
@@ -106,8 +109,9 @@ menu_sync_test.exe
 ```
 
 * `test/sync_host.c` — recovery from Off, On and Test, link loss, a failed write of each address
-  2..48, old FPGA firmware, watchdog versus reboot, a corrupted delay cache before a fault reset and
-  before a repeated mode selection.
+  2..48, old FPGA firmware (46-parameter SPI v3 rejected before register 48, current 47-parameter
+  FPGA accepted, old STM32 sequence fails on the current FPGA), watchdog versus reboot, a corrupted
+  delay cache before a fault reset and before a repeated mode selection.
 * `test/menu_host.c` — the menu with substituted flash, synchronisation, faults, SPI and LCD. The
   transcript (both LCD rows and the storage/sync journal) is compared with `test/menu_host.golden`
   (221 steps), the item table with `test/menu_host.fields` (addresses, ranges, steps, choices). The
@@ -116,7 +120,8 @@ menu_sync_test.exe
   two-sided delay clamping, flash untouched without rotation and the `!OVER` / `-!OVER` rows.
 * `test/menu_sync_host.c` — the menu, the glue and the sync state machine together: `D!` appears and
   clears, On is refused with one and with two invalid delays, a manual start is needed after the
-  fix, and a reset from Errors with a corrupted cache stops to Off without a new ENABLE=1. It also
+  fix, and a reset from Errors with a corrupted cache stops to Off without a new ENABLE=1. The old
+  46-parameter SPI v3 FPGA is rejected before any start. It also
   covers a menu cache mismatch against `storage_get` on direct navigation and on an already-open
   screen, confirm without rotation not writing a stale value, an error appearing during editing
   (untouched draft refreshed, changed draft preserved), cache corruption right before the first
@@ -128,8 +133,8 @@ menu_sync_test.exe
   incomplete frames, payload lengths before side effects, boundaries of all 47 registers, whole-frame
   TX reservation, debug text in the same ring and loss counters.
 * `test/uart_sync_host.c` — real USART + menu + glue + sync together: a RESET with an extra byte does
-  not restart On, a valid RESET does, a width SET reaches the LCD and survives view-and-confirm, and
-  CH8 synchronises.
+  not restart On, a valid RESET does, a width SET reaches the LCD and survives view-and-confirm,
+  CH8 synchronises, and the old 46-parameter FPGA is rejected before any start.
 * No board is needed. A `PASS: ...` line means success; details are in "Verification without a
   board" of [`firmware-stm32-menu.md`](firmware-stm32-menu.md).
 

@@ -81,6 +81,8 @@ class MainWindow(QMainWindow):
 
         self.selected_mode = 1
         self.active_mode = None
+        self._pending_start: int | None = None
+        self._stop_pending = False
         self.errors_dialog = ErrorsDialog(self)
 
         self._build_toolbar()
@@ -100,6 +102,7 @@ class MainWindow(QMainWindow):
         self.worker.linkLost.connect(self._on_link_lost)
         self.worker.stateUpdated.connect(self._on_state_updated)
         self.worker.regsUpdated.connect(self._on_regs_updated)
+        self.worker.modeFinished.connect(self._on_mode_finished)
         self.worker.applyFinished.connect(self._on_apply_finished)
         self.worker.commandRejected.connect(self._on_command_rejected)
         self.worker.log.connect(self._on_worker_log)
@@ -244,12 +247,25 @@ class MainWindow(QMainWindow):
 
         self.apply_btn = QPushButton("Применить настройки")
         self.apply_btn.clicked.connect(self.apply_settings)
+        self.revert_btn = QPushButton("Вернуть значения устройства")
+        self.revert_btn.setToolTip(
+            "Отменить черновик и вернуть подтверждённые значения устройства "
+            "без записи в контроллер")
+        self.revert_btn.clicked.connect(self.revert_draft)
+        self.draft_label = QLabel("Черновик: нет связи")
+        self.draft_label.setAccessibleName("Состояние черновика")
 
+        actions = QHBoxLayout()
+        actions.addWidget(self.apply_btn, 1)
+        actions.addWidget(self.revert_btn)
         root.addWidget(self.tabs, 1)
-        root.addWidget(self.apply_btn)
+        root.addLayout(actions)
 
         self.status_label = QLabel("Не подключено")
-        root.addWidget(self.status_label)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(self.draft_label)
+        root.addLayout(status_row)
         root.addWidget(self.log)
 
         self.setCentralWidget(central)
@@ -338,6 +354,7 @@ class MainWindow(QMainWindow):
             del self.invalid[addr]
             set_invalid_style(self.widgets[addr], False)
         self._update_timing_strip()
+        self._update_controls()
 
     def _update_timing_strip(self) -> None:
         self.timing_panel.set_registers(dict(self.draft))
@@ -361,6 +378,7 @@ class MainWindow(QMainWindow):
             self.draft[addr] = raw
             self._set_widget_raw(addr, raw, mark_invalid=not p.value_valid(addr, raw))
         self._update_timing_strip()
+        self._update_controls()
 
     # --- connection ----------------------------------------------------------
     def _set_connection_ui(self) -> None:
@@ -411,10 +429,11 @@ class MainWindow(QMainWindow):
         enabled = st == "connected"
         self.apply_btn.setEnabled(enabled)
         self.refresh_btn.setEnabled(enabled)
-        self.run_btn.setEnabled(enabled)
         if not enabled:
             self.active_mode = None
-            self._sync_run_button()
+            self._pending_start = None
+            self._stop_pending = False
+        self._update_controls()
 
     def toggle_connect(self) -> None:
         if self.connection_state == "connected":
@@ -435,6 +454,8 @@ class MainWindow(QMainWindow):
         self.connection_state = "connected"
         self.active_port = port
         self.device_state = state
+        self._pending_start = None
+        self._stop_pending = False
         self._apply_device_snapshot(regs)
         self._last_mode = state.get("mode", 0)
         self._set_connection_ui()
@@ -510,13 +531,14 @@ class MainWindow(QMainWindow):
         if context == "pre_apply":
             self._handle_pre_apply(regs)
         elif context == "post_apply":
-            self.apply_context = None
+            self._finish_post_apply(regs)
         elif context == "manual":
             self.log.appendPlainText(f"GET: получено {len(regs)} регистров.")
+        self._update_controls()
 
     def _update_state_view(self, state: dict) -> None:
         self.active_mode = state.get("mode", 0)
-        self._sync_run_button()
+        self._update_controls()
         self.errors_dialog.update_state(state)
         flags = []
         if not state.get("settings_ok", True):
@@ -564,6 +586,7 @@ class MainWindow(QMainWindow):
             "base": dict(self.confirmed_regs),
             "pending": pending,
         }
+        self._update_controls()
         self.log.appendPlainText("Проверка текущих настроек (GET)…")
         self.worker.request_get("pre_apply")
 
@@ -575,17 +598,27 @@ class MainWindow(QMainWindow):
         pending = ctx["pending"]
         conflicts: list[tuple[int, int, int, int]] = []
         send: list[tuple[int, int]] = []
-        satisfied: list[int] = []
+        satisfied: list[tuple[int, int]] = []
+        edited = False
         for addr, want in pending:
             fresh = int(regs.get(addr, 0))
+            if self.draft.get(addr) != want:
+                # A newer edit arrived while the pre-apply GET was in flight.
+                # Keep it visible and dirty for the next Apply.
+                if fresh == want:
+                    self.edit_base[addr] = fresh
+                edited = True
+                continue
             origin = int(self.edit_base.get(addr, base.get(addr, 0)))
             if fresh == want:
-                satisfied.append(addr)
+                satisfied.append((addr, want))
             elif fresh != origin:
                 conflicts.append((addr, origin, fresh, want))
             else:
                 send.append((addr, want))
-        for addr in satisfied:
+        for addr, want in satisfied:
+            if self.draft.get(addr) != want:
+                continue
             self.dirty.discard(addr)
             self.edit_base.pop(addr, None)
         if conflicts:
@@ -593,24 +626,43 @@ class MainWindow(QMainWindow):
                 self.apply_context = None
                 self.log.appendPlainText(
                     "Применение отменено: настройки на устройстве изменились.")
+                self._update_controls()
                 return
-            send.extend((addr, want) for addr, _old, _fresh, want in conflicts)
+            for addr, _old, _fresh, want in conflicts:
+                if self.draft.get(addr) == want:
+                    send.append((addr, want))
+                else:
+                    edited = True
         if not send:
             self.apply_context = None
-            self.log.appendPlainText("Настройки уже совпадают с устройством.")
+            if edited:
+                self.log.appendPlainText(
+                    "Применение: черновик изменён во время проверки.")
+            else:
+                self.log.appendPlainText(
+                    "Настройки уже совпадают с устройством.")
+            self._update_controls()
             return
         self._applying = True
         batch_id = self.worker.request_apply(send)
         ctx["stage"] = "sending"
         ctx["batch_id"] = batch_id
+        ctx["sent"] = dict(send)
         self.log.appendPlainText(f"Применение: {len(send)} SET…")
+        self._update_controls()
 
     def _on_apply_finished(self, batch_id: int, succeeded: list, error: str,
                            cancelled: bool) -> None:
-        self._applying = False
         ctx = self.apply_context
-        total = len(ctx.get("pending", [])) if ctx else len(succeeded)
-        for addr, _value in succeeded:
+        if not ctx or ctx.get("stage") != "sending":
+            return
+        if ctx.get("batch_id") != batch_id:
+            return
+        self._applying = False
+        total = len(ctx.get("pending", []))
+        for addr, value in succeeded:
+            if self.draft.get(addr) != int(value):
+                continue
             self.dirty.discard(addr)
             self.edit_base.pop(addr, None)
         if error:
@@ -620,11 +672,22 @@ class MainWindow(QMainWindow):
                 f"Применение остановлено; применено {len(succeeded)} из {total}.")
         elif succeeded:
             self.log.appendPlainText(f"Применено SET: {len(succeeded)}.")
+        sent = dict(ctx.get("sent", {}))
         if self.connection_state == "connected":
-            self.apply_context = {"stage": "post_apply"}
+            self.apply_context = {"stage": "post_apply", "sent": sent}
             self.worker.request_get("post_apply")
         else:
             self.apply_context = None
+        self._update_controls()
+
+    def _finish_post_apply(self, regs: dict[int, int]) -> None:
+        ctx = self.apply_context or {}
+        for addr, sent in (ctx.get("sent") or {}).items():
+            sent_value = int(sent)
+            if (self.draft.get(addr) != sent_value
+                    and int(regs.get(addr, sent_value)) == sent_value):
+                self.edit_base[addr] = sent_value
+        self.apply_context = None
 
     def _on_command_rejected(self, message: str) -> None:
         self.log.appendPlainText(f"Команда: {message}")
@@ -632,35 +695,127 @@ class MainWindow(QMainWindow):
     def _on_worker_log(self, message: str) -> None:
         self.log.appendPlainText(message)
 
-    def _choose_mode(self, mode: int) -> None:
-        self.selected_mode = mode
-        if self.connection_state == "connected":
-            self.worker.request_mode(mode)
-            self.log.appendPlainText(f"Режим: запрос {p.MODE_NAMES.get(mode, '?')}")
+    def _apply_in_progress(self) -> bool:
+        return bool(self._applying or self.apply_context is not None)
+
+    def _start_block_reason(self) -> str | None:
+        if self.connection_state != "connected":
+            return "нет подключения"
+        if self._apply_in_progress():
+            return "идёт применение настроек"
+        state = self.device_state
+        if state is None or not state.get("ready", False):
+            return "контроллер не готов"
+        if not state.get("settings_ok", True):
+            return "недопустимые задержки на устройстве"
+        if self.invalid:
+            return "есть недопустимые значения"
+        pending = self._pending_changes()
+        if pending:
+            return f"черновик не применён ({len(pending)})"
+        return None
+
+    def _update_draft_state(self) -> None:
+        connected = self.connection_state == "connected"
+        pending = self._pending_changes() if connected else []
+        if not connected:
+            self.draft_label.setText("Черновик: нет связи")
+            self.draft_label.setStyleSheet("color: #6e7681;")
+            self.revert_btn.setEnabled(False)
+        elif pending:
+            self.draft_label.setText(
+                f"Черновик не применён: {len(pending)}")
+            self.draft_label.setStyleSheet(
+                "color: #d29922; font-weight: 600;")
+            self.revert_btn.setEnabled(not self._apply_in_progress())
         else:
-            self.log.appendPlainText("Режим: сначала подключитесь.")
+            self.draft_label.setText("Черновик совпадает с устройством")
+            self.draft_label.setStyleSheet("color: #2ea043;")
+            self.revert_btn.setEnabled(False)
+
+    def _update_controls(self) -> None:
+        self._update_draft_state()
         self._sync_run_button()
+
+    def revert_draft(self) -> None:
+        if self.connection_state != "connected":
+            return
+        if self._apply_in_progress():
+            self.log.appendPlainText(
+                "Возврат черновика недоступен во время применения.")
+            return
+        self.dirty.clear()
+        self.edit_base.clear()
+        self.invalid.clear()
+        self._apply_device_snapshot(dict(self.confirmed_regs))
+        self.log.appendPlainText(
+            "Черновик возвращён к значениям устройства.")
+
+    def _choose_mode(self, mode: int) -> None:
+        mode = int(mode)
+        if mode == 0:
+            self._request_stop()
+            return
+        self.selected_mode = mode
+        if self.connection_state != "connected":
+            self.log.appendPlainText("Режим: сначала подключитесь.")
+            self._update_controls()
+            return
+        if self._pending_start is not None:
+            self.log.appendPlainText("Запуск уже ожидает подтверждения.")
+            self._update_controls()
+            return
+        reason = self._start_block_reason()
+        if reason is not None:
+            self.log.appendPlainText(f"Запуск запрещён: {reason}.")
+            self._update_controls()
+            return
+        if not self.worker.request_mode(mode):
+            self.log.appendPlainText("Режим: запуск не принят.")
+            self._update_controls()
+            return
+        self._pending_start = mode
+        self.log.appendPlainText(f"Режим: запрос {p.MODE_NAMES.get(mode, '?')}")
+        self._update_controls()
+
+    def _request_stop(self) -> None:
+        if (self.apply_context
+                and self.apply_context.get("stage") == "checking"):
+            self.apply_context = None
+            self.log.appendPlainText("Применение отменено: нажат Стоп.")
+        self._pending_start = None
+        self._stop_pending = True
+        self.worker.request_stop()
+        self.log.appendPlainText("Стоп: запрос…")
+        self._update_controls()
 
     def _run_clicked(self) -> None:
         if self.connection_state != "connected":
             return
-        if self.active_mode in (1, 2):
-            if self.apply_context and self.apply_context.get("stage") == "checking":
-                self.apply_context = None
-                self.log.appendPlainText("Применение отменено: нажат Стоп.")
-            self.worker.request_stop()
-            self.log.appendPlainText("Стоп: запрос…")
+        if (self.active_mode in (1, 2) or self._pending_start is not None
+                or self._stop_pending):
+            self._request_stop()
         else:
-            self.worker.request_mode(self.selected_mode)
-            self.log.appendPlainText(
-                f"Режим: запрос {p.MODE_NAMES.get(self.selected_mode, '?')}")
+            self._choose_mode(self.selected_mode)
+
+    def _on_mode_finished(self, mode: int, _state) -> None:
+        if mode == 0:
+            self._stop_pending = False
+        if mode == 0 or mode == self._pending_start:
+            self._pending_start = None
+        self._update_controls()
 
     def _sync_run_button(self) -> None:
+        connected = self.connection_state == "connected"
+        pending = self._pending_start is not None
         running = self.active_mode in (1, 2)
-        if running:
+        if running or pending or self._stop_pending:
             self.run_btn.setText("Стоп")
             self.run_btn.setIcon(self._icon("stop"))
             self.run_btn.setMenu(None)
+            self.run_btn.setEnabled(connected)
+            self.start_action.setEnabled(False)
+            self.test_action.setEnabled(False)
             return
         if self.selected_mode == 2:
             self.run_btn.setText("Тест")
@@ -670,6 +825,10 @@ class MainWindow(QMainWindow):
             self.run_btn.setIcon(self._icon("play"))
         self.run_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.run_btn.setMenu(self.run_menu)
+        can_start = connected and self._start_block_reason() is None
+        self.run_btn.setEnabled(can_start)
+        self.start_action.setEnabled(can_start)
+        self.test_action.setEnabled(can_start)
 
     def set_mode(self, mode: int) -> None:
         self._choose_mode(mode)
@@ -742,6 +901,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("last_toml", str(path))
         self._update_toml_tooltips()
         self._update_timing_strip()
+        self._update_controls()
         prefix = "Автозагружено" if autoload else "Загружено"
         self.log.appendPlainText(f"{prefix}: {path} (применение — по кнопке)")
         return True

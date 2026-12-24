@@ -12,7 +12,19 @@ are run from the repository root unless stated otherwise.
 
 **The FPGA and STM32 firmwares must match.** The current pair implements SPI v3 (see
 [`firmware-fpga.md`](firmware-fpga.md), section 5). Old STM32 firmware with new FPGA firmware
-(and vice versa) will not work.
+(and vice versa) will not work. SPI v3 alone is not enough: register 48 (Leg A enable) added a
+47th parameter after the first SPI v3 image.
+
+| FPGA image | Parameters | Register 48 | With current STM32 firmware |
+| --- | --- | --- | --- |
+| Current `Generator-v099-SPIv3-EPCQ32A.jic` built from this RTL | 47 (2..48) | Leg A enable | Accepted: `CONFIG_VALID` = 0 after 2..47, 1 after 48 |
+| Previous SPI v3 `.jic` built before Leg A enable | 46 (2..47) | ACK, ignored | Rejected: `ready = 0`, On/Test refused, no `ENABLE = 1` is sent |
+| Pre-SPI-v3 `.jic` | — | — | Rejected by the BOOT_INFO signature check |
+
+The compatibility check uses a separate `STATUS` poll after parameters 2..47 before register 48
+is written; the wire protocol, flash format, register addresses and Test recovery policy are
+unchanged. Old STM32 firmware on the current FPGA also fails its `CONFIG_VALID` check after
+2..47, so it cannot start either.
 
 ## 1. Prerequisites
 
@@ -169,9 +181,12 @@ try {
 }
 ```
 
-The current SPI v3 image is `Generator-v099-SPIv3-EPCQ32A.jic`; a `.jic` with the older name
-(without `SPIv3`) belongs to the previous firmware revision and must not be used with the current
-pair. Recreate the `.jic` from the new `.sof` after every RTL change.
+The current SPI v3 image is `Generator-v099-SPIv3-EPCQ32A.jic` built from the current RTL
+(`NUM_REGS = 49`, 47 parameters 2..48 including Leg A enable). A `.jic` with the older name
+(without `SPIv3`) belongs to the previous firmware revision, and an SPI v3 `.jic` built before
+register 48 has only 46 parameters and is rejected by the current STM32 firmware. The file name
+alone is not proof of compatibility; recreate the `.jic` from the new `.sof` after every RTL
+change.
 
 Programming the flash and verifying the CRC:
 

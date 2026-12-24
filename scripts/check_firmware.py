@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MCU = ROOT / "firmware/STM32F103C8T6/LCD_Menu"
 FPGA = ROOT / "firmware/fpga/HiPIMS-Generator"
 TB = FPGA / "tb/tb_generator_v099.vhd"
+HP0_TB = FPGA / "tb/tb_hp0_interlock.vhd"
+TBS = (TB, HP0_TB)
 
 
 def rtl_files():
@@ -47,10 +49,17 @@ def host_checks(work):
 
 def simulate(work):
     ghdl = os.getenv("GHDL", "ghdl")
-    print("GHDL", TB.stem, flush=True)
-    for action, args in [("-a", [*rtl_files(), TB]), ("-e", [TB.stem]),
-                         ("-r", [TB.stem, "--assert-level=error"])]:
-        subprocess.run([ghdl, action, "--std=08", *args], cwd=work, check=True, timeout=180)
+    subprocess.run([ghdl, "-a", "--std=08", *rtl_files()],
+                   cwd=work, check=True, timeout=180)
+    for tb in TBS:
+        print("GHDL", tb.stem, flush=True)
+        subprocess.run([ghdl, "-a", "--std=08", tb],
+                       cwd=work, check=True, timeout=180)
+        subprocess.run([ghdl, "-e", "--std=08", tb.stem],
+                       cwd=work, check=True, timeout=180)
+        subprocess.run([ghdl, "-r", "--std=08", tb.stem,
+                        "--assert-level=error"],
+                       cwd=work, check=True, timeout=180)
 
 
 def main():

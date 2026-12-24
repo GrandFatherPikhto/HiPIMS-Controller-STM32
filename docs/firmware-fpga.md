@@ -220,6 +220,11 @@ Points important for the STM32 firmware:
   but the `CS_N high` gap between retries must also be noticeably longer than 80 ns, otherwise the
   gap itself is filtered out.
 * A frame with a bad CRC gets NACK. An unknown address with a valid CRC gets ACK without a write.
+* CONFIG_VALID is raised only after all 47 parameters 2..48 are received. The previous SPI v3
+  image (46 parameters, register 48 ignored with ACK) raises it after 2..47; the STM32 firmware
+  distinguishes the two with a separate `STATUS` write before parameter 48 and rejects the old
+  image (`ready = 0`, no start). The boot signatures are identical, so the parameter count is the
+  compatibility marker.
 
 ## 6. Protection and fault signals
 
@@ -233,6 +238,11 @@ cycles. On a tie leg A has priority.
 * Anode half-bridge (HP1): the threshold is set at run time. `MIN_DEAD_TIME_CYCLES = 15` cycles
   (300 ns) is a hard floor that cannot be reduced over SPI; `REG_ANODE_DEADTIME` is added to the
   floor and the sum saturates at `MAX_DEAD_TIME_CYCLES = 5000` cycles (100 µs).
+* `pulse_channel` and `leg_interlock` are registered: a request window appears at the output two
+  cycles later, and the counter resets while the leg is high. The GUI timing strip calculates the
+  effective HP0 outputs from these rules (A priority, two-cycle pipeline, 50-cycle dead time) as a
+  model, not a measurement; `tb_hp0_interlock.vhd` checks the exact boundary (a 51-cycle B window
+  still misses the counter, 52 cycles produce one output cycle) and the wrapped window.
 
 ### 6.2. Driver fault latch (`driver_fault_guard`)
 
@@ -304,12 +314,17 @@ Project specifics:
 
 Verification:
 
-* **Simulation.** Testbench
-  [`tb/tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) is run in
-  GHDL in VHDL-2008 mode. It checks CRC and frame abort on `CS_N`, both legs of each pair, dead
-  time, CH channels (including CH11), Leg A Off, fault reset and restart. The watchdog is shortened to 20 ms
-  in the testbench. Incomplete parameter sets, boot signatures, timeout in both modes and abort of
-  an active pulse are checked as well.
+* **Simulation.** Testbenches are run in GHDL in VHDL-2008 mode by
+  `python scripts/check_firmware.py rtl`:
+  [`tb/tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) checks
+  CRC and frame abort on `CS_N`, both legs of each pair, dead time, CH channels (including CH11),
+  Leg A Off, fault reset and restart; the watchdog is shortened to 20 ms in the testbench.
+  Incomplete parameter sets, boot signatures, timeout in both modes and abort of an active pulse
+  are checked as well.
+  [`tb/tb_hp0_interlock.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_hp0_interlock.vhd) checks
+  the HP0 A/B outputs cycle by cycle against `pulse_channel` + `leg_interlock`: single leg,
+  coincident requests (A priority), partial overlap, B before A, Leg A Off, the 51/52-cycle
+  dead-time boundary and a window crossing the period end.
 * **Quartus.** Pin placement (fitter) and internal `CLK50` timing (STA) are checked.
 * **Bench.** The test and monitor projects (`test.qpf`, `diag.qpf`, `probe.qpf`, monitor) are
   described in [`fpga-diagnostics.md`](fpga-diagnostics.md). Bench results are in

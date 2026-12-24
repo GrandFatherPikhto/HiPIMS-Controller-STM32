@@ -198,7 +198,9 @@ outputs stay "0" while the FPGA is being configured. These outputs go to the
 
 ## Firmware
 
-**Update both firmwares together: the current pair implements SPI v3.** Keep the power modules
+**Update both firmwares together: the current pair implements SPI v3 with 47 parameters (2..48,
+register 48 = Leg A enable).** An older SPI v3 image without register 48 (46 parameters) is rejected
+by the current STM32 firmware; rebuild the `.jic` from the current RTL. Keep the power modules
 disconnected and J10/J11 unplugged during bench work — neither the firmware nor the test projects
 replace the power-stage protection.
 

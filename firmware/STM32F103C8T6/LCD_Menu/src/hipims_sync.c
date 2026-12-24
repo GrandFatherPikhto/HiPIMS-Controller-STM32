@@ -115,10 +115,21 @@ static bool configure(enable_mode_t target)
     boot_seen = false;
     had_session = true;
 
-    for (uint8_t addr = HIPIMS_REG_PERIOD; addr < HIPIMS_NUM_REGS; ++addr)
+    for (uint8_t addr = HIPIMS_REG_PERIOD;
+         addr < HIPIMS_REG_LEGA_ENABLE; ++addr)
     {
         if (!hipims_spi_write_reg(addr, upload_value(addr))) return false;
     }
+    /* A current FPGA needs address 48 as the last parameter of the session:
+     * CONFIG_VALID stays 0 after 2..47 and becomes 1 only after 48. The
+     * previous SPI v3 FPGA (46 parameters) already raises CONFIG_VALID after
+     * 2..47 and ignores 48 with an ACK. STATUS describes the state before the
+     * STATUS write, so this explicit poll distinguishes the two revisions
+     * without changing the wire protocol; an old FPGA is rejected before it
+     * can ever accept an ENABLE=1. */
+    if (!check_state(0)) return false;
+    if (!hipims_spi_write_reg(HIPIMS_REG_LEGA_ENABLE,
+                              upload_value(HIPIMS_REG_LEGA_ENABLE))) return false;
     if (!check_state(HIPIMS_STATUS_CONFIG_VALID)) return false;
 
     /* With an unrepresentable delay the session may stay in Off only: do

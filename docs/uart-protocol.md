@@ -103,6 +103,18 @@ Status header (13 bytes): `mode u8`, `ready u8`, `settings_ok u8`,
   keeps the cathode running after an upgrade; setting it to 0 allows runs
   without the cathode. `DATA` payload = 13 + 47 × 4 = 201 bytes (max 220).
   A value outside its range returns `ERR RANGE` with no flash or SPI write.
+* FPGA-image compatibility is checked before any start without changing the
+  wire protocol. After writing parameters 2..47 the STM32 performs a separate
+  `STATUS` write: on the current FPGA (`NUM_REGS = 49`, 47 parameters)
+  `CONFIG_VALID` is still 0 before the mandatory register 48 and becomes 1
+  after it, while the previous SPI v3 FPGA (46 parameters) raises
+  `CONFIG_VALID` after 2..47 and ACKs register 48 while ignoring it. That old
+  image is rejected (`ready = 0`, `MODE On/Test` stays `Off`, no `ENABLE = 1`
+  is sent) and the check repeats on every reconfiguration. Old STM32 firmware
+  on the current FPGA also fails its `CONFIG_VALID` check after 2..47. Boot
+  signature, flash format, register addresses and Test recovery policy are
+  unchanged; image names are distinguished in
+  [`firmware-build.md`](firmware-build.md).
 * `SET` on a delay runs `hipims_sync_precommit_check()` first (stops the
   generator on the OLD stored value if needed), then `storage_set()` and
   `hipims_sync_update()`, exactly like a menu confirm. Other registers follow
@@ -146,8 +158,10 @@ the protocol-level GUI behaviour is summarised below.
   `STATUS` and background `GET` are coalesced so they cannot pile up. Priority
   order: urgent/Stop 0/−100, user 10, Apply 20, background GET 85, STATUS 90.
   Connection, `AUTO` detection and the initial `GET` run in the worker. A Stop
-  increments the epoch, cancels remaining queued `SET`s of the batch and sends
-  `MODE 0` ahead of them.
+  increments the epoch, cancels remaining queued `SET`s of the batch, sends
+  `MODE 0` ahead of them and invalidates queued `On`/`Test` starts and
+  `RESET`s. A pending start blocks duplicate starts; after a confirmed `Off` a
+  new explicit start is allowed.
 * **Connection state.** The toolbar button switches between the
   [`connect.svg`](../scripts/gui/icons/connect.svg) and
   [`disconnect.svg`](../scripts/gui/icons/disconnect.svg) plug/unplug icons
@@ -172,14 +186,21 @@ the protocol-level GUI behaviour is summarised below.
   stored in `QSettings` (`ui/tab_index`) and restored on start.
 * **Snapshot, draft and Apply.** The confirmed device snapshot is separate from
   the form draft; only fields whose draft differs from the snapshot are sent.
-  Apply first requests a fresh `GET`
-  ([`_handle_pre_apply()`](../scripts/gui/main_window.py#L580)), compares it
+  The status row shows whether the draft matches the device; Start and Test are
+  blocked while the draft differs (values are compared, not only `dirty`),
+  while Apply is running or while the device is not ready, and Stop stays
+  available. **Вернуть значения устройства**
+  ([`revert_draft()`](../scripts/gui/main_window.py#L740)) restores the draft
+  locally without `SET`. Apply first requests a fresh `GET`
+  ([`_handle_pre_apply()`](../scripts/gui/main_window.py#L593)), compares it
   with the value at the moment editing started and asks for confirmation on a
-  conflict ([`_confirm_conflicts()`](../scripts/gui/main_window.py#L536)). On
-  completion ([`_on_apply_finished()`](../scripts/gui/main_window.py#L608))
-  the succeeded fields are cleared from the dirty set and a follow-up `GET`
-  refreshes the snapshot. Periodic `GET` runs every 2 s and never overwrites
-  fields the operator has changed.
+  conflict ([`_confirm_conflicts()`](../scripts/gui/main_window.py#L558)). On
+  completion ([`_on_apply_finished()`](../scripts/gui/main_window.py#L654))
+  a field is cleared from the dirty set only if its current draft still equals
+  the sent value, and a follow-up `GET` refreshes the snapshot. A newer edit
+  made while the pre-apply `GET`, `SET` batch or post-apply `GET` is in flight
+  is preserved for the next Apply. Periodic `GET` runs every 2 s and never
+  overwrites fields the operator has changed.
 * **Units, steps and names.** Time fields are microseconds with two decimals,
   always snapped to one 50 MHz cycle (0.02 µs) in
   [`CycleSpinBox`](../scripts/gui/widgets.py#L12); anode deadtime is in
@@ -193,19 +214,19 @@ the protocol-level GUI behaviour is summarised below.
   is not sent until the operator explicitly changes it.
 * **TOML.** `[port] device = "COM…"` and `[registers]` with `addr = raw` entries
   for addresses 2..48. The file is fully validated before the form is touched
-  ([`_read_toml_file()`](../scripts/gui/main_window.py#L683)); loading fills
+  ([`_read_toml_file()`](../scripts/gui/main_window.py#L842)); loading fills
   the draft (and the port combo only while disconnected) without applying
-  anything ([`load_toml_file()`](../scripts/gui/main_window.py#L723)). Saving
+  anything ([`load_toml_file()`](../scripts/gui/main_window.py#L882)). Saving
   works offline and stores all 47 draft values
-  ([`save_toml_file()`](../scripts/gui/main_window.py#L749)). «Сохранить TOML»
+  ([`save_toml_file()`](../scripts/gui/main_window.py#L909)). «Сохранить TOML»
   writes to the current file without a dialog (the dialog opens only when the
   file is still absent or has disappeared)
-  ([`save_toml()`](../scripts/gui/main_window.py#L783)); «Сохранить как…»
-  selects a new file ([`save_toml_as()`](../scripts/gui/main_window.py#L790))
+  ([`save_toml()`](../scripts/gui/main_window.py#L943)); «Сохранить как…»
+  selects a new file ([`save_toml_as()`](../scripts/gui/main_window.py#L950))
   and «Выбрать TOML…» opens and loads another file
-  ([`load_toml()`](../scripts/gui/main_window.py#L797)). The path of the last
+  ([`load_toml()`](../scripts/gui/main_window.py#L957)). The path of the last
   loaded/saved file is kept in `QSettings` and reloaded on start
-  ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L804)).
+  ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L964)).
 * **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L62) draws
   the visible part of the period left-to-right like a logic analyser, with a
   µs ruler on top and rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B` and
@@ -222,39 +243,46 @@ the protocol-level GUI behaviour is summarised below.
   window). This is a fixed FPGA margin, not a form field: Leg B, anode and
   channel delays are measured from the Leg A start (for example, Leg B Delay
   200 µs starts at 700 µs). The geometry is computed without Qt in
-  [`build_timeline()`](../scripts/hipims/timing.py#L292): full period =
+  [`build_timeline()`](../scripts/hipims/timing.py#L423): full period =
   raw + 50 000, Leg A starts at 25 000, negative delays and segments beyond
   the period are clipped, disabled channels stay computed but are hidden in the
   strip (Leg A Off hides `HP0 A`),
   dense PWM is shown as
   a band, and an invalid period shows a message instead of a picture. Anode
-  legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L267):
+  legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L268):
   complementary PWM burst (`REG_ANODE_PERIOD + 1` cycles), dead time 15 cycles
   (300 ns) + `REG_ANODE_DEADTIME`, A priority, pulses cut by the window end.
+  HP0 A/B are calculated as the effective outputs of `pulse_channel` and
+  `leg_interlock` in [`_hp0_legs()`](../scripts/hipims/timing.py#L335):
+  registered two-cycle pipeline, Leg A priority on overlapping requests and
+  the 50-cycle (1 µs) dead time; Leg A Off removes its request while Leg B
+  keeps working. This is a calculated model, not a measured waveform, marked
+  in the row tooltip and checked cycle by cycle against GHDL in
+  [`tb_hp0_interlock.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_hp0_interlock.vhd).
   The strip follows the form draft live, including a loaded TOML. A thin
   vertical cursor follows the mouse inside the plot and shows the absolute time
   from the period start in a badge near the top
-  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L386)); it clears when the
+  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L534)); it clears when the
   mouse leaves the plot.
   [`TimingPanel`](../scripts/gui/timing_strip.py#L397) adds a 1–64× zoom slider,
   an «До, мкс» row (slider plus exact end field), horizontal panning, a
   «По периоду» reset button, a «Центр по запуску» button that centers the
   window on the Leg A start (keeping the span when zoomed, 1000 µs at 1×, via
-  [`window_for_center()`](../scripts/hipims/timing.py#L403)) and a
+  [`window_for_center()`](../scripts/hipims/timing.py#L551)) and a
   «Вид сигналов…» dialog for per-signal colour and line width (Kingst default
   palette, [`SignalStyleDialog`](../scripts/gui/signal_style_dialog.py#L29),
   saved as `ui/signal_styles`); the visible
   window and ruler ticks are computed in
-  [`visible_window()`](../scripts/hipims/timing.py#L122),
-  [`window_for_end()`](../scripts/hipims/timing.py#L136) and
-  [`window_ticks()`](../scripts/hipims/timing.py#L172), and zooming keeps the
+  [`visible_window()`](../scripts/hipims/timing.py#L123),
+  [`window_for_end()`](../scripts/hipims/timing.py#L137) and
+  [`window_ticks()`](../scripts/hipims/timing.py#L173), and zooming keeps the
   view centre. An end left of the current start resets the start to 0; the
   actual zoom is shown fractionally (for example ×8.33) and the minimum window
   is 1/64 of the period. Zoom, scroll and trace style are stored in `QSettings`
   (`ui/timing_zoom`, `ui/timing_scroll`, `ui/signal_styles`) and restored on
   start
-  ([`_restore_timing_view()`](../scripts/gui/main_window.py#L814),
-  [`_save_timing_view()`](../scripts/gui/main_window.py#L845)).
+  ([`_restore_timing_view()`](../scripts/gui/main_window.py#L974),
+  [`_save_timing_view()`](../scripts/gui/main_window.py#L1005)).
 
 ## 8. Verification without a board
 
@@ -264,8 +292,9 @@ the protocol-level GUI behaviour is summarised below.
   [`test/uart_sync_host.c`](../firmware/STM32F103C8T6/LCD_Menu/test/uart_sync_host.c)
   (malformed RESET with an extra byte does not restart `On`, a valid RESET
   does, a width `SET` reaches the LCD and survives view-and-confirm). Both are
-  part of `python scripts/check_firmware.py host` (five C tests plus GHDL).
-* PC unit tests (66 tests, PyQt6 tests skipped if Qt is missing) from
+  part of `python scripts/check_firmware.py host` (five C tests); `all` also
+  runs two GHDL testbenches, `tb_generator_v099` and `tb_hp0_interlock`.
+* PC unit tests (73 tests, PyQt6 tests skipped if Qt is missing) from
   `scripts/`:
 
   ```sh

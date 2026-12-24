@@ -7,8 +7,9 @@
 #include "hipims_sync.h"
 
 static uint8_t state, status;
-static bool fresh = true, offline, legacy, uploading;
+static bool fresh = true, offline, legacy, uploading, old_spi46, wrote_48;
 static unsigned next_addr, starts, polls;
+static int pre48_valid = -1, post48_valid = -1;
 static int reject = -1;
 static int32_t saved = 1;
 static int32_t flash[HIPIMS_NUM_REGS];
@@ -57,6 +58,8 @@ static void reset_fpga(bool reboot)
     state = 0;
     fresh = reboot;
     uploading = false;
+    wrote_48 = false;
+    pre48_valid = post48_valid = -1;
 }
 
 bool hipims_spi_write_reg(uint8_t addr, int32_t value)
@@ -73,7 +76,14 @@ bool hipims_spi_write_reg(uint8_t addr, int32_t value)
         uploading = true;
         next_addr = 2;
     }
-    else if (addr == HIPIMS_REG_STATUS) ++polls;
+    else if (addr == HIPIMS_REG_STATUS)
+    {
+        ++polls;
+        if (next_addr == HIPIMS_REG_LEGA_ENABLE && !wrote_48)
+            pre48_valid = (status & HIPIMS_STATUS_CONFIG_VALID) != 0;
+        if (wrote_48)
+            post48_valid = (status & HIPIMS_STATUS_CONFIG_VALID) != 0;
+    }
     else if (addr == HIPIMS_REG_ENABLE)
     {
         if (value == 0) state &= 0x7F;
@@ -90,10 +100,23 @@ bool hipims_spi_write_reg(uint8_t addr, int32_t value)
         assert(state == HIPIMS_STATUS_CONFIG_VALID);
         if (value == HIPIMS_TEST_COMMAND) state |= HIPIMS_STATUS_TEST_ACTIVE;
     }
+    else if (addr == HIPIMS_REG_LEGA_ENABLE)
+    {
+        wrote_48 = true;
+        if (uploading && next_addr == HIPIMS_REG_LEGA_ENABLE)
+        {
+            assert(value == uploaded_value(addr));
+            next_addr = HIPIMS_NUM_REGS;
+            uploading = false;
+            state = HIPIMS_STATUS_CONFIG_VALID;
+        }
+        /* Previous 46-parameter SPI v3 FPGA ignores 48 with an ACK. */
+    }
     else if (uploading)
     {
         assert(addr == next_addr && value == uploaded_value(addr));
-        if (++next_addr == HIPIMS_NUM_REGS)
+        ++next_addr;
+        if (old_spi46 && next_addr == HIPIMS_REG_LEGA_ENABLE)
         {
             uploading = false;
             state = HIPIMS_STATUS_CONFIG_VALID;
@@ -110,6 +133,9 @@ static void host_reset(void)
     offline = false;
     legacy = false;
     uploading = false;
+    old_spi46 = false;
+    wrote_48 = false;
+    pre48_valid = post48_valid = -1;
     reject = -1;
     state = 0;
     memset(last_value, 0, sizeof last_value);
@@ -187,6 +213,45 @@ int main(void)
     legacy = true;
     hipims_sync_select(ENABLE_ON);
     assert(!hipims_sync_ready() && starts == before);
+
+    /* --- SPI v3 image compatibility around register 48 --- */
+    /* Current FPGA: CONFIG_VALID stays 0 after 2..47 and rises after 48. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    hipims_sync_init();
+    assert(hipims_sync_ready() && hipims_sync_mode() == ENABLE_OFF);
+    assert(pre48_valid == 0 && post48_valid == 1 && wrote_48);
+
+    /* Previous SPI v3 FPGA (46 parameters): it raises CONFIG_VALID after
+     * 2..47 and ignores 48 with an ACK. Reject it before writing 48; ready
+     * stays 0, no ENABLE=1 is ever sent and a reconfiguration repeats this. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    old_spi46 = true;
+    before = starts;
+    hipims_sync_init();
+    assert(!hipims_sync_ready() && starts == before && !wrote_48);
+    assert(pre48_valid == 1);
+    hipims_sync_select(ENABLE_ON);
+    assert(!hipims_sync_ready() && hipims_sync_mode() == ENABLE_OFF);
+    assert(starts == before && !wrote_48);
+    unsigned compatible_polls = polls;
+    hipims_sync_poll();
+    assert(!hipims_sync_ready() && starts == before && polls > compatible_polls);
+    assert(last_value[HIPIMS_REG_ENABLE] == 0);
+
+    /* Old STM32 behavior: after 2..47 the current FPGA is still not
+     * configured, so its CONFIG_VALID check fails and it cannot start. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    assert(hipims_spi_write_reg(HIPIMS_REG_ENABLE, 0));
+    assert(hipims_spi_write_reg(HIPIMS_REG_BOOT_INFO, 0));
+    assert(hipims_spi_write_reg(HIPIMS_REG_BEGIN_CONFIG, HIPIMS_BEGIN_CONFIG_KEY));
+    for (uint8_t a = HIPIMS_REG_PERIOD; a < HIPIMS_REG_LEGA_ENABLE; ++a)
+        assert(hipims_spi_write_reg(a, uploaded_value(a)));
+    assert(hipims_spi_write_reg(HIPIMS_REG_STATUS, 0));
+    assert((hipims_spi_last_status() & HIPIMS_STATUS_CONFIG_VALID) == 0);
+    assert(!wrote_48);
 
     /* --- delay range: the absolute start time must stay representable --- */
     static const int32_t good_delays[] = { -25000, 0, 8363607 };

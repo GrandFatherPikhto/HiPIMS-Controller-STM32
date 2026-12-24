@@ -294,11 +294,15 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
 
 Start policy is implemented in
 [`hipims_sync.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c). The STM32 stops generation,
-checks the `0xFD` signature and sends CFG1. It then checks that bits 5..7 are cleared, writes all
-47 parameters with ACK checks, checks CONFIG_VALID, selects the mode and verifies the status. On and
-Test use different start commands, and RUN_ACTIVE is then confirmed by a separate poll. In normal
-operation the status is read every 20 ticks (~200 ms plus processing time). There are no background
-start commands in On.
+checks the `0xFD` signature and sends CFG1. It then checks that bits 5..7 are cleared, writes
+parameters 2..47 with ACK checks, polls STATUS to verify that CONFIG_VALID is still 0 on the
+current FPGA, writes the mandatory register 48 (Leg A enable) and checks CONFIG_VALID = 1. A
+previous SPI v3 FPGA with 46 parameters raises CONFIG_VALID after 2..47 and ACKs register 48 while
+ignoring it; it is rejected before any start (ready = 0, no ENABLE = 1, the check repeats on every
+reconfiguration). Old STM32 firmware on the current FPGA fails the same CONFIG_VALID check after
+2..47. After that the STM32 selects the mode and verifies the status. On and Test use different
+start commands, and RUN_ACTIVE is then confirmed by a separate poll. In normal operation the status
+is read every 20 ticks (~200 ms plus processing time). There are no background start commands in On.
 
 Mode state machine:
 
@@ -314,8 +318,8 @@ stateDiagram-v2
     Test --> Test: link loss or FPGA reset, the Test request is kept and configure is retried
     Off --> Off: link loss or FPGA reset
     note right of Off
-        configure: ENABLE 0, 0xFD signature, CFG1, 47 parameters 2..48,
-        REG_TEST, then verify bits 5..7
+        configure: ENABLE 0, 0xFD signature, CFG1, 2..47, CONFIG_VALID 0,
+        48, CONFIG_VALID 1, REG_TEST, then verify bits 5..7
     end note
 ```
 
@@ -407,13 +411,15 @@ menu_sync_test.exe
   before the next poll, in both event orders for On and Test, RUN_ACTIVE and the 0x20/0xA0/0xE0 bits,
   the start count, the written draft, no invalid value on SPI, no automatic Test return, and a healthy
   delay edit that keeps On running. The all-fields flow covers all 47 register-backed items (Period
-  offset, CH7/CH8, invalid Enable, stale/changed commit) and the width/CH8 LCD paths.
+  offset, CH7/CH8, invalid Enable, stale/changed commit) and the width/CH8 LCD paths. The old
+  46-parameter SPI v3 FPGA is rejected through the same menu/glue/sync stack.
 * `uart_host` checks the real parser and command layer: CRC kept across calls (bytewise with a
   clobbered stack), bad/incomplete frames, strict payload lengths before side effects, range
   boundaries for all 47 registers, whole-frame TX reservation, debug text in the same ring and
   RX/TX/line loss counters. `uart_sync_host` links real USART + menu + glue + sync: a malformed
-  RESET with an extra byte does not restart On, a valid RESET still does, and a USART width SET
-  reaches the LCD and survives view-and-confirm.
+  RESET with an extra byte does not restart On, a valid RESET still does, a USART width SET
+  reaches the LCD and survives view-and-confirm, and the old 46-parameter FPGA is rejected before
+  any start.
 Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions

@@ -67,7 +67,7 @@ void storage_set(uint16_t addr, int32_t value)
 
 /* --- stubbed FPGA SPI state machine -------------------------------------- */
 static uint8_t spi_state, spi_status;
-static bool spi_fresh = true, spi_uploading;
+static bool spi_fresh = true, spi_uploading, spi_old46;
 static uint8_t spi_next;
 static unsigned spi_starts;
 
@@ -77,6 +77,7 @@ static void spi_reset(void)
     spi_status = 0;
     spi_fresh = true;
     spi_uploading = false;
+    spi_old46 = false;
     spi_next = 0;
     spi_starts = 0;
 }
@@ -117,7 +118,8 @@ bool hipims_spi_write_reg(uint8_t addr, int32_t value)
     else if (spi_uploading)
     {
         assert(addr == spi_next && value == expected_upload(addr));
-        if (++spi_next == HIPIMS_NUM_REGS)
+        if (++spi_next == HIPIMS_NUM_REGS ||
+            (spi_old46 && spi_next == HIPIMS_REG_LEGA_ENABLE))
         {
             spi_uploading = false;
             spi_state = HIPIMS_STATUS_CONFIG_VALID;
@@ -366,6 +368,24 @@ int main(void)
     redraw();
     assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_CH8_WIDTH) == 350);
     assert(strncmp(lcd[1], "7.000us", 7) == 0);
+
+    /* Previous 46-parameter SPI v3 FPGA raises CONFIG_VALID after register
+     * 47 and ACKs register 48; it must be rejected before any ENABLE=1. */
+    memset(flash, 0, sizeof flash);
+    flash[HIPIMS_REG_PERIOD] =
+        HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    spi_reset();
+    spi_old46 = true;
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+    hipims_uart_init();
+    assert(!hipims_sync_ready() && spi_starts == 0);
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_OFF && !hipims_sync_ready());
+    assert(spi_starts == 0);
+    hipims_sync_poll();
+    assert(!hipims_sync_ready() && spi_starts == 0);
 
     puts("PASS: uart + menu + glue + sync: malformed RESET, width LCD sync, CH8");
     return 0;

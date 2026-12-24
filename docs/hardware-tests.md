@@ -120,13 +120,20 @@ both sides run v3. For the initial check load the FPGA into SRAM.
 
 These checks need no board and do not replace bench results:
 
-* **GHDL.** Testbench
+* **GHDL.** Testbenches run by `python scripts/check_firmware.py rtl`:
   [`tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) (VHDL-2008,
-  watchdog shortened to 20 ms in the testbench). It checks CRC and frame abort on `CS_N`, both legs,
-  dead time, CH11, Leg A Off, fault reset and restart, incomplete parameter sets, boot signatures, timeout in
-  both modes and abort of an active pulse.
+  watchdog shortened to 20 ms in the testbench) checks CRC and frame abort on `CS_N`, both legs,
+  dead time, CH11, Leg A Off, fault reset and restart, incomplete parameter sets, boot signatures,
+  timeout in both modes and abort of an active pulse;
+  [`tb_hp0_interlock.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_hp0_interlock.vhd) checks the
+  HP0 A/B outputs cycle by cycle (coincident requests with A priority, partial overlap, B before A,
+  Leg A Off, the 51/52-cycle dead-time boundary and a window crossing the period end).
 * **Host synchronisation test.** `src/hipims_sync.c` + `test/sync_host.c` with substituted SPI and
   storage (build instructions in
   [`firmware-stm32-menu.md`](firmware-stm32-menu.md), section 9). It checks recovery from
   `Off`, `On` and `Test`, link loss, a single failure of each address 2..48, detection of old
-  firmware and separation of the watchdog from an FPGA reboot.
+  firmware, the current 47-parameter FPGA versus the previous 46-parameter SPI v3 image
+  (CONFIG_VALID = 0 before register 48 and 1 after it; the old image is rejected with
+  `ready = 0`, no `ENABLE = 1`), the old STM32 sequence against the current FPGA, and separation
+  of the watchdog from an FPGA reboot. `menu_sync_host.c` and `uart_sync_host.c` repeat the old
+  FPGA rejection through the menu/glue and USART stacks.

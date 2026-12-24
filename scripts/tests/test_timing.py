@@ -58,10 +58,13 @@ class TestTimingGeometry(unittest.TestCase):
         rows = {r.key: r for r in tl.rows}
         self.assertTrue(rows["hp0a"].enabled)
         self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
-                         [(25000, 35000)])
+                         [(25002, 35002)])
+        self.assertIn("расчётная модель leg_interlock", rows["hp0a"].details)
         self.assertTrue(rows["hp0b"].enabled)
-        self.assertEqual([(s.start, s.end) for s in rows["hp0b"].segments],
-                         [(30000, 32000)])
+        # Leg B's request window lies entirely inside Leg A's window:
+        # the FPGA interlock passes only Leg A.
+        self.assertEqual(rows["hp0b"].segments, ())
+        self.assertIn("подавлен приоритетом A", rows["hp0b"].details)
         # Anode HP1: complementary legs with 15-cycle (300 ns) dead time.
         self.assertTrue(rows["anode_a"].enabled)
         self.assertEqual(rows["anode_a"].segments, ())
@@ -161,12 +164,96 @@ class TestTimingGeometry(unittest.TestCase):
         regs[p.REG_LEGA_ENABLE] = 0
         rows = {r.key: r for r in build_timeline(regs).rows}
         self.assertFalse(rows["hp0a"].enabled)
-        self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
-                         [(25000, 35000)])
+        self.assertEqual(rows["hp0a"].segments, ())
+        # With Leg A disabled its request no longer blocks Leg B.
+        self.assertEqual([(s.start, s.end) for s in rows["hp0b"].segments],
+                         [(30002, 32002)])
         # A legacy draft without register 48 still shows Leg A as enabled.
         regs.pop(p.REG_LEGA_ENABLE)
         rows = {r.key: r for r in build_timeline(regs).rows}
         self.assertTrue(rows["hp0a"].enabled)
+        self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
+                         [(25002, 35002)])
+        self.assertEqual(rows["hp0b"].segments, ())
+
+    def test_hp0_interlock_model(self):
+        def hp0_regs(a_width, a_enable=1, b_enable=0, b_delay=0,
+                     b_width=0, raw_period=0):
+            regs = {addr: 0 for addr in range(p.NUM_REGS)}
+            regs[p.REG_PERIOD] = raw_period
+            regs[p.REG_LEGA_ENABLE] = a_enable
+            regs[p.REG_LEGA_WIDTH] = a_width
+            regs[p.REG_LEGB_ENABLE] = b_enable
+            regs[p.REG_LEGB_DELAY] = b_delay
+            regs[p.REG_LEGB_WIDTH] = b_width
+            return regs
+
+        def segments(regs):
+            rows = {r.key: r for r in build_timeline(regs).rows}
+            return ([(s.start, s.end) for s in rows["hp0a"].segments],
+                    [(s.start, s.end) for s in rows["hp0b"].segments],
+                    rows)
+
+        # Minimum full period is 50 000 cycles (raw period 0). These
+        # expectations are checked cycle by cycle against the real RTL in
+        # firmware/fpga/HiPIMS-Generator/tb/tb_hp0_interlock.vhd.
+        a, b, _ = segments(hp0_regs(2000, b_width=500))
+        self.assertEqual(a, [(25002, 27002)])
+        self.assertEqual(b, [])
+
+        # Coincident requests: leg A wins on a tie.
+        a, b, rows = segments(hp0_regs(2000, b_enable=1, b_width=2000))
+        self.assertEqual(a, [(25002, 27002)])
+        self.assertEqual(b, [])
+        self.assertIn("подавлен приоритетом A", rows["hp0b"].details)
+
+        # Partial overlap: B resumes after A ends and the dead time expires.
+        a, b, _ = segments(hp0_regs(1000, b_enable=1, b_width=1200))
+        self.assertEqual(a, [(25002, 26002)])
+        self.assertEqual(b, [(26053, 26202)])
+
+        # B starts at A's request end: same 50-cycle dead time.
+        a, b, _ = segments(hp0_regs(1000, b_enable=1, b_delay=1000,
+                                    b_width=600))
+        self.assertEqual(a, [(25002, 26002)])
+        self.assertEqual(b, [(26053, 26602)])
+
+        # B is active first; A interrupts it, then B resumes after A ends.
+        a, b, _ = segments(hp0_regs(1000, b_enable=1, b_delay=-1000,
+                                    b_width=2500))
+        self.assertEqual(a, [(25053, 26002)])
+        self.assertEqual(b, [(24002, 25002), (26053, 26502)])
+
+        # Leg A disabled: B is not blocked by A's configured window.
+        a, b, _ = segments(hp0_regs(2000, a_enable=0, b_enable=1,
+                                    b_width=1000))
+        self.assertEqual(a, [])
+        self.assertEqual(b, [(25002, 26002)])
+
+        # Exact 50-cycle dead-time boundary for B after A ends:
+        # 51 raw cycles still miss the counter, 52 produce one output cycle.
+        a, b, _ = segments(hp0_regs(1000, b_enable=1, b_delay=1000,
+                                    b_width=51))
+        self.assertEqual(a, [(25002, 26002)])
+        self.assertEqual(b, [])
+        a, b, _ = segments(hp0_regs(1000, b_enable=1, b_delay=1000,
+                                    b_width=52))
+        self.assertEqual(a, [(25002, 26002)])
+        self.assertEqual(b, [(26053, 26054)])
+
+        # A window clipped by the period end wraps by the two-cycle pipeline.
+        a, b, _ = segments(hp0_regs(30000, b_width=500))
+        self.assertEqual(a, [(0, 2), (25002, 50000)])
+        self.assertEqual(b, [])
+
+        # Huge period must still be computed by segment jumps, not a loop
+        # over millions of cycles.
+        regs = hp0_regs(1000, b_enable=0, raw_period=p.PERIOD_RAW_MAX)
+        tl = build_timeline(regs)
+        rows = {r.key: r for r in tl.rows}
+        self.assertEqual(tl.period_cycles, p.WIDTH_MAX)
+        self.assertEqual([(s.start, s.end) for s in rows["hp0a"].segments],
+                         [(25002, 26002)])
 
     def test_invalid_period(self):
         regs = base_regs()
