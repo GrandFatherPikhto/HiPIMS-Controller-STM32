@@ -91,9 +91,9 @@ $files = @(
 
 The checks no longer live in `simulation/`: after the native menu switch they are in
 [`firmware/STM32F103C8T6/LCD_Menu/test/`](../firmware/STM32F103C8T6/LCD_Menu/test) and build from
-the firmware sources, with no header copies and no MSVC workarounds. From the repository root both
-are run by `python3 scripts/check_firmware.py host` (requires a C compiler `cc` or `CC`); manually
-with `cl` from a Developer Command Prompt:
+the firmware sources, with no header copies and no MSVC workarounds. From the repository root all
+three are run by `python3 scripts/check_firmware.py host` (requires a C compiler `cc` or `CC`);
+manually with `cl` from a Developer Command Prompt:
 
 ```bat
 cl /std:c11 /W4 /Iinclude src/hipims_sync.c test/sync_host.c /Fe:sync_test.exe
@@ -101,15 +101,22 @@ sync_test.exe
 cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c test/menu_host.c /Fe:menu_test.exe
 menu_test.exe test/menu_host.golden
 menu_test.exe --fields test/menu_host.fields
+cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c src/hipims_sync.c test/menu_sync_host.c /Fe:menu_sync_test.exe
+menu_sync_test.exe
 ```
 
 * `test/sync_host.c` — recovery from Off, On and Test, link loss, a failed write of each address
-  2..47, old FPGA firmware and watchdog versus reboot.
+  2..47, old FPGA firmware, watchdog versus reboot, a corrupted delay cache before a fault reset and
+  before a repeated mode selection.
 * `test/menu_host.c` — the menu with substituted flash, synchronisation, faults, SPI and LCD. The
   transcript (both LCD rows and the storage/sync journal) is compared with `test/menu_host.golden`
   (218 steps), the item table with `test/menu_host.fields` (addresses, ranges, steps, choices). The
   coverage of the old `lcd-menu-nav`, `lcd-enable-test` and `menucraft-review` moved here: list
-  edges, extreme steps `−128/127`, loading a stored Enable, a refused switch and the period offset.
+  edges, extreme steps `−128/127`, loading a stored Enable, a refused switch, the period offset,
+  two-sided delay clamping, flash untouched without rotation and the `!OVER` / `-!OVER` rows.
+* `test/menu_sync_host.c` — the menu, the glue and the sync state machine together: `D!` appears and
+  clears, On is refused with one and with two invalid delays, a manual start is needed after the
+  fix, and a reset from Errors with a corrupted cache stops to Off without a new ENABLE=1.
 * No board is needed. A `PASS: ...` line means success; details are in "Verification without a
   board" of [`firmware-stm32-menu.md`](firmware-stm32-menu.md).
 

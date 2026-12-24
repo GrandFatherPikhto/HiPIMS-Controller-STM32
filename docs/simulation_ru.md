@@ -92,7 +92,7 @@ $files = @(
 
 Проверки больше не живут в `simulation/`: после перехода на нативное меню они лежат в
 [`firmware/STM32F103C8T6/LCD_Menu/test/`](../firmware/STM32F103C8T6/LCD_Menu/test) и собираются из
-исходников прошивки, без копий заголовков и обходов MSVC. Из корня репозитория обе запускает
+исходников прошивки, без копий заголовков и обходов MSVC. Из корня репозитория все три запускает
 `python3 scripts/check_firmware.py host` (нужен C-компилятор `cc` или переменная `CC`); вручную
 `cl` из Developer Command Prompt:
 
@@ -102,15 +102,22 @@ sync_test.exe
 cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c test/menu_host.c /Fe:menu_test.exe
 menu_test.exe test/menu_host.golden
 menu_test.exe --fields test/menu_host.fields
+cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c src/hipims_sync.c test/menu_sync_host.c /Fe:menu_sync_test.exe
+menu_sync_test.exe
 ```
 
 * `test/sync_host.c` — возврат из Off, On и Test, обрыв связи, отказ записи каждого адреса
-  2..47, старая прошивка ПЛИС, разделение watchdog и перезагрузки.
+  2..47, старая прошивка ПЛИС, разделение watchdog и перезагрузки, порча кэша задержек перед
+  сбросом аварии и повторным выбором режима.
 * `test/menu_host.c` — меню с подменёнными flash, синхронизацией, авариями, SPI и LCD.
   Транскрипт (обе строки LCD и журнал storage/sync) сверяется с `test/menu_host.golden` (218
   шагов), таблица пунктов — с `test/menu_host.fields` (адреса, диапазоны, шаги, выбор). Покрытие
   прежних `lcd-menu-nav`, `lcd-enable-test` и `menucraft-review` перенесено сюда: границы списков,
-  крайние шаги `−128/127`, загрузка сохранённого Enable, отказ переключения, смещение периода.
+  крайние шаги `−128/127`, загрузка сохранённого Enable, отказ переключения, смещение периода,
+  ограничение задержек с двух сторон, неизменность flash без поворота, строки `!OVER` / `-!OVER`.
+* `test/menu_sync_host.c` — меню, связка и автомат синхронизации вместе: появление и снятие `D!`,
+  отказ On при одной и двух недопустимых задержках, ручной запуск после исправления, остановка в
+  Off без нового ENABLE=1 при сбросе из Errors с испорченным кэшем.
 * Плата не нужна. Строка `PASS: ...` означает успех; подробности — в разделе «Проверка без платы»
   [`firmware-stm32-menu_ru.md`](firmware-stm32-menu_ru.md).
 

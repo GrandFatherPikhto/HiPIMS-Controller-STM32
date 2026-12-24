@@ -633,35 +633,70 @@ static void init_delay_flash(int32_t value)
     hipims_menu_glue_load_from_storage();
 }
 
-/* Old values above the representable start time are kept as stored on load
- * (the operator can fix them) and one rotate-up clamps to the new max. */
+/* One non-zero rotation from an old stored value, then commit. The result
+ * must be clamped on both sides whatever the direction of rotation. */
+static void delay_rotate_case(int32_t stored, int8_t delta, int32_t expected)
+{
+    uint8_t item = item_by_tag(HIPIMS_REG_ANODE_DELAY);
+    assert(item != HIPIMS_MENU_NO_ITEM);
+    init_delay_flash(stored);
+    assert(hipims_menu_get_value(item) == stored);
+    goto_anode_delay();
+    hipims_menu_enter();
+    hipims_menu_position(delta);
+    assert(hipims_menu_get_value(item) == expected);
+    hipims_menu_back();
+    assert(g_flash[HIPIMS_REG_ANODE_DELAY] == expected);
+    if (expected != stored) {
+        char journal[48];
+        snprintf(journal, sizeof journal, " st(33,%ld) up(33)", (long)expected);
+        assert(strcmp(g_journal, journal) == 0);
+    } else {
+        assert(strcmp(g_journal, " up(33)") == 0);
+    }
+}
+
+/* Old values outside the delay range are kept as stored on load and shown;
+ * any non-zero step clamps the result to [min, max] on both sides. */
 static void invalid_delay_edit_flow(void)
 {
-    static const int32_t old_high[] = { 8363608, 8380000, 8413607 };
+    static const int32_t old_high[] = { 8380000, 8413607, INT32_MAX };
+    static const int32_t old_low[] = { -26000, INT32_MIN };
     uint8_t item = item_by_tag(HIPIMS_REG_ANODE_DELAY);
     assert(item != HIPIMS_MENU_NO_ITEM);
 
     for (unsigned i = 0; i < sizeof old_high / sizeof old_high[0]; ++i) {
-        init_delay_flash(old_high[i]);
-        assert(hipims_menu_get_value(item) == old_high[i]);
-        goto_anode_delay();
-        hipims_menu_enter();
-        hipims_menu_position(+1);
-        assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MAX);
-        hipims_menu_back();
-        assert(g_flash[HIPIMS_REG_ANODE_DELAY] == HIPIMS_TIME_DELAY_MAX);
-        assert(strcmp(g_journal, " st(33,8363607) up(33)") == 0);
+        delay_rotate_case(old_high[i], -1, HIPIMS_TIME_DELAY_MAX);
+        delay_rotate_case(old_high[i], +1, HIPIMS_TIME_DELAY_MAX);
     }
+    for (unsigned i = 0; i < sizeof old_low / sizeof old_low[0]; ++i) {
+        delay_rotate_case(old_low[i], +1, HIPIMS_TIME_DELAY_MIN);
+        delay_rotate_case(old_low[i], -1, HIPIMS_TIME_DELAY_MIN);
+    }
+    /* Within one step of the bound the sum itself is valid and is kept. */
+    delay_rotate_case(8363608, -1, 8363608 - 50);
+    delay_rotate_case(8363608, +1, HIPIMS_TIME_DELAY_MAX);
+    delay_rotate_case(-25001, +1, -25001 + 50);
+    delay_rotate_case(-25001, -1, HIPIMS_TIME_DELAY_MIN);
 
-    init_delay_flash(-25001);
-    assert(hipims_menu_get_value(item) == -25001);
+    /* Opening, a zero step and leaving without rotation must not touch flash. */
+    init_delay_flash(8380000);
     goto_anode_delay();
     hipims_menu_enter();
-    hipims_menu_position(-1);
-    assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MIN);
+    hipims_menu_position(0);
     hipims_menu_back();
-    assert(g_flash[HIPIMS_REG_ANODE_DELAY] == HIPIMS_TIME_DELAY_MIN);
-    assert(strcmp(g_journal, " st(33,-25000) up(33)") == 0);
+    assert(g_flash[HIPIMS_REG_ANODE_DELAY] == 8380000);
+    assert(hipims_menu_get_value(item) == 8380000);
+    assert(strcmp(g_journal, " up(33)") == 0);
+
+    init_delay_flash(INT32_MIN);
+    goto_anode_delay();
+    hipims_menu_enter();
+    hipims_menu_position(0);
+    hipims_menu_back();
+    assert(g_flash[HIPIMS_REG_ANODE_DELAY] == INT32_MIN);
+    assert(hipims_menu_get_value(item) == INT32_MIN);
+    assert(strcmp(g_journal, " up(33)") == 0);
 
     /* At the upper bound further rotation stays inside the limits. */
     init_delay_flash(HIPIMS_TIME_DELAY_MAX);
@@ -672,6 +707,27 @@ static void invalid_delay_edit_flow(void)
     hipims_menu_position(-128);
     assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MAX - 128 * 50);
     hipims_menu_back();
+}
+
+static void check_delay_lcd(int32_t stored, const char *expected)
+{
+    init_delay_flash(stored);
+    goto_anode_delay();
+    hipims_menu_set_dirty();
+    hipims_menu_glue_draw();
+    assert(strcmp(g_lcd[1], expected) == 0);
+}
+
+/* Broken signed delays on the LCD: exact magnitude without signed overflow,
+ * explicit overflow token for values that do not fit, normal format kept for
+ * values that fit (including corrupt but displayable magnitudes). */
+static void broken_delay_display(void)
+{
+    check_delay_lcd(HIPIMS_TIME_DELAY_MAX, "167272.140us 1u>");
+    check_delay_lcd(8380000, "167600.000us 1u>");
+    check_delay_lcd(INT32_MAX, "!OVER          >");
+    check_delay_lcd(1073741824, "!OVER          >");
+    check_delay_lcd(INT32_MIN, "-!OVER         >");
 }
 
 /* Errors row: D! marks unrepresentable delays; with S! present it is written
@@ -705,10 +761,14 @@ static void errors_delay_flag(void)
     hipims_menu_glue_draw();
     assert(strcmp(g_lcd[1], "A:FLT B:FLT S!D!") == 0);
 
+    /* Fixing the last bad delay clears D! (S! is also gone here). */
     g_settings_ok = true;
     g_fault_a = false;
     g_fault_b = false;
     g_tx_failures = 0;
+    hipims_menu_glue_tick();
+    hipims_menu_glue_draw();
+    assert(strcmp(g_lcd[1], "A:OK B:OK       ") == 0);
 }
 
 /* --- golden comparison --------------------------------------------------- */
@@ -784,6 +844,7 @@ int main(int argc, char **argv)
     invalid_enable_values();
     invalid_anode_enable_flow();
     invalid_delay_edit_flow();
+    broken_delay_display();
     errors_delay_flag();
 
     for (int i = 0; i < g_trace_len; ++i) { ptrs[i] = g_trace[i]; }

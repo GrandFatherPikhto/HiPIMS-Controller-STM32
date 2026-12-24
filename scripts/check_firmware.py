@@ -22,12 +22,14 @@ def rtl_files():
 
 
 def host_checks(work):
+    menu_sources = [MCU / "src/hipims_menu.c", MCU / "src/hipims_menu_glue.c"]
     tests = {
         "sync_host": ([MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"], [[]]),
-        "menu_host": ([MCU / "test/menu_host.c", MCU / "src/hipims_menu.c",
-                       MCU / "src/hipims_menu_glue.c"],
+        "menu_host": ([MCU / "test/menu_host.c", *menu_sources],
                       [[MCU / "test/menu_host.golden"],
                        ["--fields", MCU / "test/menu_host.fields"]]),
+        "menu_sync_host": ([MCU / "test/menu_sync_host.c", *menu_sources,
+                            MCU / "src/hipims_sync.c"], [[]]),
     }
     for name, (sources, runs) in tests.items():
         print("Host", name, flush=True)

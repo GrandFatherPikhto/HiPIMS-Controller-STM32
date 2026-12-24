@@ -139,9 +139,14 @@ root
   shift a delay: `resolve_start_time` adds 25 000 and takes the low 23 bits, so the upper bound is
   chosen so the sum does not wrap (8 388 607 − 25 000). A delay beyond the current period but
   within this limit is allowed: the window start falls past the end of the period, so no pulse
-  appears in that period. Old flash values above the bound (for example 8 380 000 or 8 413 607)
-  are kept as stored on load and shown as is; they can be fixed in the menu (one step up clamps
-  to 8 363 607).
+  appears in that period. Old flash values outside the range (for example 8 380 000 or 8 413 607)
+  are kept as stored on load and shown as is. Any non-zero rotation in the menu immediately clamps
+  the result on both sides: 8 380 000 with a −50 step gives 8 363 607, −26 000 with +50 gives
+  −25 000, and a value one step away from a bound moves by that step if it stays in range.
+  Opening the item, a zero step and leaving with a long press without rotation do not change flash.
+  Values too large for the 15 columns of "value + step" (for example INT32_MIN, INT32_MAX,
+  1 073 741 824) are shown as `!OVER` (negative — `-!OVER`) with the marker in column 16; the
+  Errors screen shows `D!` in that case.
 * **Widths** — from 0 to 8 388 607 cycles.
 * **Anode Deadtime** — a separate `HIPIMS_MENU_DEADTIME` kind, 0..100 cycles (0..2000 ns), drawn in
   nanoseconds; in the FPGA this is an addition to the hard 300 ns floor, the sum saturates at
@@ -168,7 +173,9 @@ gives Off.
   in the title means there is no confirmed synchronisation; FLT readings may be stale then.
 * Fault reset in On first checks the mode and then sends 0 and 1 to REG_ENABLE, verifying the state
   after each transition. With lost configuration a start is not allowed. Confirmation clears SPI
-  errors when the link is healthy; R is preserved.
+  errors when the link is healthy; R is preserved. Before the new 0→1 front the reset re-checks the
+  current delays: an invalid delay (including a corrupted cache) moves the state machine to Off
+  without a repeated ENABLE=1, and after a fix the start stays manual.
 * The reset action runs only in edit mode, so a reset takes two presses (enter the item with a short
   press, then press again; hook `hipims_menu_on_action`). This is the retained behaviour of the old
   menu.
@@ -244,9 +251,11 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   set REG_TEST and never sends the start command, and writes a temporary 0 instead of the invalid
   delay (flash is unchanged). If a delay becomes invalid while On/Test is running or Test is
   pending, the next `hipims_sync_poll()` or `hipims_sync_update()` cancels the request, writes
-  ENABLE = 0 and drops the state machine to Off. Fixing the delay in the menu writes the new value
-  to flash and the FPGA and clears `D!`, but nothing restarts by itself: On/Test must be selected
-  again.
+  ENABLE = 0 and drops the state machine to Off. The same check runs before the early return of
+  `hipims_sync_select()` when the current mode is selected again and at the start of
+  `hipims_sync_reset_fault()`: a corrupted cache while On stops generation to Off and does not
+  send a repeated ENABLE=1. Fixing the delay in the menu writes the new value to flash and the FPGA
+  and clears `D!`, but nothing restarts by itself: On/Test must be selected again.
 
 Start policy is implemented in
 [`hipims_sync.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c). The STM32 stops generation,
@@ -321,9 +330,9 @@ pio run -t upload
 
 ### Verification without a board
 
-In the LCD_Menu directory there are two host tests with substituted SPI transport, storage and LCD.
-From the repository root both are run by `python3 scripts/check_firmware.py host` (requires a C
-compiler `cc` or the `CC` variable). For MSVC in a Developer Command Prompt:
+In the LCD_Menu directory there are three host tests with substituted SPI transport, storage and
+LCD. From the repository root all are run by `python3 scripts/check_firmware.py host` (requires a
+C compiler `cc` or the `CC` variable). For MSVC in a Developer Command Prompt:
 
 ```bat
 cl /std:c11 /W4 /Iinclude src/hipims_sync.c test/sync_host.c /Fe:sync_test.exe
@@ -331,6 +340,8 @@ sync_test.exe
 cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c test/menu_host.c /Fe:menu_test.exe
 menu_test.exe test/menu_host.golden
 menu_test.exe --fields test/menu_host.fields
+cl /std:c11 /W4 /Iinclude src/hipims_menu.c src/hipims_menu_glue.c src/hipims_sync.c test/menu_sync_host.c /Fe:menu_sync_test.exe
+menu_sync_test.exe
 ```
 
 * `sync_host` covers recovery from Off, On and Test, link loss, a single failure of each address
@@ -344,9 +355,14 @@ menu_test.exe --fields test/menu_host.fields
   [`test/menu_host.fields`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.fields) (addresses,
   ranges, steps, choices). The baselines were captured from the old menu; assertions in the test
   check list edges, extreme steps −128/127, invalid Enable values from flash (0, 1, 2, −1 and int32
-  extremes), loading a stored Enable, a refused mode switch, the delay limit and the `D!` / `S!D!`
+  extremes), loading a stored Enable, a refused mode switch, the delay limit, two-sided clamping on
+  rotation, flash unchanged without rotation, the `!OVER` / `-!OVER` rows and the `D!` / `S!D!`
   Errors flags. The combined `check_firmware.py host` run compares both the transcript and the
   table.
+* `menu_sync_host` links the real `hipims_menu.c`, `hipims_menu_glue.c` and `hipims_sync.c`: `D!`
+  appears and clears, On is refused with one and with two invalid delays, after the last fix the
+  state machine stays Off and needs a manual start, and a reset from Errors with a corrupted cache
+  stops generation to Off without a new ENABLE=1.
 Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions
@@ -386,10 +402,11 @@ generator, template or YAML: changing the interface means editing one file.
   short press cycles the choice (`Off → On → Test` for Enable) or the step factor, and Deadtime has
   no click action. A long press finishes editing and calls `hipims_menu_on_commit`; on a branch or in
   navigation it goes to the parent. The service `root` has no screen.
-* Time formatting (microseconds with three digits and the `1u/10u/100u/1m` step label), Deadtime in
-  nanoseconds, the `>`/`*` marker in column 16 and the 15-character truncation of a long value line
-  are carried over unchanged. The Errors rows are built by the glue
-  (`hipims_menu_on_action_text`).
+* Time formatting: the magnitude is computed with unsigned subtraction (INT32_MIN does not overflow),
+  microseconds are `mag / 50` and nanoseconds `(mag % 50) * 20`; valid values and long step labels
+  are truncated as before, while values that do not fit in the 15 columns of "value + step" are
+  shown as `!OVER` / `-!OVER` with the marker in column 16. Deadtime in nanoseconds, the `>`/`*`
+  marker and the Errors rows are produced by the glue (`hipims_menu_on_action_text`).
 * When the item set changes, update the table and then the test baselines: `menu_host --print` and
   `menu_host --fields` show the actual transcript and table used to refresh
   `test/menu_host.golden` and `test/menu_host.fields`. The register address must match
@@ -398,4 +415,6 @@ generator, template or YAML: changing the interface means editing one file.
   `Enable` is still driven only through sync.
 * The delay upper bound is 8 363 607 cycles (`HIPIMS_TIME_DELAY_MAX` in `hipims_spi.h`, shared with
   `hipims_sync.c`). This is an intentional range change from the previous 8 413 607 cycles; the new
-  values are reflected in `test/menu_host.fields`.
+  values are reflected in `test/menu_host.fields`. After every non-zero rotation a TIME/DEADTIME
+  value is clamped on both sides through 64-bit intermediate arithmetic; without rotation flash is
+  not changed.

@@ -347,18 +347,20 @@ static void append_uint32(char *buf, size_t *pos, uint32_t value, uint8_t min_di
     while (n > 0) { buf[(*pos)++] = tmp[--n]; }
 }
 
-/* Raw register cycles (1 LSB = 20 ns) as "us.nnn" — 1 raw cycle is always a
- * whole number of nanoseconds, so the three fractional digits are exact. */
+/* Raw register cycles (1 LSB = 20 ns) as "us.nnn". The magnitude is formed
+ * by unsigned subtraction so INT32_MIN is handled without signed overflow;
+ * 50 cycles = 1 us and the remainder (0..49) * 20 ns is exact nanoseconds. */
 static void append_us(char *buf, size_t *pos, int32_t raw_cycles)
 {
     bool neg = (raw_cycles < 0);
-    uint32_t mag = neg ? (uint32_t)(-raw_cycles) : (uint32_t)raw_cycles;
-    uint32_t ns = mag * 20u;
+    uint32_t mag = neg ? (uint32_t)0 - (uint32_t)raw_cycles : (uint32_t)raw_cycles;
+    uint32_t us = mag / 50u;
+    uint32_t ns = (mag % 50u) * 20u;
 
     if (neg) { buf[(*pos)++] = '-'; }
-    append_uint32(buf, pos, ns / 1000u, 1);
+    append_uint32(buf, pos, us, 1);
     buf[(*pos)++] = '.';
-    append_uint32(buf, pos, ns % 1000u, 3);
+    append_uint32(buf, pos, ns, 3);
 }
 
 /* Step size shown next to the value: factor cycles -> "1u"/"100u"/"1m" . */
@@ -455,33 +457,22 @@ static void edit_position(uint8_t item, int8_t delta)
     }
     case HIPIMS_MENU_TIME:
     {
+        /* 64-bit intermediate: delta*factor may be applied to an old
+         * out-of-range int32 value (e.g. INT32_MIN/MAX from flash). The
+         * result is clamped on both sides, whatever the rotation direction. */
         int32_t factor = e->factors[s_menu.factor[item]];
-        if (delta > 0)
-        {
-            /* value <= max - delta*factor keeps the addition from wrapping */
-            if (value <= e->max - (int32_t)delta * factor) { value += (int32_t)delta * factor; }
-            else { value = e->max; }
-        }
-        else
-        {
-            if (value >= e->min + (int32_t)(-delta) * factor) { value += (int32_t)delta * factor; }
-            else { value = e->min; }
-        }
+        int64_t next = (int64_t)value + (int64_t)delta * factor;
+        if (next > e->max) { next = e->max; }
+        if (next < e->min) { next = e->min; }
+        value = (int32_t)next;
         break;
     }
     case HIPIMS_MENU_DEADTIME:
     {
-        int32_t step = e->step;
-        if (delta > 0)
-        {
-            if (value + step * delta > e->max) { value = e->max; }
-            else { value += step * delta; }
-        }
-        else if (delta < 0)
-        {
-            if (value + step * delta < e->min) { value = e->min; }
-            else { value += step * delta; }
-        }
+        int64_t next = (int64_t)value + (int64_t)delta * e->step;
+        if (next > e->max) { next = e->max; }
+        if (next < e->min) { next = e->min; }
+        value = (int32_t)next;
         break;
     }
     default:
@@ -623,12 +614,34 @@ bool hipims_menu_update(void)
         case HIPIMS_MENU_TIME:
         {
             size_t pos = 0;
-            append_us(s_menu.value_line, &pos, s_menu.value[item]);
-            s_menu.value_line[pos++] = 'u';
-            s_menu.value_line[pos++] = 's';
-            s_menu.value_line[pos++] = ' ';
-            append_step_label(s_menu.value_line, &pos,
-                              e->factors[s_menu.factor[item]]);
+            int32_t raw = s_menu.value[item];
+            bool neg = raw < 0;
+            uint32_t mag = neg ? (uint32_t)0 - (uint32_t)raw : (uint32_t)raw;
+            uint32_t us = mag / 50u;
+            /* Usable bounds are at most 167772.140 us (6 digits); a negative
+             * value with 6 digits plus " 1u" would exceed 15 columns. Such
+             * corrupt magnitudes get an explicit token instead of a cut-off
+             * number. Normal values (including a long step label) keep the
+             * historical truncation rule in pad_marker(). */
+            bool fits = (us <= (neg ? 99999u : 999999u));
+            if (!fits)
+            {
+                if (neg) { s_menu.value_line[pos++] = '-'; }
+                s_menu.value_line[pos++] = '!';
+                s_menu.value_line[pos++] = 'O';
+                s_menu.value_line[pos++] = 'V';
+                s_menu.value_line[pos++] = 'E';
+                s_menu.value_line[pos++] = 'R';
+            }
+            else
+            {
+                append_us(s_menu.value_line, &pos, raw);
+                s_menu.value_line[pos++] = 'u';
+                s_menu.value_line[pos++] = 's';
+                s_menu.value_line[pos++] = ' ';
+                append_step_label(s_menu.value_line, &pos,
+                                  e->factors[s_menu.factor[item]]);
+            }
             pad_marker();
             break;
         }

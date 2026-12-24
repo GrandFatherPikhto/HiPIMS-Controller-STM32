@@ -326,6 +326,71 @@ int main(void)
     assert(last_value[HIPIMS_REG_CH_ENABLE(3)] == -1);
     assert(last_value[HIPIMS_REG_ANODE_ENABLE] == INT32_MAX);
 
+    /* Corrupted cache between On and reset_fault (no poll, no update): the
+     * reset must stop to Off and must not send a new ENABLE=1 front. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    hipims_sync_init();
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_ON && state == 0xA0);
+    before = starts;
+    flash[HIPIMS_REG_ANODE_DELAY] = 8380000;
+    hipims_sync_reset_fault();
+    assert(hipims_sync_mode() == ENABLE_OFF && !hipims_sync_ready());
+    assert(starts == before && last_value[HIPIMS_REG_ENABLE] == 0);
+    assert(!hipims_sync_settings_ok());
+    hipims_sync_poll();
+    assert(hipims_sync_mode() == ENABLE_OFF && hipims_sync_ready());
+    assert(starts == before && state == HIPIMS_STATUS_CONFIG_VALID);
+
+    /* Re-selecting the current mode is not an early exit around the check. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    hipims_sync_init();
+    hipims_sync_select(ENABLE_ON);
+    before = starts;
+    flash[HIPIMS_REG_CH_DELAY(4)] = 8380000;
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_OFF && hipims_sync_ready());
+    assert(starts == before && last_value[HIPIMS_REG_ENABLE] == 0);
+    assert(!hipims_sync_settings_ok());
+
+    /* A healthy manual reset still restarts On. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    hipims_sync_init();
+    hipims_sync_select(ENABLE_ON);
+    before = starts;
+    hipims_sync_reset_fault();
+    assert(hipims_sync_mode() == ENABLE_ON && hipims_sync_ready());
+    assert(starts == before + 1 && state == 0xA0);
+
+    /* Two bad delays: start stays forbidden until the last one is fixed;
+     * fixing never starts automatically and the mode stays Off. */
+    host_reset();
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    flash[HIPIMS_REG_ANODE_DELAY] = 8380000;
+    flash[HIPIMS_REG_CH_DELAY(0)] = 8413607;
+    before = starts;
+    hipims_sync_init();
+    assert(hipims_sync_ready() && !hipims_sync_settings_ok());
+    assert(starts == before);
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_OFF && starts == before);
+    flash[HIPIMS_REG_ANODE_DELAY] = 100;
+    hipims_sync_update(HIPIMS_REG_ANODE_DELAY);
+    assert(!hipims_sync_settings_ok());
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_OFF && starts == before);
+    flash[HIPIMS_REG_CH_DELAY(0)] = 0;
+    hipims_sync_update(HIPIMS_REG_CH_DELAY(0));
+    assert(hipims_sync_settings_ok() && last_value[HIPIMS_REG_CH_DELAY(0)] == 0);
+    assert(hipims_sync_mode() == ENABLE_OFF && starts == before);
+    hipims_sync_poll();
+    assert(hipims_sync_mode() == ENABLE_OFF && starts == before);
+    hipims_sync_select(ENABLE_ON);
+    assert(hipims_sync_mode() == ENABLE_ON && starts == before + 1);
+
     puts("PASS: boot, Off/On/Test recovery, watchdog, stale fault reset, 46 failed writes, "
-         "legacy FPGA, delay range, invalid settings stop");
+         "legacy FPGA, delay range, invalid settings stop, reset fault guard");
 }

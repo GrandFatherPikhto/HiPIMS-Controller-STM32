@@ -149,10 +149,13 @@ void hipims_sync_init(void)
 
 void hipims_sync_select(enable_mode_t requested)
 {
+    /* Refresh validity before the early exit: corrupted settings must stop
+     * the active mode even when the same mode is selected again. */
+    (void)check_delays();
+    stop_invalid_settings();
     if (ready && requested == mode) return;
     /* An unsuccessful manual switch must cancel even a pending Test. */
     mode = ENABLE_OFF;
-    (void)check_delays();
     if (requested != ENABLE_OFF && !settings_ok)
     {
         /* Refuse the start, keeping a healthy Off session so the operator
@@ -195,6 +198,11 @@ void hipims_sync_update(uint8_t addr)
 
 void hipims_sync_reset_fault(void)
 {
+    /* Never send a new ENABLE=1 front from a corrupted cache: re-check the
+     * delays and stop to Off first (stop_invalid_settings writes ENABLE=0
+     * and clears ready/mode, so the early return below applies). */
+    (void)check_delays();
+    stop_invalid_settings();
     if (!ready || mode != ENABLE_ON) return;
     /* A stale Errors screen must not acknowledge a lost session. */
     if (!check_state(expected(ENABLE_ON)) ||
