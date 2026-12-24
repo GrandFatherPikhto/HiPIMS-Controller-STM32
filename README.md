@@ -57,7 +57,7 @@ interface and configuration storage live on an STM32F103C8 (U4). Both run their 
 | `firmware/STM32F103C8T6/LCD_Menu/` | STM32 firmware (PlatformIO, LL) |
 | `docs/` | firmware documentation, see [Documentation](#documentation) |
 | `docs/img/` | SVG figures for the documentation, built by the script below |
-| `scripts/` | Python helper scripts; `make_period_timing.py` regenerates `docs/img/*.svg` |
+| `scripts/` | Python helper scripts: `make_period_timing.py` and `make_capture_figure.py` build the SVG figures in `docs/img/`, `capture_summary.py` summarises a logic analyzer CSV |
 
 ## Board
 
@@ -72,27 +72,38 @@ connector is keyed.
 
 ```mermaid
 flowchart LR
-    J1[J1 +5V_DIRTY] --> C9[C9 100 µF] --> FB4[FB4] --> P5V[+5V]
-    P5V --> U2[U2 AMS1117-3.3] --> D3V3[+3V3_DIRTY] --> FB1[FB1] --> P3V3[+3V3]
+    J1[J1 +5V_DIRTY] --> C13[C13 100 µF] --> GND[GND]
+    J1 --> C16[C16 100 nF] --> GND
+    J1 --> FB4[FB4] --> P5V[+5V]
+    P5V --> C1[C1, C2 10 µF] --> GND
+    P5V --> C5[C5, C6 100 nF] --> GND
+    P5V --> U2[U2 AMS1117-3.3] --> D3V3[+3V3_DIRTY] --> C3[C3 47 µF] --> GND
+    D3V3 --> FB1[FB1] --> P3V3[+3V3]
+    P3V3 --> C9[C9 1 µF] --> GND
     P3V3 --> FB10[FB10] --> VCCIO[VCCIO FPGA]
     P3V3 --> FB6[FB6] --> VDD[VDD MCU]
     P3V3 --> FB5[FB5] --> VDDA[VDDA MCU]
     P3V3 --> R26[R26 2.2 Ω] --> U5[flash U5]
     P3V3 --> R19[R19 2.2 Ω] --> Y3[oscillator Y3]
-    P5V --> U1[U1 AMS1117-1.2] --> D1V2[+1V2_DIRTY] --> FB2[FB2] --> P1V2[+1V2]
+    P5V --> U1[U1 AMS1117-1.2] --> D1V2[+1V2_DIRTY] --> C4[C4 47 µF] --> GND
+    D1V2 --> FB2[FB2] --> P1V2[+1V2]
     P1V2 --> FB7[FB7] --> VCCINT[VCCINT]
     P1V2 --> FB8[FB8] --> VCCD[VCCD_PLL]
-    P5V --> U3[U3 LM317] --> D2V5[+2V5_DIRTY] --> FB3[FB3] --> P2V5[+2V5] --> FB9[FB9] --> VCCA[VCCA]
+    P5V --> U3[U3 LM317] --> D2V5[+2V5_DIRTY] --> C15[C15 100 nF] --> GND
+    D2V5 --> FB3[FB3] --> P2V5[+2V5] --> FB9[FB9] --> VCCA[VCCA]
     P5V --> J5[J5 LCD]
     P5V --> J6[J6 encoder]
     P5V --> D6[LED D6]
 ```
 
+* Input: C13 100 µF tantalum and C16 100 nF from `+5V_DIRTY` to GND, before FB4.
 * At the AMS1117 inputs: 10 µF + 100 nF at pin 3 (U1: C2/C6, U2: C1/C5).
 * At the AMS1117 outputs: 47 µF tantalum (C3, C4) — it provides the ESR those regulators need for
-  stability.
+  stability. C9 1 µF is one of the `+3V3` decoupling capacitors; the ones next to the loads are not
+  shown.
 * The LM317 has D3 (output → input) and D4 (ADJ → output), the usual protection against capacitor
-  discharge; R3 = R4 = 240 Ω set its 2.5 V output.
+  discharge; R3 = R4 = 240 Ω set its 2.5 V output, C18 10 µF goes from ADJ to GND and C15 100 nF
+  from `+2V5_DIRTY` to GND.
 * Power LEDs: D6 blue (+5V), D1 green (+3V3), D5 orange (+2V5), D2 white (+1V2) — see "To verify"
   about D2.
 
@@ -173,14 +184,15 @@ outputs stay "0" while the FPGA is being configured. These outputs go to the
    power-up and when a hot source is connected. A damped overshoot for 1–2 periods is normal; long
    ringing is cured by 0.5–1 Ω in series with one of the 10 µF capacitors.
 7. **An unpowered SWD probe holds the STM32 in reset.** A debugger plugged into J3 but not powered
-   clamps NRST through its protection diode to about 0.8 V — the V_IL maximum of the STM32F1 NRST
-   pin — so the core stays in reset: the firmware never starts, the menu is missing, and the LCD
-   shows a block row with the backlight on (the PCF8574 powers up with BL = P3 high, and the
-   HD44780 is never initialised). Measured: NRST 3.3 V without the probe, 0.8 V with an unpowered
-   probe. Only about 0.25 mA flows through R9, so this is a clamp on the reset line, not a supply
-   sag. Keep the probe powered, unplug it, or use a 4-wire SWD cable without NRST. A stronger NRST
-   pull-up does not help; an open-drain isolator between J3.4 and NRST is a candidate for the next
-   revision.
+   holds NRST at about 0.8 V — that is the V_IL maximum of the STM32F1 NRST pin (datasheet, table
+   39, see References) — so the core stays in reset: the firmware never starts, the menu is
+   missing, and the LCD shows a block row with the backlight on (the PCF8574 powers up with
+   BL = P3 high, and the HD44780 is never initialised). Measured: NRST 3.3 V without the probe,
+   0.8 V with an unpowered probe. Only about 0.25 mA flows through R9, so this is a clamp on the
+   reset line, not a supply sag; the most likely clamp is the protection diode of the unpowered
+   probe (not verified inside the probe). Keep the probe powered, unplug it, or use a 4-wire SWD
+   cable without NRST. A stronger NRST pull-up does not help; an open-drain isolator between
+   J3.4 and NRST is a candidate for the next revision.
 
 ## Firmware
 
@@ -263,3 +275,4 @@ The power and isolation boards are separate repositories:
 * [Intel KB: When should the "Disable EPCS/EPCQ ID check" option be enabled](https://community.altera.com/kb/knowledge-base/when-should-the-%C2%93disable-epcsepcq-id-check%C2%94-option-be-enabled-in-the-convert-pro/340830)
 * [Intel forum — W25Q128JVSIQ: which flash for .jic](https://community.altera.com/discussions/fpga-device/w25q128jvsiq-which-flash-for-jic-file/337276)
 * [Intel forum — Cyclone 10 LP boot issue with W25Q128JVSIM](https://community.altera.com/discussions/quartus-prime/cyclone-10-lp-boot-up-issue-for-winbond-flash-w25q128jvsim-tr/313210)
+* [STMicroelectronics — STM32F103x8/xB datasheet: NRST pin characteristics, table 39](https://www.st.com/resource/en/datasheet/stm32f103c8.pdf)

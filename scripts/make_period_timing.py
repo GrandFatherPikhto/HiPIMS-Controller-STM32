@@ -23,7 +23,7 @@ OUT_DIR = os.path.join(ROOT, "docs", "img")
 
 # Horizontal geometry, in SVG user units: the four vertical guides.
 X0, X1, X2, X3 = 160.0, 220.0, 790.0, 850.0
-W, H = 920, 308
+W, H = 920, 320
 
 GUIDE = "#d0d7de"
 WAVE = "#0969da"
@@ -50,11 +50,13 @@ TEXTS = {
         "chi_note": "delay may be negative",
         "anode": "Anode HP1",
         "anode_note": "window: delay + duration",
-        "pwm": "PWM burst: period = REG_ANODE_PERIOD, 50 % duty",
+        "pwm": "PWM burst: period = REG_ANODE_PERIOD + 1 cycles, 50 % duty cycle before dead time",
         "foot": "HP0 leg B is optional; on a tie leg A has priority, gap \u2265 1 \u00b5s. "
                 "All time values are raw 50 MHz cycles.",
         "foot2": "The anode burst follows the cathode pulse: REG_ANODE_DELAY is signed and "
                  "the FPGA does not interlock the two.",
+        "foot3": "The square wave asks for a 50 % duty cycle; the leg interlock subtracts the dead time "
+                 "(300 ns floor + REG_ANODE_DEADTIME), so the measured pulse is shorter.",
         "title": "Period timing of the pulse generator",
     },
     "ru": {
@@ -73,11 +75,13 @@ TEXTS = {
         "chi_note": "задержка может быть < 0",
         "anode": "Анод HP1",
         "anode_note": "окно: delay + duration",
-        "pwm": "пачка ШИМ: период = REG_ANODE_PERIOD, скважность 50 %",
+        "pwm": "пачка ШИМ: период = REG_ANODE_PERIOD + 1 такт, коэффициент заполнения 50 % до dead time",
         "foot": "Плечо B опционально; при совпадении приоритет у плеча A, пауза \u2265 1 мкс. "
                 "Все значения — сырые такты 50 МГц.",
         "foot2": "Анодная пачка идёт после импульса катода: REG_ANODE_DELAY знаковый, "
                  "ПЛИС эту очерёдность не блокирует.",
+        "foot3": "Меандр задаёт коэффициент заполнения 50 %; взаимная блокировка плеч вычитает dead time "
+                 "(пол 300 нс + REG_ANODE_DEADTIME), поэтому фактический импульс короче.",
         "title": "Временная диаграмма периода генератора импульсов",
     },
 }
@@ -149,29 +153,30 @@ def build(lang):
     p.append(text(X2 - 2, 49, t["p_end"], 9, NOTE, "end"))
     p.append(text(X3, 49, t["end"], 9, NOTE, "middle"))
 
-    # HP0 leg A.
+    # HP0 leg A: its rising edge is the leg A start, i.e. the X1 guide.
     p.append(text(14, 80, t["leg_a"]))
-    p.append(pulse(300, 380, 100, 80))
+    p.append(pulse(X1, 300, 100, 80))
 
     # HP0 leg B, delayed, optional.
     p.append(text(14, 124, t["leg_b"]))
     p.append(text(14, 136, t["leg_b_note"], 8.5, NOTE))
-    p.append(pulse(400, 440, 144, 124))
+    p.append(pulse(320, 360, 144, 124))
 
     # CHi, may start before leg A because the delay is signed.
     p.append(text(14, 168, t["chi"]))
     p.append(text(14, 180, t["chi_note"], 8.5, NOTE))
-    p.append(pulse(196, 262, 188, 168))
+    p.append(pulse(170, 230, 188, 168))
 
     # Anode HP1 burst window with PWM; it follows the cathode pulses (legs A and B).
     p.append(text(14, 212, t["anode"]))
     p.append(text(14, 224, t["anode_note"], 8.5, NOTE))
-    p.append(f'  <rect x="470" y="212" width="260" height="20" fill="{BURST}" fill-opacity="0.7"/>')
-    p.append(pwm(470, 730, 232, 212))
-    p.append(text((470 + 730) / 2, 252, t["pwm"], 9, NOTE, "middle"))
+    p.append(f'  <rect x="400" y="212" width="260" height="20" fill="{BURST}" fill-opacity="0.7"/>')
+    p.append(pwm(400, 660, 232, 212))
+    p.append(text((400 + 660) / 2, 252, t["pwm"], 9, NOTE, "middle"))
 
     p.append(text(14, 278, t["foot"], 8.5, NOTE))
     p.append(text(14, 292, t["foot2"], 8.5, NOTE))
+    p.append(text(14, 306, t["foot3"], 8.5, NOTE))
     p.append("</svg>")
     return "\n".join(p) + "\n"
 

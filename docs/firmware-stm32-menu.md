@@ -237,9 +237,9 @@ stateDiagram-v2
     Off --> Test: operator selects Test, configure passed
     On --> Test: operator selects Test
     Test --> On: operator selects On
-    On --> Off: Off selected, link loss or FPGA reset
-    Test --> Off: Off selected, or configure failed
-    Test --> Test: link loss or FPGA reset, Test restored
+    On --> Off: Off selected, manual switch failed, link loss or FPGA reset
+    Test --> Off: Off selected, or a manual switch failed
+    Test --> Test: link loss or FPGA reset, the Test request is kept and configure is retried
     Off --> Off: link loss or FPGA reset
     note right of Off
         configure: ENABLE 0, 0xFD signature, CFG1, 46 parameters 2..47,
@@ -253,10 +253,13 @@ stateDiagram-v2
 | On | Load the settings in Off and wait for a new On selection |
 | Test | Load the settings again and enable Test; all RST_N stay low |
 
-A failed manual mode switch falls back to Off. Without an SPI response an immediate stop cannot be
-guaranteed: the STM32 tries to write zero, and when polls stop the FPGA watchdog expires
-(50 000 000 CLK50 cycles = 1 s; 20 ms in the testbench). An STM32 reset or a full power cycle
-always gives Off while pulse parameters remain in flash. A full STM32 reset always cancels Test.
+A failed manual mode switch falls back to Off. A link loss does not clear a Test request: the poll
+keeps it and repeats `configure(Test)` until the link is back (only a failed manual switch or
+choosing another mode cancels it), while On drops to Off and needs a new operator command. Without
+an SPI response an immediate stop cannot be guaranteed: the STM32 tries to write zero, and when
+polls stop the FPGA watchdog expires (50 000 000 CLK50 cycles = 1 s; 20 ms in the testbench). An
+STM32 reset or a full power cycle always gives Off while pulse parameters remain in flash. A full
+STM32 reset always cancels Test.
 
 * Drawing: the title and value rows are padded with spaces to 16 characters; if the LCD is not
   ready, a recovery is attempted (`lcd1602_recover`).

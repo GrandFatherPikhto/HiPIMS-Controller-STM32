@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="308" viewBox="0 0 920 308" font-family="Segoe UI, Arial, Helvetica, sans-serif" role="img" aria-label="Period timing of the pulse generator">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="320" viewBox="0 0 920 320" font-family="Segoe UI, Arial, Helvetica, sans-serif" role="img" aria-label="Period timing of the pulse generator">
   <title>Period timing of the pulse generator</title>
-  <rect x="0.5" y="0.5" width="919" height="307" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="0.5" y="0.5" width="919" height="319" rx="8" fill="#ffffff" stroke="#d0d7de"/>
   <line x1="160" y1="30" x2="160" y2="38" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
   <line x1="160" y1="52" x2="160" y2="238" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
   <line x1="220" y1="30" x2="220" y2="38" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
@@ -23,18 +23,19 @@
   <text x="788" y="49" font-size="9" fill="#57606a" text-anchor="end" font-weight="normal">period end</text>
   <text x="850" y="49" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">end</text>
   <text x="14" y="80" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">HP0 leg A</text>
-  <path d="M 160 100 H 300 V 80 H 380 V 100 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M 160 100 H 220 V 80 H 300 V 100 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
   <text x="14" y="124" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">HP0 leg B</text>
   <text x="14" y="136" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">delayed, optional</text>
-  <path d="M 160 144 H 400 V 124 H 440 V 144 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M 160 144 H 320 V 124 H 360 V 144 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
   <text x="14" y="168" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">CHi</text>
   <text x="14" y="180" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">delay may be negative</text>
-  <path d="M 160 188 H 196 V 168 H 262 V 188 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M 160 188 H 170 V 168 H 230 V 188 H 850" fill="none" stroke="#0969da" stroke-width="1.6" stroke-linejoin="round"/>
   <text x="14" y="212" font-size="9.5" fill="#24292f" text-anchor="start" font-weight="normal">Anode HP1</text>
   <text x="14" y="224" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">window: delay + duration</text>
-  <rect x="470" y="212" width="260" height="20" fill="#ddf4ff" fill-opacity="0.7"/>
-  <path d="M 160 232 H 470 V 212 H 485 V 232 H 500 V 212 H 515 V 232 H 530 V 212 H 545 V 232 H 560 V 212 H 575 V 232 H 590 V 212 H 605 V 232 H 620 V 212 H 635 V 232 H 650 V 212 H 665 V 232 H 680 V 212 H 695 V 232 H 710 V 212 H 725 V 232 H 850" fill="none" stroke="#0969da" stroke-width="1.4" stroke-linejoin="miter"/>
-  <text x="600" y="252" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">PWM burst: period = REG_ANODE_PERIOD, 50 % duty</text>
+  <rect x="400" y="212" width="260" height="20" fill="#ddf4ff" fill-opacity="0.7"/>
+  <path d="M 160 232 H 400 V 212 H 415 V 232 H 430 V 212 H 445 V 232 H 460 V 212 H 475 V 232 H 490 V 212 H 505 V 232 H 520 V 212 H 535 V 232 H 550 V 212 H 565 V 232 H 580 V 212 H 595 V 232 H 610 V 212 H 625 V 232 H 640 V 212 H 655 V 232 H 850" fill="none" stroke="#0969da" stroke-width="1.4" stroke-linejoin="miter"/>
+  <text x="530" y="252" font-size="9" fill="#57606a" text-anchor="middle" font-weight="normal">PWM burst: period = REG_ANODE_PERIOD + 1 cycles, 50 % duty cycle before dead time</text>
   <text x="14" y="278" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">HP0 leg B is optional; on a tie leg A has priority, gap ≥ 1 µs. All time values are raw 50 MHz cycles.</text>
   <text x="14" y="292" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">The anode burst follows the cathode pulse: REG_ANODE_DELAY is signed and the FPGA does not interlock the two.</text>
+  <text x="14" y="306" font-size="8.5" fill="#57606a" text-anchor="start" font-weight="normal">The square wave asks for a 50 % duty cycle; the leg interlock subtracts the dead time (300 ns floor + REG_ANODE_DEADTIME), so the measured pulse is shorter.</text>
 </svg>

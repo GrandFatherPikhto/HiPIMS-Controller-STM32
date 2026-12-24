@@ -1,9 +1,9 @@
 (export
 	(version "E")
 	(design
-		(source "/home/denis/Projects/KiCad/HiPIMS/HiPiMS-Controller-STM32-v099/HiPiMS-Controller-STM32-v099.kicad_sch")
-		(date "2026-11-16T15:51:14")
-		(tool "Eeschema 10.0.8-10.0.8~ubuntu26.04.1")
+		(source "D:\\Projects\\KiCad\\HiPIMS\\HiPiMS-Controller-STM32-v099\\HiPiMS-Controller-STM32-v099.kicad_sch")
+		(date "2026-12-24T03:04:51")
+		(tool "Eeschema 10.0.9")
 		(sheet
 			(number "1")
 			(name "/")
@@ -512,6 +512,138 @@
 		)
 		(comp
 			(ref "C1")
+			(value "10 uF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "Role") "C_PRE_BULK")
+				(field
+					(name "Cluster") "LDO_P1V2")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "Role")
+				(value "C_PRE_BULK")
+			)
+			(property
+				(name "Cluster")
+				(value "LDO_P1V2")
+			)
+			(property
+				(name "Sheetname")
+				(value "Power")
+			)
+			(property
+				(name "Sheetfile")
+				(value "power.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/Power/")
+				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
+			)
+			(tstamps "730e9439-6aeb-4c29-8cf9-f8d57a5b1955")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C2")
+			(value "10 uF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "Role") "C_PRE_BULK")
+				(field
+					(name "Cluster") "LDO_P3V3")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "Role")
+				(value "C_PRE_BULK")
+			)
+			(property
+				(name "Cluster")
+				(value "LDO_P3V3")
+			)
+			(property
+				(name "Sheetname")
+				(value "Power")
+			)
+			(property
+				(name "Sheetfile")
+				(value "power.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/Power/")
+				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
+			)
+			(tstamps "8ef87d2d-9f7c-49e1-b37e-233c28991d11")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C3")
 			(value "TAJB476K010UNJ")
 			(footprint "Capacitor_Tantalum_SMD:CP_EIA-3528-12_Kemet-T_HandSolder")
 			(description "Polarized capacitor")
@@ -577,7 +709,7 @@
 			)
 		)
 		(comp
-			(ref "C2")
+			(ref "C4")
 			(value "TAJB476K010UNJ")
 			(footprint "Capacitor_Tantalum_SMD:CP_EIA-3528-12_Kemet-T_HandSolder")
 			(description "Polarized capacitor")
@@ -643,7 +775,139 @@
 			)
 		)
 		(comp
-			(ref "C3")
+			(ref "C5")
+			(value "100 nF")
+			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "Role") "C_PRE_BYPASS")
+				(field
+					(name "Cluster") "LDO_P1V2")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "Role")
+				(value "C_PRE_BYPASS")
+			)
+			(property
+				(name "Cluster")
+				(value "LDO_P1V2")
+			)
+			(property
+				(name "Sheetname")
+				(value "Power")
+			)
+			(property
+				(name "Sheetfile")
+				(value "power.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/Power/")
+				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
+			)
+			(tstamps "57c34aec-0214-4892-b6d5-2309a7c66180")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C6")
+			(value "100 nF")
+			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "Role") "C_PRE_BYPASS")
+				(field
+					(name "Cluster") "LDO_P3V3")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "Role")
+				(value "C_PRE_BYPASS")
+			)
+			(property
+				(name "Cluster")
+				(value "LDO_P3V3")
+			)
+			(property
+				(name "Sheetname")
+				(value "Power")
+			)
+			(property
+				(name "Sheetfile")
+				(value "power.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/Power/")
+				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
+			)
+			(tstamps "62733a5d-7cd4-4885-9c7f-0ed3e06a9e34")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C7")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -709,7 +973,7 @@
 			)
 		)
 		(comp
-			(ref "C4")
+			(ref "C8")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -775,7 +1039,7 @@
 			)
 		)
 		(comp
-			(ref "C5")
+			(ref "C9")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -841,7 +1105,7 @@
 			)
 		)
 		(comp
-			(ref "C6")
+			(ref "C10")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -907,7 +1171,7 @@
 			)
 		)
 		(comp
-			(ref "C7")
+			(ref "C11")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -973,7 +1237,7 @@
 			)
 		)
 		(comp
-			(ref "C8")
+			(ref "C12")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1039,7 +1303,7 @@
 			)
 		)
 		(comp
-			(ref "C9")
+			(ref "C13")
 			(value "TAJD107K016RNJ")
 			(footprint "Capacitor_Tantalum_SMD:CP_EIA-7343-20_Kemet-V_HandSolder")
 			(description "100 uF 16V")
@@ -1105,7 +1369,7 @@
 			)
 		)
 		(comp
-			(ref "C10")
+			(ref "C14")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1171,7 +1435,7 @@
 			)
 		)
 		(comp
-			(ref "C11")
+			(ref "C15")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1237,7 +1501,7 @@
 			)
 		)
 		(comp
-			(ref "C12")
+			(ref "C16")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1303,7 +1567,7 @@
 			)
 		)
 		(comp
-			(ref "C13")
+			(ref "C17")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1369,7 +1633,7 @@
 			)
 		)
 		(comp
-			(ref "C14")
+			(ref "C18")
 			(value "10 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1435,7 +1699,7 @@
 			)
 		)
 		(comp
-			(ref "C15")
+			(ref "C19")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1501,7 +1765,7 @@
 			)
 		)
 		(comp
-			(ref "C16")
+			(ref "C20")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -1567,7 +1831,7 @@
 			)
 		)
 		(comp
-			(ref "C17")
+			(ref "C21")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -2343,7 +2607,7 @@
 		(comp
 			(ref "J1")
 			(value "P5V Input")
-			(footprint "Connector_JST:JST_VH_B2P-VH-B_1x02_P3.96mm_Vertical")
+			(footprint "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical")
 			(description "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)")
 			(fields
 				(field
@@ -2351,7 +2615,7 @@
 				(field
 					(name "Cluster") "PWR_5V_IN")
 				(field
-					(name "Footprint") "Connector_JST:JST_VH_B2P-VH-B_1x02_P3.96mm_Vertical")
+					(name "Footprint") "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical")
 				(field
 					(name "Datasheet")
 				)
@@ -2804,75 +3068,6 @@
 		)
 		(comp
 			(ref "U1")
-			(value "AMS1117CD-3.3")
-			(footprint "Package_TO_SOT_SMD:TO-252-3_TabPin2")
-			(datasheet "http://www.advanced-monolithic.com/pdf/ds1117.pdf")
-			(description "1A Low Dropout regulator, positive, 3.3V fixed output, TO-252")
-			(fields
-				(field
-					(name "Role") "LDO")
-				(field
-					(name "Cluster") "LDO_P3V3")
-				(field
-					(name "Footprint") "Package_TO_SOT_SMD:TO-252-3_TabPin2")
-				(field
-					(name "Datasheet") "http://www.advanced-monolithic.com/pdf/ds1117.pdf")
-				(field
-					(name "Description") "1A Low Dropout regulator, positive, 3.3V fixed output, TO-252")
-			)
-			(libsource
-				(lib "Regulator_Linear")
-				(part "AMS1117CD-3.3")
-				(description "1A Low Dropout regulator, positive, 3.3V fixed output, TO-252")
-			)
-			(property
-				(name "Role")
-				(value "LDO")
-			)
-			(property
-				(name "Cluster")
-				(value "LDO_P3V3")
-			)
-			(property
-				(name "Sheetname")
-				(value "Power")
-			)
-			(property
-				(name "Sheetfile")
-				(value "power.kicad_sch")
-			)
-			(property
-				(name "ki_keywords")
-				(value "linear regulator ldo fixed positive")
-			)
-			(property
-				(name "ki_fp_filters")
-				(value "TO?252*TabPin2*")
-			)
-			(sheetpath
-				(names "/Power/")
-				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
-			)
-			(tstamps "8f685037-9b1b-48c1-bc1a-fad9f9c750ce")
-			(units
-				(unit
-					(name "A")
-					(pins
-						(pin
-							(num "3")
-						)
-						(pin
-							(num "1")
-						)
-						(pin
-							(num "2")
-						)
-					)
-				)
-			)
-		)
-		(comp
-			(ref "U2")
 			(value "AMS1117-1.2")
 			(footprint "Package_TO_SOT_SMD:SOT-223-3_TabPin2")
 			(datasheet "http://www.advanced-monolithic.com/pdf/ds1117.pdf")
@@ -2923,6 +3118,75 @@
 				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
 			)
 			(tstamps "5a55fd0b-29d2-43f7-a359-721b346a0dac")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U2")
+			(value "AMS1117CD-3.3")
+			(footprint "Package_TO_SOT_SMD:TO-252-3_TabPin2")
+			(datasheet "http://www.advanced-monolithic.com/pdf/ds1117.pdf")
+			(description "1A Low Dropout regulator, positive, 3.3V fixed output, TO-252")
+			(fields
+				(field
+					(name "Role") "LDO")
+				(field
+					(name "Cluster") "LDO_P3V3")
+				(field
+					(name "Footprint") "Package_TO_SOT_SMD:TO-252-3_TabPin2")
+				(field
+					(name "Datasheet") "http://www.advanced-monolithic.com/pdf/ds1117.pdf")
+				(field
+					(name "Description") "1A Low Dropout regulator, positive, 3.3V fixed output, TO-252")
+			)
+			(libsource
+				(lib "Regulator_Linear")
+				(part "AMS1117CD-3.3")
+				(description "1A Low Dropout regulator, positive, 3.3V fixed output, TO-252")
+			)
+			(property
+				(name "Role")
+				(value "LDO")
+			)
+			(property
+				(name "Cluster")
+				(value "LDO_P3V3")
+			)
+			(property
+				(name "Sheetname")
+				(value "Power")
+			)
+			(property
+				(name "Sheetfile")
+				(value "power.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "linear regulator ldo fixed positive")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "TO?252*TabPin2*")
+			)
+			(sheetpath
+				(names "/Power/")
+				(tstamps "/f3be5608-0e48-471e-a055-ed1cc50426bd/")
+			)
+			(tstamps "8f685037-9b1b-48c1-bc1a-fad9f9c750ce")
 			(units
 				(unit
 					(name "A")
@@ -3010,7 +3274,7 @@
 			)
 		)
 		(comp
-			(ref "C18")
+			(ref "C22")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3076,7 +3340,7 @@
 			)
 		)
 		(comp
-			(ref "C19")
+			(ref "C23")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3142,7 +3406,7 @@
 			)
 		)
 		(comp
-			(ref "C20")
+			(ref "C24")
 			(value "12 pF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3215,7 +3479,7 @@
 			)
 		)
 		(comp
-			(ref "C21")
+			(ref "C25")
 			(value "6.8 pF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3288,7 +3552,7 @@
 			)
 		)
 		(comp
-			(ref "C22")
+			(ref "C26")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3361,7 +3625,7 @@
 			)
 		)
 		(comp
-			(ref "C23")
+			(ref "C27")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3427,7 +3691,7 @@
 			)
 		)
 		(comp
-			(ref "C24")
+			(ref "C28")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3493,7 +3757,7 @@
 			)
 		)
 		(comp
-			(ref "C25")
+			(ref "C29")
 			(value "12 pF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3566,7 +3830,7 @@
 			)
 		)
 		(comp
-			(ref "C26")
+			(ref "C30")
 			(value "6.8 pF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3639,7 +3903,7 @@
 			)
 		)
 		(comp
-			(ref "C27")
+			(ref "C31")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3712,7 +3976,7 @@
 			)
 		)
 		(comp
-			(ref "C28")
+			(ref "C32")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3778,7 +4042,7 @@
 			)
 		)
 		(comp
-			(ref "C29")
+			(ref "C33")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3844,7 +4108,7 @@
 			)
 		)
 		(comp
-			(ref "C30")
+			(ref "C34")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3910,7 +4174,7 @@
 			)
 		)
 		(comp
-			(ref "C31")
+			(ref "C35")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -3976,7 +4240,7 @@
 			)
 		)
 		(comp
-			(ref "C32")
+			(ref "C36")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4049,7 +4313,7 @@
 			)
 		)
 		(comp
-			(ref "C33")
+			(ref "C37")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4122,7 +4386,7 @@
 			)
 		)
 		(comp
-			(ref "C34")
+			(ref "C38")
 			(value "1uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4195,7 +4459,7 @@
 			)
 		)
 		(comp
-			(ref "C35")
+			(ref "C39")
 			(value "1uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4268,7 +4532,7 @@
 			)
 		)
 		(comp
-			(ref "C36")
+			(ref "C40")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4341,7 +4605,7 @@
 			)
 		)
 		(comp
-			(ref "C37")
+			(ref "C41")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4414,7 +4678,7 @@
 			)
 		)
 		(comp
-			(ref "C38")
+			(ref "C42")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -4487,7 +4751,7 @@
 			)
 		)
 		(comp
-			(ref "C39")
+			(ref "C43")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -5874,13 +6138,13 @@
 							(num "36")
 						)
 						(pin
-							(num "47")
-						)
-						(pin
 							(num "23")
 						)
 						(pin
 							(num "35")
+						)
+						(pin
+							(num "47")
 						)
 						(pin
 							(num "48")
@@ -5945,72 +6209,6 @@
 		)
 		(comp
 			(ref "Y1")
-			(value "8MHz")
-			(footprint "Crystal:Crystal_HC49-4H_Vertical")
-			(description "Two pin crystal")
-			(fields
-				(field
-					(name "Cluster") "XTAL_8MHZ")
-				(field
-					(name "Role") "XTAL")
-				(field
-					(name "Footprint") "Crystal:Crystal_HC49-4H_Vertical")
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "Two pin crystal")
-			)
-			(libsource
-				(lib "Device")
-				(part "Crystal")
-				(description "Two pin crystal")
-			)
-			(property
-				(name "Cluster")
-				(value "XTAL_8MHZ")
-			)
-			(property
-				(name "Role")
-				(value "XTAL")
-			)
-			(property
-				(name "Sheetname")
-				(value "MCU")
-			)
-			(property
-				(name "Sheetfile")
-				(value "mcu.kicad_sch")
-			)
-			(property
-				(name "ki_keywords")
-				(value "quartz ceramic resonator oscillator")
-			)
-			(property
-				(name "ki_fp_filters")
-				(value "Crystal*")
-			)
-			(sheetpath
-				(names "/MCU/")
-				(tstamps "/427c3cf7-ad64-4979-9be2-b37fa7b33fe5/")
-			)
-			(tstamps "73828929-70de-4e50-8d51-35950a884a6f")
-			(units
-				(unit
-					(name "A")
-					(pins
-						(pin
-							(num "1")
-						)
-						(pin
-							(num "2")
-						)
-					)
-				)
-			)
-		)
-		(comp
-			(ref "Y2")
 			(value "32.768KHz")
 			(footprint "Crystal:Crystal_C38-LF_D3.0mm_L8.0mm_Vertical")
 			(description "Two pin crystal")
@@ -6076,7 +6274,73 @@
 			)
 		)
 		(comp
-			(ref "C40")
+			(ref "Y2")
+			(value "8MHz")
+			(footprint "Crystal:Crystal_HC49-4H_Vertical")
+			(description "Two pin crystal")
+			(fields
+				(field
+					(name "Cluster") "XTAL_8MHZ")
+				(field
+					(name "Role") "XTAL")
+				(field
+					(name "Footprint") "Crystal:Crystal_HC49-4H_Vertical")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Two pin crystal")
+			)
+			(libsource
+				(lib "Device")
+				(part "Crystal")
+				(description "Two pin crystal")
+			)
+			(property
+				(name "Cluster")
+				(value "XTAL_8MHZ")
+			)
+			(property
+				(name "Role")
+				(value "XTAL")
+			)
+			(property
+				(name "Sheetname")
+				(value "MCU")
+			)
+			(property
+				(name "Sheetfile")
+				(value "mcu.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "quartz ceramic resonator oscillator")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "Crystal*")
+			)
+			(sheetpath
+				(names "/MCU/")
+				(tstamps "/427c3cf7-ad64-4979-9be2-b37fa7b33fe5/")
+			)
+			(tstamps "73828929-70de-4e50-8d51-35950a884a6f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C44")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6142,7 +6406,7 @@
 			)
 		)
 		(comp
-			(ref "C41")
+			(ref "C45")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6208,7 +6472,7 @@
 			)
 		)
 		(comp
-			(ref "C42")
+			(ref "C46")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6274,7 +6538,7 @@
 			)
 		)
 		(comp
-			(ref "C43")
+			(ref "C47")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6340,7 +6604,7 @@
 			)
 		)
 		(comp
-			(ref "C44")
+			(ref "C48")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6413,7 +6677,7 @@
 			)
 		)
 		(comp
-			(ref "C45")
+			(ref "C49")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6486,7 +6750,7 @@
 			)
 		)
 		(comp
-			(ref "C46")
+			(ref "C50")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6559,7 +6823,7 @@
 			)
 		)
 		(comp
-			(ref "C47")
+			(ref "C51")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6632,7 +6896,7 @@
 			)
 		)
 		(comp
-			(ref "C48")
+			(ref "C52")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6705,7 +6969,7 @@
 			)
 		)
 		(comp
-			(ref "C49")
+			(ref "C53")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6778,7 +7042,7 @@
 			)
 		)
 		(comp
-			(ref "C50")
+			(ref "C54")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6851,7 +7115,7 @@
 			)
 		)
 		(comp
-			(ref "C51")
+			(ref "C55")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6924,7 +7188,7 @@
 			)
 		)
 		(comp
-			(ref "C52")
+			(ref "C56")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -6997,7 +7261,7 @@
 			)
 		)
 		(comp
-			(ref "C53")
+			(ref "C57")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7070,7 +7334,7 @@
 			)
 		)
 		(comp
-			(ref "C54")
+			(ref "C58")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7143,7 +7407,7 @@
 			)
 		)
 		(comp
-			(ref "C55")
+			(ref "C59")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7216,7 +7480,7 @@
 			)
 		)
 		(comp
-			(ref "C56")
+			(ref "C60")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7282,7 +7546,7 @@
 			)
 		)
 		(comp
-			(ref "C57")
+			(ref "C61")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7348,7 +7612,7 @@
 			)
 		)
 		(comp
-			(ref "C58")
+			(ref "C62")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7414,7 +7678,7 @@
 			)
 		)
 		(comp
-			(ref "C59")
+			(ref "C63")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7480,7 +7744,7 @@
 			)
 		)
 		(comp
-			(ref "C60")
+			(ref "C64")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7553,7 +7817,7 @@
 			)
 		)
 		(comp
-			(ref "C61")
+			(ref "C65")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7626,7 +7890,7 @@
 			)
 		)
 		(comp
-			(ref "C62")
+			(ref "C66")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7699,7 +7963,7 @@
 			)
 		)
 		(comp
-			(ref "C63")
+			(ref "C67")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7772,7 +8036,7 @@
 			)
 		)
 		(comp
-			(ref "C64")
+			(ref "C68")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7845,7 +8109,7 @@
 			)
 		)
 		(comp
-			(ref "C65")
+			(ref "C69")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7918,7 +8182,7 @@
 			)
 		)
 		(comp
-			(ref "C66")
+			(ref "C70")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -7991,7 +8255,7 @@
 			)
 		)
 		(comp
-			(ref "C67")
+			(ref "C71")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8064,7 +8328,7 @@
 			)
 		)
 		(comp
-			(ref "C68")
+			(ref "C72")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8137,7 +8401,7 @@
 			)
 		)
 		(comp
-			(ref "C69")
+			(ref "C73")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8210,7 +8474,7 @@
 			)
 		)
 		(comp
-			(ref "C70")
+			(ref "C74")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8283,7 +8547,7 @@
 			)
 		)
 		(comp
-			(ref "C71")
+			(ref "C75")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8356,7 +8620,7 @@
 			)
 		)
 		(comp
-			(ref "C72")
+			(ref "C76")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8429,7 +8693,7 @@
 			)
 		)
 		(comp
-			(ref "C73")
+			(ref "C77")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8502,7 +8766,7 @@
 			)
 		)
 		(comp
-			(ref "C74")
+			(ref "C78")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8575,7 +8839,7 @@
 			)
 		)
 		(comp
-			(ref "C75")
+			(ref "C79")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8648,7 +8912,7 @@
 			)
 		)
 		(comp
-			(ref "C76")
+			(ref "C80")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8721,7 +8985,7 @@
 			)
 		)
 		(comp
-			(ref "C77")
+			(ref "C81")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8794,7 +9058,7 @@
 			)
 		)
 		(comp
-			(ref "C78")
+			(ref "C82")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8867,7 +9131,7 @@
 			)
 		)
 		(comp
-			(ref "C79")
+			(ref "C83")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -8940,7 +9204,7 @@
 			)
 		)
 		(comp
-			(ref "C80")
+			(ref "C84")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9013,7 +9277,7 @@
 			)
 		)
 		(comp
-			(ref "C81")
+			(ref "C85")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9086,7 +9350,7 @@
 			)
 		)
 		(comp
-			(ref "C82")
+			(ref "C86")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9159,7 +9423,7 @@
 			)
 		)
 		(comp
-			(ref "C83")
+			(ref "C87")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9232,7 +9496,7 @@
 			)
 		)
 		(comp
-			(ref "C84")
+			(ref "C88")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9305,7 +9569,7 @@
 			)
 		)
 		(comp
-			(ref "C85")
+			(ref "C89")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9378,7 +9642,7 @@
 			)
 		)
 		(comp
-			(ref "C86")
+			(ref "C90")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9451,7 +9715,7 @@
 			)
 		)
 		(comp
-			(ref "C87")
+			(ref "C91")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9524,7 +9788,7 @@
 			)
 		)
 		(comp
-			(ref "C88")
+			(ref "C92")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9590,7 +9854,7 @@
 			)
 		)
 		(comp
-			(ref "C89")
+			(ref "C93")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9656,7 +9920,7 @@
 			)
 		)
 		(comp
-			(ref "C90")
+			(ref "C94")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9722,7 +9986,7 @@
 			)
 		)
 		(comp
-			(ref "C91")
+			(ref "C95")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9788,7 +10052,7 @@
 			)
 		)
 		(comp
-			(ref "C92")
+			(ref "C96")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9861,7 +10125,7 @@
 			)
 		)
 		(comp
-			(ref "C93")
+			(ref "C97")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -9934,7 +10198,7 @@
 			)
 		)
 		(comp
-			(ref "C94")
+			(ref "C98")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10007,7 +10271,7 @@
 			)
 		)
 		(comp
-			(ref "C95")
+			(ref "C99")
 			(value "4.7 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10080,7 +10344,7 @@
 			)
 		)
 		(comp
-			(ref "C96")
+			(ref "C100")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10146,7 +10410,7 @@
 			)
 		)
 		(comp
-			(ref "C97")
+			(ref "C101")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10212,7 +10476,7 @@
 			)
 		)
 		(comp
-			(ref "C98")
+			(ref "C102")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10278,7 +10542,7 @@
 			)
 		)
 		(comp
-			(ref "C99")
+			(ref "C103")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10344,7 +10608,7 @@
 			)
 		)
 		(comp
-			(ref "C100")
+			(ref "C104")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10417,7 +10681,7 @@
 			)
 		)
 		(comp
-			(ref "C101")
+			(ref "C105")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10490,7 +10754,7 @@
 			)
 		)
 		(comp
-			(ref "C102")
+			(ref "C106")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10563,7 +10827,7 @@
 			)
 		)
 		(comp
-			(ref "C103")
+			(ref "C107")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10636,7 +10900,7 @@
 			)
 		)
 		(comp
-			(ref "C104")
+			(ref "C108")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10709,7 +10973,7 @@
 			)
 		)
 		(comp
-			(ref "C105")
+			(ref "C109")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10782,7 +11046,7 @@
 			)
 		)
 		(comp
-			(ref "C106")
+			(ref "C110")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10855,7 +11119,7 @@
 			)
 		)
 		(comp
-			(ref "C107")
+			(ref "C111")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -10928,7 +11192,7 @@
 			)
 		)
 		(comp
-			(ref "C108")
+			(ref "C112")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -11001,7 +11265,7 @@
 			)
 		)
 		(comp
-			(ref "C109")
+			(ref "C113")
 			(value "1 uF")
 			(footprint "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -11074,7 +11338,7 @@
 			)
 		)
 		(comp
-			(ref "C110")
+			(ref "C114")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -11147,7 +11411,7 @@
 			)
 		)
 		(comp
-			(ref "C111")
+			(ref "C115")
 			(value "100 nF")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13102,7 +13366,7 @@
 		)
 		(comp
 			(ref "Y3")
-			(value "SG-7050CAN")
+			(value "50 MHz")
 			(footprint "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm")
 			(datasheet "https://support.epson.biz/td/api/doc_check.php?dl=brief_SG7050CAN&lang=en")
 			(description "CMOS Clock Oscillator 1 to 75 MHz")
@@ -13180,7 +13444,7 @@
 			)
 		)
 		(comp
-			(ref "C112")
+			(ref "C116")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13246,7 +13510,7 @@
 			)
 		)
 		(comp
-			(ref "C113")
+			(ref "C117")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13312,7 +13576,7 @@
 			)
 		)
 		(comp
-			(ref "C114")
+			(ref "C118")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13378,7 +13642,7 @@
 			)
 		)
 		(comp
-			(ref "C115")
+			(ref "C119")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13444,7 +13708,7 @@
 			)
 		)
 		(comp
-			(ref "C116")
+			(ref "C120")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13510,7 +13774,7 @@
 			)
 		)
 		(comp
-			(ref "C117")
+			(ref "C121")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13576,7 +13840,7 @@
 			)
 		)
 		(comp
-			(ref "C118")
+			(ref "C122")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -13642,7 +13906,7 @@
 			)
 		)
 		(comp
-			(ref "C119")
+			(ref "C123")
 			(value "C")
 			(footprint "Capacitor_SMD:C_0402_1005Metric_Pad0.74x0.62mm_HandSolder")
 			(description "Unpolarized capacitor")
@@ -14092,6 +14356,1590 @@
 			)
 		)
 		(comp
+			(ref "R28")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_1")
+				(field
+					(name "Role") "R_CH_PD_0")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_1")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_0")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "f1768aa1-b912-4d20-bb65-050fd0f59371")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R29")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_1")
+				(field
+					(name "Role") "R_HP_PD_CTL_A")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_1")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_CTL_A")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "eefc269b-aa20-4ce5-a93d-a0f96d8cdc32")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R30")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_1")
+				(field
+					(name "Role") "R_CH_PD_1")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_1")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_1")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "a6127abd-662f-4b53-900f-e7d937644993")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R31")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_1")
+				(field
+					(name "Role") "R_CH_PD_2")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_1")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_2")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "a6028a30-30ed-4d79-aea6-0ba33d926fa3")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R32")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_1")
+				(field
+					(name "Role") "R_HP_PD_RST_A")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_1")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_RST_A")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "5be9a5d3-fb70-4ae0-b10a-79f9bdcd4ec0")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R33")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_1")
+				(field
+					(name "Role") "R_CH_PD_3")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_1")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_3")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "3da3cc69-9e60-4ab5-9c89-b54d36cd4f16")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R34")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_1")
+				(field
+					(name "Role") "R_HP_PD_CTL_B")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_1")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_CTL_B")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "a7bfba47-2b7e-42b9-8459-8ff260d2715f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R35")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_1")
+				(field
+					(name "Role") "R_CH_PD_4")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_1")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_4")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "215414bf-af67-4a4f-9256-1749ba3daec3")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R36")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_1")
+				(field
+					(name "Role") "R_HP_PD_RST_B")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_1")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_RST_B")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "af0607a1-6fb6-454e-9893-c9cd0d0614c7")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R37")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_1")
+				(field
+					(name "Role") "R_CH_PD_5")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_1")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_5")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "e3cf4e6c-aa50-45c9-9735-290281de5954")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R38")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_2")
+				(field
+					(name "Role") "R_CH_PD_0")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_2")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_0")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "09082412-f5e7-4cbd-84e5-e5d867bc868c")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R39")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_2")
+				(field
+					(name "Role") "R_HP_PD_CTL_A")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_2")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_CTL_A")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "0d74ef6d-67c5-46fc-961d-5d69422aa0e3")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R40")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_2")
+				(field
+					(name "Role") "R_CH_PD_1")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_2")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_1")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "3331eb23-a1e7-4748-95ea-98117659a80f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R41")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_2")
+				(field
+					(name "Role") "R_HP_PD_RST_A")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_2")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_RST_A")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "66aeed10-aed0-4890-b134-874e377d6876")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R42")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_2")
+				(field
+					(name "Role") "R_CH_PD_2")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_2")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_2")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "6935ee53-2929-44ea-ac01-550f20cec61c")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R43")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_2")
+				(field
+					(name "Role") "R_CH_PD_3")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_2")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_3")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "8d77b3d6-57ac-4e2c-8d10-b1091ba14303")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R44")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_2")
+				(field
+					(name "Role") "R_HP_PD_CTL_B")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_2")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_CTL_B")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "226d762e-654b-4d57-879a-816693ca8ad5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R45")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_2")
+				(field
+					(name "Role") "R_CH_PD_4")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_2")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_4")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "4f24fe2d-5cff-4a11-bd52-0f7660688922")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R46")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_2")
+				(field
+					(name "Role") "R_HP_PD_RST_B")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_2")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_RST_B")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "131ff47e-b389-4210-a86b-44b62b18193a")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R47")
+			(value "2K2")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_CH_2")
+				(field
+					(name "Role") "R_CH_PD_5")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_CH_2")
+			)
+			(property
+				(name "Role")
+				(value "R_CH_PD_5")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "d01503cb-5833-48ef-984b-68084f09dada")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R48")
+			(value "10K")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_1")
+				(field
+					(name "Role") "R_HP_PD_FLT_A")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_1")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_FLT_A")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "702d760c-df99-4fbd-b850-f8b69df3182c")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R49")
+			(value "10K")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_1")
+				(field
+					(name "Role") "R_HP_PD_FLT_B")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_1")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_FLT_B")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "38152957-022a-4da9-ad65-a036130aab32")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R50")
+			(value "10K")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_2")
+				(field
+					(name "Role") "R_HP_PD_FLT_A")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_2")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_FLT_A")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "c66f6fd8-ea61-4295-9877-6550ccfde716")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R51")
+			(value "10K")
+			(footprint "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+			(description "Resistor")
+			(fields
+				(field
+					(name "Cluster") "CONN_HP_2")
+				(field
+					(name "Role") "R_HP_PD_FLT_B")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0402_1005Metric_Pad0.72x0.64mm_HandSolder")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Resistor")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "Cluster")
+				(value "CONN_HP_2")
+			)
+			(property
+				(name "Role")
+				(value "R_HP_PD_FLT_B")
+			)
+			(property
+				(name "Sheetname")
+				(value "Connector")
+			)
+			(property
+				(name "Sheetfile")
+				(value "connector.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/Connector/")
+				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
+			)
+			(tstamps "7d7e42dc-4f52-443d-be9c-4f4f1017bcc5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
 			(ref "U6")
 			(value "74HC14D")
 			(footprint "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm")
@@ -14142,9 +15990,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "c42fecc1-313b-4253-a397-f7e67c689317" "d2e36388-67d9-492e-a174-b8a2bcc21eb2"
-				"e0e5d605-dc49-4c75-a144-1ca28f6fd9cd" "8eadcecc-02d9-4a74-8bcd-773a6fe76006"
-				"c76b87b9-14bd-47dc-8aae-c037917e0470" "ff8808f3-33c6-4cc9-a0ce-aff05e9e7485"
+			(tstamps "e0e5d605-dc49-4c75-a144-1ca28f6fd9cd" "c76b87b9-14bd-47dc-8aae-c037917e0470"
+				"ff8808f3-33c6-4cc9-a0ce-aff05e9e7485" "c42fecc1-313b-4253-a397-f7e67c689317"
+				"d2e36388-67d9-492e-a174-b8a2bcc21eb2" "8eadcecc-02d9-4a74-8bcd-773a6fe76006"
 				"73e55a51-3f51-4379-a0a6-2d3de5a38858"
 			)
 			(units
@@ -14278,9 +16126,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "657e8489-ed3d-4900-8170-e2cf5bab297c" "ac2e5261-a5a4-4485-a486-9672462d2a26"
-				"10ab79a1-6425-4034-988c-4748e1f6c124" "caf79721-a633-42be-a961-7af8869e6479"
-				"cb4de1ab-0a4d-4f12-8a7c-70a239c45de5" "fca7f4ba-9b67-434f-9375-b7cccc608032"
+			(tstamps "cb4de1ab-0a4d-4f12-8a7c-70a239c45de5" "caf79721-a633-42be-a961-7af8869e6479"
+				"ac2e5261-a5a4-4485-a486-9672462d2a26" "657e8489-ed3d-4900-8170-e2cf5bab297c"
+				"fca7f4ba-9b67-434f-9375-b7cccc608032" "10ab79a1-6425-4034-988c-4748e1f6c124"
 				"04a9123e-38f4-4e7d-b629-b49f1fdf4ca5"
 			)
 			(units
@@ -14414,9 +16262,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "c6993230-d12e-4d7c-bdce-fc7ab9edbf22" "afa2337e-a14e-49c4-9d9b-074a97858124"
+			(tstamps "c6993230-d12e-4d7c-bdce-fc7ab9edbf22" "f007dce9-e0ef-48ca-8a40-9ece7968f79d"
+				"afa2337e-a14e-49c4-9d9b-074a97858124" "7ba1aa00-008c-4970-ba13-1aaad4aa9d3b"
 				"4be5118b-a1dd-4fd4-a3cb-39da3f741225" "518310ee-9963-4231-bc34-40594a0bc1ea"
-				"7ba1aa00-008c-4970-ba13-1aaad4aa9d3b" "f007dce9-e0ef-48ca-8a40-9ece7968f79d"
 				"4936171e-1720-422f-ace0-1a36d73f1bdc"
 			)
 			(units
@@ -14550,9 +16398,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "537086ff-1f1d-4768-ae1b-bd0bd400fa12" "a3d97aff-31d1-4755-92a6-0b55e3940ba5"
-				"ecc7cd75-ef8c-45d7-9d57-09a8737607e3" "67a14fa0-acbc-4654-882a-30d7d57e3734"
-				"d247fbb8-8650-4625-b919-e8565953bca4" "182ec68e-3878-4ac8-8714-7c51badada22"
+			(tstamps "a3d97aff-31d1-4755-92a6-0b55e3940ba5" "537086ff-1f1d-4768-ae1b-bd0bd400fa12"
+				"ecc7cd75-ef8c-45d7-9d57-09a8737607e3" "182ec68e-3878-4ac8-8714-7c51badada22"
+				"67a14fa0-acbc-4654-882a-30d7d57e3734" "d247fbb8-8650-4625-b919-e8565953bca4"
 				"0b1a30f0-c0fe-43d3-9e43-0c97ee8522c1"
 			)
 			(units
@@ -14687,8 +16535,8 @@
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
 			(tstamps "5a2c5416-4980-45ed-b028-b57ee088d37e" "47970f17-0e56-4c95-86ca-324cd8a34357"
-				"31985505-79ee-49cd-aad2-308a888ceee7" "8b44ad1a-80e5-41c2-b906-218c926770a3"
-				"b876d0fb-29af-45e1-8775-5a722e8fc9ff" "bcc45d25-32cc-4423-bc17-95ebf2815f02"
+				"8b44ad1a-80e5-41c2-b906-218c926770a3" "bcc45d25-32cc-4423-bc17-95ebf2815f02"
+				"31985505-79ee-49cd-aad2-308a888ceee7" "b876d0fb-29af-45e1-8775-5a722e8fc9ff"
 				"0456e336-9cd4-42a0-8f87-9622a4f87897"
 			)
 			(units
@@ -14822,9 +16670,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "aadf5e19-ea55-40de-8746-847322401643" "d3856096-f6b8-4af4-abab-669bb8e117c9"
-				"87c9d99f-c7dc-4076-9dcd-28ca8ba56409" "967be857-99f1-44b8-85e3-1679a69de1a0"
-				"3d23bbaa-9043-4618-9ce8-8571b94e3540" "54a99a7d-e09f-490a-a280-a0c57dc2e6f1"
+			(tstamps "967be857-99f1-44b8-85e3-1679a69de1a0" "d3856096-f6b8-4af4-abab-669bb8e117c9"
+				"87c9d99f-c7dc-4076-9dcd-28ca8ba56409" "aadf5e19-ea55-40de-8746-847322401643"
+				"54a99a7d-e09f-490a-a280-a0c57dc2e6f1" "3d23bbaa-9043-4618-9ce8-8571b94e3540"
 				"30fb344e-d24e-45a9-8115-a57e1133c807"
 			)
 			(units
@@ -14958,9 +16806,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "4c75cafc-87ab-4b9c-94ec-a99f4b8d1451" "db39d1bd-5ee7-4793-bf61-167d6acd5ed8"
-				"e97f2e9a-bb7c-4f9f-88e1-7af4ebdd5ebb" "2f858d30-8b90-4809-be17-1e2e7ec131e3"
-				"3a5ab2ae-6eb6-4820-a1b1-486573fa00c1" "faca4e92-2745-40fc-841a-29ceb4579e5d"
+			(tstamps "db39d1bd-5ee7-4793-bf61-167d6acd5ed8" "4c75cafc-87ab-4b9c-94ec-a99f4b8d1451"
+				"3a5ab2ae-6eb6-4820-a1b1-486573fa00c1" "2f858d30-8b90-4809-be17-1e2e7ec131e3"
+				"e97f2e9a-bb7c-4f9f-88e1-7af4ebdd5ebb" "faca4e92-2745-40fc-841a-29ceb4579e5d"
 				"1b2c415c-f89c-4e8e-b164-a8bd7b3c6880"
 			)
 			(units
@@ -15094,9 +16942,9 @@
 				(names "/Connector/")
 				(tstamps "/10e81b3c-9b9e-4e4e-8f42-9a7c11433beb/")
 			)
-			(tstamps "f97b9e4c-b03a-43e8-94a1-37bbc09dbe1d" "3e42b30a-cc61-4b87-9340-aea1042afbb5"
-				"38e85afb-3837-4195-9096-0daafe63ed1b" "dfced467-75c9-4865-ae4b-ebbecf39c13d"
-				"627b1f56-7263-4f88-af0b-d7125a1dd1f1" "74741e0a-8a7b-4e25-98c2-457aa2c68228"
+			(tstamps "f97b9e4c-b03a-43e8-94a1-37bbc09dbe1d" "dfced467-75c9-4865-ae4b-ebbecf39c13d"
+				"3e42b30a-cc61-4b87-9340-aea1042afbb5" "74741e0a-8a7b-4e25-98c2-457aa2c68228"
+				"627b1f56-7263-4f88-af0b-d7125a1dd1f1" "38e85afb-3837-4195-9096-0daafe63ed1b"
 				"13bbd1a2-46e5-4705-acc1-3dd26f4edc65"
 			)
 			(units
@@ -17289,32 +19137,32 @@
 			(name "+1V2")
 			(class "Default")
 			(node
-				(ref "C40")
+				(ref "C10")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C41")
+				(ref "C12")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C56")
+				(ref "C44")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C57")
+				(ref "C45")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C6")
+				(ref "C60")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C8")
+				(ref "C61")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17344,12 +19192,12 @@
 			(name "+1V2_DIRTY")
 			(class "Default")
 			(node
-				(ref "C2")
+				(ref "C4")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C4")
+				(ref "C8")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17359,7 +19207,7 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "U2")
+				(ref "U1")
 				(pin "2")
 				(pinfunction "VO_2")
 				(pintype "power_out")
@@ -17370,22 +19218,22 @@
 			(name "+2V5")
 			(class "Default")
 			(node
-				(ref "C13")
+				(ref "C17")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C16")
+				(ref "C20")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C42")
+				(ref "C46")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C58")
+				(ref "C62")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17410,7 +19258,7 @@
 			(name "+2V5_DIRTY")
 			(class "Default")
 			(node
-				(ref "C11")
+				(ref "C15")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17448,42 +19296,27 @@
 			(name "+3V3")
 			(class "Default")
 			(node
-				(ref "C104")
+				(ref "C108")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C105")
+				(ref "C109")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C106")
+				(ref "C11")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C107")
+				(ref "C110")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C112")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C113")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C114")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C115")
+				(ref "C111")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17508,12 +19341,27 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C18")
+				(ref "C120")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C19")
+				(ref "C121")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C122")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C123")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C22")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17523,27 +19371,27 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C24")
+				(ref "C27")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C43")
+				(ref "C28")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C5")
+				(ref "C47")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C59")
+				(ref "C63")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C7")
+				(ref "C9")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17648,12 +19496,12 @@
 			(name "+3V3_DIRTY")
 			(class "Default")
 			(node
-				(ref "C1")
+				(ref "C3")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C3")
+				(ref "C7")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17663,7 +19511,7 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "U1")
+				(ref "U2")
 				(pin "2")
 				(pinfunction "VO_2")
 				(pintype "power_out")
@@ -17674,17 +19522,37 @@
 			(name "+5V")
 			(class "Default")
 			(node
-				(ref "C10")
-				(pin "2")
-				(pintype "passive")
-			)
-			(node
-				(ref "C15")
+				(ref "C1")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C17")
+				(ref "C14")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C19")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C2")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C21")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C5")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C6")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17740,12 +19608,12 @@
 			(name "+5V_DIRTY")
 			(class "Default")
 			(node
-				(ref "C12")
+				(ref "C13")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C9")
+				(ref "C16")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -17772,6 +19640,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R28")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U6")
 				(pin "1")
 				(pintype "input")
@@ -17785,6 +19658,11 @@
 				(ref "IC1")
 				(pin "84")
 				(pinfunction "IO_47_84")
+				(pintype "passive")
+			)
+			(node
+				(ref "R30")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -17804,6 +19682,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R31")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U6")
 				(pin "5")
 				(pintype "input")
@@ -17817,6 +19700,11 @@
 				(ref "IC1")
 				(pin "77")
 				(pinfunction "IO_44_77")
+				(pintype "passive")
+			)
+			(node
+				(ref "R33")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -17836,6 +19724,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R35")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U7")
 				(pin "3")
 				(pintype "input")
@@ -17849,6 +19742,11 @@
 				(ref "IC1")
 				(pin "75")
 				(pinfunction "IO_42_75")
+				(pintype "passive")
+			)
+			(node
+				(ref "R37")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -17868,6 +19766,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R38")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U8")
 				(pin "1")
 				(pintype "input")
@@ -17881,6 +19784,11 @@
 				(ref "IC1")
 				(pin "105")
 				(pinfunction "IO_56_105")
+				(pintype "passive")
+			)
+			(node
+				(ref "R40")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -17900,6 +19808,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R42")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U8")
 				(pin "5")
 				(pintype "input")
@@ -17913,6 +19826,11 @@
 				(ref "IC1")
 				(pin "101")
 				(pinfunction "IO_54_101")
+				(pintype "passive")
+			)
+			(node
+				(ref "R43")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -17932,6 +19850,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R45")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U9")
 				(pin "3")
 				(pintype "input")
@@ -17945,6 +19868,11 @@
 				(ref "IC1")
 				(pin "99")
 				(pinfunction "IO_52_99")
+				(pintype "passive")
+			)
+			(node
+				(ref "R47")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18156,6 +20084,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R29")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U10")
 				(pin "1")
 				(pintype "input")
@@ -18185,6 +20118,11 @@
 				(ref "J10")
 				(pin "6")
 				(pinfunction "Pin_6_6")
+				(pintype "passive")
+			)
+			(node
+				(ref "R48")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18236,6 +20174,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R32")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U10")
 				(pin "3")
 				(pintype "input")
@@ -18249,6 +20192,11 @@
 				(ref "IC1")
 				(pin "42")
 				(pinfunction "IO_18_42")
+				(pintype "passive")
+			)
+			(node
+				(ref "R34")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18281,6 +20229,11 @@
 				(ref "J10")
 				(pin "12")
 				(pinfunction "Pin_12_12")
+				(pintype "passive")
+			)
+			(node
+				(ref "R49")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18332,6 +20285,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R36")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U11")
 				(pin "3")
 				(pintype "input")
@@ -18345,6 +20303,11 @@
 				(ref "IC1")
 				(pin "70")
 				(pinfunction "IO_37_70")
+				(pintype "passive")
+			)
+			(node
+				(ref "R39")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18377,6 +20340,11 @@
 				(ref "J11")
 				(pin "6")
 				(pinfunction "Pin_6_6")
+				(pintype "passive")
+			)
+			(node
+				(ref "R50")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18428,6 +20396,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R41")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U12")
 				(pin "3")
 				(pintype "input")
@@ -18441,6 +20414,11 @@
 				(ref "IC1")
 				(pin "67")
 				(pinfunction "IO_34_67")
+				(pintype "passive")
+			)
+			(node
+				(ref "R44")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18473,6 +20451,11 @@
 				(ref "J11")
 				(pin "12")
 				(pinfunction "Pin_12_12")
+				(pintype "passive")
+			)
+			(node
+				(ref "R51")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -18524,6 +20507,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R46")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U13")
 				(pin "3")
 				(pintype "input")
@@ -18534,27 +20522,27 @@
 			(name "/FPGA/+1V2_VCCD_PLL")
 			(class "Default")
 			(node
-				(ref "C100")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
 				(ref "C101")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C89")
+				(ref "C104")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C92")
+				(ref "C105")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
 				(ref "C93")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C96")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18586,22 +20574,7 @@
 			(name "/FPGA/+1V2_VCCINT")
 			(class "Default")
 			(node
-				(ref "C72")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C73")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C74")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C75")
+				(ref "C100")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18671,7 +20644,22 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C96")
+				(ref "C89")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C90")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C91")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C92")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18739,12 +20727,12 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C103")
+				(ref "C106")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C90")
+				(ref "C107")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18754,12 +20742,12 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C95")
+				(ref "C98")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C98")
+				(ref "C99")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18792,12 +20780,12 @@
 			(name "/FPGA/+3V3_FLASH")
 			(class "Default")
 			(node
-				(ref "C109")
+				(ref "C113")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C111")
+				(ref "C115")
 				(pin "2")
 				(pintype "passive")
 			)
@@ -18828,12 +20816,12 @@
 			(name "/FPGA/+3V3_OSCILL")
 			(class "Default")
 			(node
-				(ref "C108")
+				(ref "C112")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C110")
+				(ref "C114")
 				(pin "2")
 				(pintype "passive")
 			)
@@ -18859,22 +20847,7 @@
 			(name "/FPGA/+3V3_VCCIO")
 			(class "Default")
 			(node
-				(ref "C44")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C45")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C46")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C47")
+				(ref "C103")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18919,22 +20892,22 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C60")
+				(ref "C56")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C61")
+				(ref "C57")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C62")
+				(ref "C58")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C63")
+				(ref "C59")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -18979,12 +20952,27 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "C91")
+				(ref "C72")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
-				(ref "C99")
+				(ref "C73")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C74")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C75")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C95")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19470,22 +21458,7 @@
 			(name "/MCU/+3V3_VDD")
 			(class "Default")
 			(node
-				(ref "C29")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C31")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
 				(ref "C33")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C34")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19506,6 +21479,21 @@
 			)
 			(node
 				(ref "C39")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C41")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C42")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C43")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19565,22 +21553,22 @@
 			(name "/MCU/+3V3_VDDA")
 			(class "Default")
 			(node
-				(ref "C28")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "C30")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
 				(ref "C32")
 				(pin "1")
 				(pintype "passive")
 			)
 			(node
+				(ref "C34")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
 				(ref "C36")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C40")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19601,7 +21589,7 @@
 			(name "/MCU/BOOT0")
 			(class "Default")
 			(node
-				(ref "C22")
+				(ref "C26")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19678,7 +21666,7 @@
 			(name "/MCU/NRST")
 			(class "Default")
 			(node
-				(ref "C27")
+				(ref "C31")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19869,7 +21857,7 @@
 			(name "/MCU/XTAL_8M_IN")
 			(class "Default")
 			(node
-				(ref "C25")
+				(ref "C29")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19880,7 +21868,7 @@
 				(pintype "bidirectional")
 			)
 			(node
-				(ref "Y1")
+				(ref "Y2")
 				(pin "2")
 				(pinfunction "2_2")
 				(pintype "passive")
@@ -19891,7 +21879,7 @@
 			(name "/MCU/XTAL_8M_OUT")
 			(class "Default")
 			(node
-				(ref "C20")
+				(ref "C24")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19902,7 +21890,7 @@
 				(pintype "bidirectional")
 			)
 			(node
-				(ref "Y1")
+				(ref "Y2")
 				(pin "1")
 				(pinfunction "1_1")
 				(pintype "passive")
@@ -19913,7 +21901,7 @@
 			(name "/MCU/XTAL_RTC_IN")
 			(class "Default")
 			(node
-				(ref "C26")
+				(ref "C30")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19924,7 +21912,7 @@
 				(pintype "bidirectional")
 			)
 			(node
-				(ref "Y2")
+				(ref "Y1")
 				(pin "2")
 				(pinfunction "2_2")
 				(pintype "passive")
@@ -19935,7 +21923,7 @@
 			(name "/MCU/XTAL_RTC_OUT")
 			(class "Default")
 			(node
-				(ref "C21")
+				(ref "C25")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -19946,7 +21934,7 @@
 				(pintype "bidirectional")
 			)
 			(node
-				(ref "Y2")
+				(ref "Y1")
 				(pin "1")
 				(pinfunction "1_1")
 				(pintype "passive")
@@ -19973,7 +21961,7 @@
 			(name "/Power/+2V5_ADJ")
 			(class "Default")
 			(node
-				(ref "C14")
+				(ref "C18")
 				(pin "1")
 				(pintype "passive")
 			)
@@ -20059,7 +22047,7 @@
 			)
 			(node
 				(ref "C10")
-				(pin "1")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -20119,12 +22107,12 @@
 			)
 			(node
 				(ref "C110")
-				(pin "1")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
 				(ref "C111")
-				(pin "1")
+				(pin "2")
 				(pintype "passive")
 			)
 			(node
@@ -20139,12 +22127,12 @@
 			)
 			(node
 				(ref "C114")
-				(pin "2")
+				(pin "1")
 				(pintype "passive")
 			)
 			(node
 				(ref "C115")
-				(pin "2")
+				(pin "1")
 				(pintype "passive")
 			)
 			(node
@@ -20173,13 +22161,33 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "C120")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C121")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C122")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C123")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "C13")
 				(pin "2")
 				(pintype "passive")
 			)
 			(node
 				(ref "C14")
-				(pin "2")
+				(pin "1")
 				(pintype "passive")
 			)
 			(node
@@ -21037,8 +23045,128 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R28")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R29")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
 				(ref "R3")
 				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R30")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R31")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R32")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R33")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R34")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R35")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R36")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R37")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R38")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R39")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R40")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R41")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R42")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R43")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R44")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R45")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R46")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R47")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R48")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R49")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R50")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R51")
+				(pin "1")
 				(pintype "passive")
 			)
 			(node
