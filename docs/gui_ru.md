@@ -129,8 +129,8 @@ Qt падает с «no Qt platform plugin could be initialized».
 ## 5. Плашка сигналов
 
 Вкладка «Сигналы за период» содержит
-[`TimingPanel`](../scripts/gui/timing_strip.py#L275) с
-[`TimingStrip`](../scripts/gui/timing_strip.py#L51), нарисованную в стиле
+[`TimingPanel`](../scripts/gui/timing_strip.py#L336) с
+[`TimingStrip`](../scripts/gui/timing_strip.py#L52), нарисованную в стиле
 логического анализатора:
 
 * Строки `HP0 A`, `HP0 B`, `Анод A`, `Анод B`, `CH0…CH11`. Каждый сигнал
@@ -140,7 +140,7 @@ Qt падает с «no Qt platform plugin could be initialized».
   `HP0 A` приглушается при **Leg A enable = Off**.
 * Плашка растягивается по вертикали вместе с окном: высота строк и размах
   логических уровней пересчитываются по доступной высоте
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L66)).
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L68)).
 * Шкала идёт от 0 полного периода, за 500 мкс до старта плеча A (`MARGIN_PRE` =
   25 000 тактов; полный период включает по 500 мкс до и после рабочего окна).
   Это аппаратный запас ПЛИС, а не поле формы: задержки Leg B, анода и каналов
@@ -154,6 +154,13 @@ Qt падает с «no Qt platform plugin could be initialized».
   комплементарная ШИМ-пачка (`REG_ANODE_PERIOD + 1` тактов), пауза 15 тактов
   (300 нс) + `REG_ANODE_DEADTIME`, приоритет A, импульсы обрезаются концом окна.
 * Плашка идёт за черновиком формы в реальном времени, включая загруженный TOML.
+* Вертикальный **курсор** идёт за мышкой внутри графика: тонкая линия от
+  линейки до последней строки и плашка у верхнего края показывают абсолютное
+  время от начала периода (например `700.02 мкс`), в том числе в увеличенном
+  или сдвинутом окне. При выходе мыши за пределы графика курсор исчезает;
+  подсказка строки по-прежнему показывает параметры сигнала. Перевод пикселя
+  в такты — [`cycles_at_pixel()`](../scripts/hipims/timing.py#L367), текущий
+  отсчёт — [`cursor_us()`](../scripts/gui/timing_strip.py#L114).
 
 Управление:
 
@@ -262,7 +269,7 @@ enable по умолчанию On) и отказом `MODE` (возврат в `
 | [`scripts/gui/fields.py`](../scripts/gui/fields.py) | Каталог `FieldSpec`, подписи и `ALL_ADDRS` |
 | [`scripts/gui/widgets.py`](../scripts/gui/widgets.py#L12) | `CycleSpinBox`, `DeadtimeSpinBox`, преобразование сырых значений, стиль ошибок |
 | [`scripts/gui/worker.py`](../scripts/gui/worker.py#L27) | `LinkWorker` `QThread`: обмен по порту, приоритетная очередь, объединение, эпоха Stop, асинхронное подключение |
-| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L51) | Отрисовка `TimingStrip` и элементы `TimingPanel` |
+| [`scripts/gui/timing_strip.py`](../scripts/gui/timing_strip.py#L52) | Отрисовка `TimingStrip` и элементы `TimingPanel` |
 | [`scripts/hipims/timing.py`](../scripts/hipims/timing.py#L276) | Чистая геометрия периода без Qt |
 | [`scripts/gui/errors_dialog.py`](../scripts/gui/errors_dialog.py#L8) | Окно ошибок |
 | [`scripts/gui/__main__.py`](../scripts/gui/__main__.py#L11) | Точка входа и нормализация `QT_QPA_PLATFORM` |
@@ -281,7 +288,7 @@ set "QT_QPA_PLATFORM=offscreen"
 .venv/Scripts/python -m unittest discover -s tests -v
 ```
 
-В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 58 тестов:
+В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 60 тестов:
 [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
@@ -290,8 +297,8 @@ set "QT_QPA_PLATFORM=offscreen"
 PyQt6). GUI-тесты покрывают подключение и иконки, сохранение/загрузку и
 автозагрузку TOML, единицы и недопустимые значения, GET/конфликты, Apply и
 приоритет «Стоп», потерю связи, отрисовку плашки и вертикальное растягивание,
-сохранение масштаба и строки «До», вкладки, Leg A enable, SIM и нормализацию
-`QT_QPA_PLATFORM`.
+курсор мыши с хронометражем, сохранение масштаба и строки «До», вкладки,
+Leg A enable, SIM и нормализацию `QT_QPA_PLATFORM`.
 
 Проверки прошивки описаны в [`uart-protocol_ru.md`](uart-protocol_ru.md),
 раздел 8. Для запуска без дисплея держи `QT_QPA_PLATFORM=offscreen` в отдельном

@@ -206,12 +206,12 @@ the protocol-level GUI behaviour is summarised below.
   ([`load_toml()`](../scripts/gui/main_window.py#L794)). The path of the last
   loaded/saved file is kept in `QSettings` and reloaded on start
   ([`_autoload_last_toml()`](../scripts/gui/main_window.py#L801)).
-* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L51) draws
+* **Timing strip.** [`TimingStrip`](../scripts/gui/timing_strip.py#L52) draws
   the visible part of the period left-to-right like a logic analyser, with a
   µs ruler on top and rows `HP0 A`, `HP0 B`, `Анод A`, `Анод B` and
   `CH0…CH11`. The strip stretches vertically with the window: row height and the
   logic level swing are recomputed from the available height
-  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L66)). Each signal is drawn
+  ([`_row_metrics()`](../scripts/gui/timing_strip.py#L68)). Each signal is drawn
   as a continuous logic trace: the low level
   spans the full window width, while high pulses add transitions and high
   levels (as in Kingst), so the zero state is visible on idle and disabled
@@ -228,8 +228,12 @@ the protocol-level GUI behaviour is summarised below.
   legs A/B are computed in [`_anode_legs()`](../scripts/hipims/timing.py#L251):
   complementary PWM burst (`REG_ANODE_PERIOD + 1` cycles), dead time 15 cycles
   (300 ns) + `REG_ANODE_DEADTIME`, A priority, pulses cut by the window end.
-  The strip follows the form draft live, including a loaded TOML.
-  [`TimingPanel`](../scripts/gui/timing_strip.py#L275) adds a 1–64× zoom slider,
+  The strip follows the form draft live, including a loaded TOML. A thin
+  vertical cursor follows the mouse inside the plot and shows the absolute time
+  from the period start in a badge near the top
+  ([`cycles_at_pixel()`](../scripts/hipims/timing.py#L367)); it clears when the
+  mouse leaves the plot.
+  [`TimingPanel`](../scripts/gui/timing_strip.py#L336) adds a 1–64× zoom slider,
   an «До, мкс» row (slider plus exact end field), horizontal panning and a
   «По периоду» reset button; the visible window and ruler ticks are computed in
   [`visible_window()`](../scripts/hipims/timing.py#L107),
@@ -251,7 +255,7 @@ the protocol-level GUI behaviour is summarised below.
   (malformed RESET with an extra byte does not restart `On`, a valid RESET
   does, a width `SET` reaches the LCD and survives view-and-confirm). Both are
   part of `python scripts/check_firmware.py host` (five C tests plus GHDL).
-* PC unit tests (58 tests, PyQt6 tests skipped if Qt is missing) from
+* PC unit tests (60 tests, PyQt6 tests skipped if Qt is missing) from
   `scripts/`:
 
   ```sh
