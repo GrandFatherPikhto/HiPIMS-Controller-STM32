@@ -3,7 +3,7 @@
 Frame: [0xAA][type][payload length][payload ...][CRC16 lo][CRC16 hi]
 CRC16-CCITT (poly 0x1021, init 0xFFFF, reflected) over type, length, payload.
 
-See techdocs/handoff/deepseek/2026-12-24-uart-protocol.md.
+See docs/uart-protocol.md (Russian: docs/uart-protocol_ru.md).
 """
 
 from __future__ import annotations
@@ -28,9 +28,9 @@ ERR_FORMAT = 1
 ERR_RANGE = 2
 ERR_UNKNOWN = 3
 
-MAX_PAYLOAD = 200
+MAX_PAYLOAD = 220  # DATA = 13 + 47*4 = 201 bytes
 STATE_HEADER_LEN = 13
-DATA_REGS = 46  # registers 2..47
+DATA_REGS = 47  # registers 2..48
 
 MODE_NAMES = {0: "Off", 1: "On", 2: "Test"}
 
@@ -48,12 +48,16 @@ REG_ANODE_DELAY = 33
 REG_ANODE_DURATION = 34
 REG_ANODE_DEADTIME = 35
 REG_EXTRA_CH_BASE = 36
-NUM_REGS = 48
+REG_LEGA_ENABLE = 48
+NUM_REGS = 49
 
 DELAY_MIN = -25000
 DELAY_MAX = 8363607
 WIDTH_MAX = 8388607
 PERIOD_OFFSET = 50000
+PERIOD_RAW_MAX = WIDTH_MAX - PERIOD_OFFSET  # 8338607
+DEADTIME_MAX = 100
+PROBE_CHANNELS = 12
 
 
 def ch_enable(ch: int) -> int:
@@ -66,6 +70,30 @@ def ch_delay(ch: int) -> int:
 
 def ch_width(ch: int) -> int:
     return ch_enable(ch) + 2
+
+
+def value_valid(addr: int, value: int) -> bool:
+    """Same range policy as firmware hipims_spi_value_valid()."""
+    if addr < REG_PERIOD or addr >= NUM_REGS:
+        return False
+    if addr == REG_PERIOD:
+        return 0 <= value <= PERIOD_RAW_MAX
+    if addr in (REG_LEGA_WIDTH, REG_LEGB_WIDTH, REG_ANODE_PERIOD, REG_ANODE_DURATION):
+        return 0 <= value <= WIDTH_MAX
+    if addr in (REG_LEGA_ENABLE, REG_LEGB_ENABLE, REG_ANODE_ENABLE):
+        return value in (0, 1)
+    if addr == REG_ANODE_DEADTIME:
+        return 0 <= value <= DEADTIME_MAX
+    if addr in (REG_LEGB_DELAY, REG_ANODE_DELAY):
+        return DELAY_MIN <= value <= DELAY_MAX
+    for ch in range(PROBE_CHANNELS):
+        if addr == ch_enable(ch):
+            return value in (0, 1)
+        if addr == ch_delay(ch):
+            return DELAY_MIN <= value <= DELAY_MAX
+        if addr == ch_width(ch):
+            return 0 <= value <= WIDTH_MAX
+    return False
 
 
 def crc16(data: bytes) -> int:
@@ -91,6 +119,9 @@ class FrameParser:
     def __init__(self) -> None:
         self._buf = bytearray()
 
+    def reset(self) -> None:
+        self._buf.clear()
+
     def feed(self, data: bytes) -> list[tuple[int, bytes]]:
         self._buf.extend(data)
         frames: list[tuple[int, bytes]] = []
@@ -103,25 +134,32 @@ class FrameParser:
 
     def _try_one(self) -> tuple[int, bytes] | None:
         buf = self._buf
-        idx = 0
-        while idx < len(buf) and buf[idx] != SYNC:
-            idx += 1
-        if idx:
-            del buf[:idx]
-        if len(buf) < 3:
-            return None
-        frame_type = buf[1]
-        length = buf[2]
-        total = 3 + length + 2
-        if len(buf) < total:
-            return None
-        body = bytes(buf[1 : 3 + length])
-        expected = buf[3 + length] | (buf[4 + length] << 8)
-        payload = bytes(buf[3 : 3 + length])
-        del buf[:total]
-        if crc16(body) != expected:
-            return None  # CRC mismatch: frame discarded
-        return frame_type, payload
+        while True:
+            idx = 0
+            while idx < len(buf) and buf[idx] != SYNC:
+                idx += 1
+            if idx:
+                del buf[:idx]
+            if len(buf) < 3:
+                return None
+            frame_type = buf[1]
+            length = buf[2]
+            if length > MAX_PAYLOAD:
+                del buf[:1]  # bad length: resynchronise on the next 0xAA
+                continue
+            total = 3 + length + 2
+            if len(buf) < total:
+                return None
+            body = bytes(buf[1 : 3 + length])
+            expected = buf[3 + length] | (buf[4 + length] << 8)
+            payload = bytes(buf[3 : 3 + length])
+            if crc16(body) != expected:
+                # Discard only the sync byte: a valid frame may already follow
+                # in the same buffer, and feed() must keep parsing it.
+                del buf[:1]
+                continue
+            del buf[:total]
+            return frame_type, payload
 
 
 def pack_set(addr: int, value: int) -> bytes:
