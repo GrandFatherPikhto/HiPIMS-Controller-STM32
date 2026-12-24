@@ -17,6 +17,9 @@ dependencies = [
 gui = [
     "PyQt6>=6.6,<7",
 ]
+build = [
+    "pyinstaller>=6.0,<7",
+]
 
 [project.scripts]
 hipims-gui = "gui.__main__:main"
