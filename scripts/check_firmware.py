@@ -32,6 +32,9 @@ def host_checks(work):
                             MCU / "src/hipims_sync.c"], [[]], []),
         "uart_host": ([MCU / "test/uart_host.c", MCU / "src/hipims_uart.c"],
                       [[]], ["-DHIPIMS_UART_HOST"]),
+        "uart_sync_host": ([MCU / "test/uart_sync_host.c", MCU / "src/hipims_uart.c",
+                            *menu_sources, MCU / "src/hipims_sync.c"],
+                           [[]], ["-DHIPIMS_UART_HOST"]),
     }
     for name, (sources, runs, defines) in tests.items():
         print("Host", name, flush=True)

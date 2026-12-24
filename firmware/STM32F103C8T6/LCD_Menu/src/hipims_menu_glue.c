@@ -15,9 +15,9 @@
  * ------------------------------------------------------------------------- */
 
 /* The 14 signed delay registers checked by hipims_sync.c (Leg B, CH0..CH11,
- * anode). The menu keeps a RAM copy of the stored values; these are aligned
- * with storage_get() so a corrupted cache cannot show or commit a stale
- * delay. */
+ * anode). The menu keeps a RAM copy of the stored values; every register-backed
+ * leaf is aligned with storage_get() so a corrupted cache or an external USART
+ * write cannot show or commit a stale value. */
 static bool is_delay_tag(uint8_t tag)
 {
     if (tag == HIPIMS_REG_LEGB_DELAY || tag == HIPIMS_REG_ANODE_DELAY)
@@ -31,19 +31,67 @@ static bool is_delay_tag(uint8_t tag)
     return false;
 }
 
-/* An edit starts from the stored delay even if the RAM copy became stale
+/* Items whose value is not a plain storage register: branches/actions and the
+ * live mode registers owned by hipims_sync.c. */
+static bool menu_tag_skip(uint8_t tag)
+{
+    return tag == HIPIMS_MENU_NO_TAG || tag == HIPIMS_REG_ENABLE ||
+           tag == HIPIMS_REG_TEST || tag >= HIPIMS_NUM_REGS;
+}
+
+/* The FPGA register/flash store the period without the two 500 us margins;
+ * the menu displays the full period. */
+static int32_t menu_display_value(uint8_t tag, int32_t stored)
+{
+    if (tag == HIPIMS_REG_PERIOD)
+    {
+        return stored + HIPIMS_PERIOD_OFFSET_CYCLES;
+    }
+    return stored;
+}
+
+/* Out-of-range data (old/corrupt flash) must never promote an Enable choice
+ * to an active one: anything except exactly 0/1 reads as Off. */
+static int32_t menu_choice_normalize(int32_t stored)
+{
+    return (stored == 0 || stored == 1) ? stored : 0;
+}
+
+static bool menu_item_is_choice(uint8_t item)
+{
+    hipims_menu_info_t info;
+    return hipims_menu_item_info(item, &info) && info.kind == HIPIMS_MENU_CHOICE;
+}
+
+static int32_t menu_item_stored_display(uint8_t item, uint8_t tag, int32_t *raw_out)
+{
+    int32_t raw = storage_get(tag);
+    if (raw_out != NULL) { *raw_out = raw; }
+    int32_t display = menu_display_value(tag, raw);
+    if (menu_item_is_choice(item))
+    {
+        display = menu_choice_normalize(display);
+    }
+    return display;
+}
+
+/* An edit starts from the stored value even if the RAM copy became stale
  * right before the first rotation and no draw/tick refreshed it yet. */
 int32_t hipims_menu_on_read_value(uint8_t item, int32_t value)
 {
     uint8_t tag = hipims_menu_tag(item);
-    if (tag != HIPIMS_MENU_NO_TAG && is_delay_tag(tag))
+    if (menu_tag_skip(tag))
     {
-        return storage_get(tag);
+        return value;
     }
-    return value;
+    return menu_item_stored_display(item, tag, NULL);
 }
 
-/* Each register-backed leaf commits only when the operator exits edit mode. */
+/* Each register-backed leaf commits only when the operator exits edit mode.
+ * Policy when storage changed behind the open editor: an untouched draft
+ * (changed == false) follows storage_get(), a draft changed by the operator
+ * stays and is written on confirm. Old flash with an invalid Enable (not 0/1)
+ * still displays Off and is normalised to 0 on confirm. */
 void hipims_menu_on_commit(uint8_t item, int32_t value, bool changed)
 {
     uint8_t reg_addr = hipims_menu_tag(item);
@@ -61,28 +109,39 @@ void hipims_menu_on_commit(uint8_t item, int32_t value, bool changed)
         hipims_menu_set_value(HIPIMS_MENU_ITEM_ENABLE, (int32_t)hipims_sync_mode());
         return;
     }
+    if (reg_addr == HIPIMS_REG_ENABLE || reg_addr == HIPIMS_REG_TEST) { return; }
 
-    /* The FPGA register and the flash log store the period without the two
-     * 500 us margins; the LCD shows the full period. */
+    const bool choice = menu_item_is_choice(item);
+    int32_t stored_raw = storage_get(reg_addr);
+
+    if (!changed)
+    {
+        /* View and confirm without rotation must not write the stale menu
+         * cache over a value that changed in storage behind it. */
+        if (choice && stored_raw != 0 && stored_raw != 1)
+        {
+            storage_set(reg_addr, 0);
+            hipims_menu_set_value(item, 0);
+            hipims_menu_set_dirty();
+        }
+        else
+        {
+            int32_t expected = menu_display_value(reg_addr, stored_raw);
+            if (choice) { expected = menu_choice_normalize(expected); }
+            if (value != expected)
+            {
+                hipims_menu_set_value(item, expected);
+                hipims_menu_set_dirty();
+            }
+        }
+        hipims_sync_update(reg_addr);
+        return;
+    }
+
+    /* The operator changed the draft: commit exactly once. */
     if (reg_addr == HIPIMS_REG_PERIOD)
     {
         value -= HIPIMS_PERIOD_OFFSET_CYCLES;
-    }
-
-    /* Viewing a delay and confirming without rotation must not write the
-     * stale menu cache over a value that changed in storage behind it.
-     * Realign the menu and keep the stored value; only an operator change
-     * writes the draft. */
-    if (!changed && is_delay_tag(reg_addr))
-    {
-        int32_t stored = storage_get(reg_addr);
-        if (value != stored)
-        {
-            hipims_menu_set_value(item, stored);
-            hipims_menu_set_dirty();
-            hipims_sync_update(reg_addr);
-            return;
-        }
     }
 
     /* Before replacing a delay register, validate the OLD stored settings: a
@@ -188,23 +247,23 @@ void hipims_menu_glue_load_from_storage(void)
     }
 }
 
-/* Align the 14 delay items with storage_get() whenever the menu RAM copy is
- * stale (e.g. corrupted cache after boot). Navigation and an already-open
- * screen refresh immediately; an operator-modified draft is never overwritten,
- * while an untouched draft follows storage_get(). */
-static void reconcile_delay_values(void)
+/* Align every register-backed item with storage_get() whenever the menu RAM
+ * copy is stale (corrupted cache, USART write, LCD/menu interaction). Navigation
+ * and an already-open screen refresh immediately; an operator-modified draft is
+ * never overwritten, while an untouched draft follows storage_get(). */
+static void reconcile_menu_values(void)
 {
     uint8_t count = hipims_menu_item_count();
     for (uint8_t item = 0; item < count; item++)
     {
         uint8_t tag = hipims_menu_tag(item);
-        if (tag == HIPIMS_MENU_NO_TAG || !is_delay_tag(tag)) { continue; }
-
-        int32_t stored = storage_get(tag);
-        if (hipims_menu_get_value(item) == stored) { continue; }
+        if (menu_tag_skip(tag)) { continue; }
         if (hipims_menu_edit_changed(item)) { continue; }
 
-        hipims_menu_set_value(item, stored);
+        int32_t expected = menu_item_stored_display(item, tag, NULL);
+        if (hipims_menu_get_value(item) == expected) { continue; }
+
+        hipims_menu_set_value(item, expected);
         hipims_menu_set_dirty();
     }
 }
@@ -215,7 +274,7 @@ void hipims_menu_glue_tick(void)
     static uint32_t losses, reboots;
     static uint8_t errors;
 
-    reconcile_delay_values();
+    reconcile_menu_values();
 
     if (displayed != hipims_sync_mode() || losses != hipims_sync_losses())
     {
@@ -251,7 +310,7 @@ static void pad_to_lcd_row(const char *in, char out[HIPIMS_LCD_ROW_LEN + 1])
 
 void hipims_menu_glue_draw(void)
 {
-    reconcile_delay_values();
+    reconcile_menu_values();
 
     if (!lcd1602_frame_ok())
     {

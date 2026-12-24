@@ -486,6 +486,216 @@ static void delay_before_confirm_healthy(void)
     assert(spi_starts == 1);
 }
 
+static int32_t raw_from_menu(uint8_t tag, int32_t value)
+{
+    return tag == HIPIMS_REG_PERIOD ? value - HIPIMS_PERIOD_OFFSET_CYCLES : value;
+}
+
+/* Every register-backed menu item (all 47 addresses, including CH7/CH8):
+ * reconciliation from storage_get(), stale view-confirm not writing flash,
+ * changed draft writing once, and old invalid Enable normalisation. */
+static void field_sync_flow(void)
+{
+    memset(flash, 0, sizeof flash);
+    spi_reset();
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_ENABLE);
+
+    bool seen[HIPIMS_NUM_REGS] = { false };
+    uint8_t count = hipims_menu_item_count();
+    for (uint8_t item = 0; item < count; ++item)
+    {
+        hipims_menu_info_t info;
+        if (!hipims_menu_item_info(item, &info)) continue;
+        if (info.tag < HIPIMS_REG_PERIOD || info.tag >= HIPIMS_NUM_REGS) continue;
+        assert(!seen[info.tag]);
+        seen[info.tag] = true;
+
+        int32_t d1, d2;
+        if (info.kind == HIPIMS_MENU_CHOICE) { d1 = 0; d2 = 1; }
+        else if (info.kind == HIPIMS_MENU_DEADTIME) { d1 = 10; d2 = 20; }
+        else if (info.tag == HIPIMS_REG_PERIOD) { d1 = 50000; d2 = 50050; }
+        else { d1 = info.min; d2 = info.min + 50; }
+
+        flash[info.tag] = raw_from_menu(info.tag, d2);
+        hipims_menu_glue_tick();
+        assert(hipims_menu_get_value(item) == d2);
+
+        flash[info.tag] = raw_from_menu(info.tag, d1);
+        hipims_menu_glue_tick();
+        assert(hipims_menu_get_value(item) == d1);
+
+        /* An untouched draft follows storage instead of writing the old cache. */
+        flash[info.tag] = raw_from_menu(info.tag, d2);
+        hipims_menu_glue_tick();
+        unsigned changes = storage_changes;
+        hipims_menu_on_commit(item, d1, false);
+        assert(flash[info.tag] == raw_from_menu(info.tag, d2));
+        assert(hipims_menu_get_value(item) == d2);
+        assert(storage_changes == changes);
+
+        /* A changed draft is written exactly once. */
+        hipims_menu_set_value(item, d1);
+        hipims_menu_on_commit(item, d1, true);
+        assert(flash[info.tag] == raw_from_menu(info.tag, d1));
+        assert(storage_changes == changes + 1);
+    }
+    for (uint8_t addr = HIPIMS_REG_PERIOD; addr < HIPIMS_NUM_REGS; ++addr)
+    {
+        assert(seen[addr]);
+    }
+    assert(seen[HIPIMS_REG_CH_ENABLE(7)] && seen[HIPIMS_REG_CH_ENABLE(8)]);
+
+    /* Old flash Enable values (not 0/1) display Off and normalise to 0 on
+     * confirm without rotation; a later valid external change is preserved. */
+    for (uint8_t item = 0; item < count; ++item)
+    {
+        hipims_menu_info_t info;
+        if (!hipims_menu_item_info(item, &info)) continue;
+        if (info.kind != HIPIMS_MENU_CHOICE) continue;
+        if (info.tag < HIPIMS_REG_PERIOD || info.tag >= HIPIMS_NUM_REGS) continue;
+        flash[info.tag] = 9;
+        hipims_menu_glue_tick();
+        assert(hipims_menu_get_value(item) == 0);
+        unsigned changes = storage_changes;
+        hipims_menu_on_commit(item, 0, false);
+        assert(flash[info.tag] == 0);
+        assert(storage_changes == changes + 1);
+
+        flash[info.tag] = 1;
+        hipims_menu_glue_tick();
+        assert(hipims_menu_get_value(item) == 1);
+        changes = storage_changes;
+        hipims_menu_on_commit(item, 1, false);
+        assert(flash[info.tag] == 1);
+        assert(storage_changes == changes);
+    }
+}
+
+/* Width/Period/CH8 LCD sync and draft policy through the real menu tree. */
+static void field_draft_flow(void)
+{
+    memset(flash, 0, sizeof flash);
+    flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    flash[HIPIMS_REG_LEGA_WIDTH] = 200;
+    spi_reset();
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+
+    /* Enable -> Options -> Period -> Leg A -> Enable -> Width. */
+    hipims_menu_position(+1);
+    hipims_menu_enter();
+    hipims_menu_position(+1);
+    hipims_menu_enter();
+    hipims_menu_position(+1);
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_LEG_A_WIDTH);
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_LEG_A_WIDTH) == 200);
+    assert(strncmp(lcd[1], "4.000us", 7) == 0);
+
+    /* Untouched draft follows an external change and confirm writes nothing. */
+    hipims_menu_enter();
+    flash[HIPIMS_REG_LEGA_WIDTH] = 700;
+    hipims_menu_glue_tick();
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_LEG_A_WIDTH) == 700);
+    assert(strncmp(lcd[1], "14.000us", 8) == 0);
+    assert(!hipims_menu_edit_changed(HIPIMS_MENU_ITEM_LEG_A_WIDTH));
+    unsigned changes = storage_changes;
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_LEGA_WIDTH] == 700);
+    assert(storage_changes == changes);
+
+    /* A changed draft is preserved across an external change and then wins. */
+    hipims_menu_enter();
+    hipims_menu_position(+1);
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_LEG_A_WIDTH) == 750);
+    assert(hipims_menu_edit_changed(HIPIMS_MENU_ITEM_LEG_A_WIDTH));
+    flash[HIPIMS_REG_LEGA_WIDTH] = 800;
+    hipims_menu_glue_tick();
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_LEG_A_WIDTH) == 750);
+    assert(strncmp(lcd[1], "15.000us", 8) == 0);
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_LEGA_WIDTH] == 750);
+    assert(storage_changes == changes + 1);
+
+    /* Cache corrupted right before entering edit: start from storage. */
+    flash[HIPIMS_REG_LEGA_WIDTH] = 900;
+    hipims_menu_enter();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_LEG_A_WIDTH) == 900);
+    hipims_menu_back();
+    changes = storage_changes;
+    hipims_menu_enter();
+    flash[HIPIMS_REG_LEGA_WIDTH] = 1000;
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_LEGA_WIDTH] == 1000);
+    assert(storage_changes == changes);
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_LEG_A_WIDTH) == 1000);
+
+    /* Period: storage 450000 -> LCD 500000 raw cycles, offset once on commit. */
+    memset(flash, 0, sizeof flash);
+    flash[HIPIMS_REG_PERIOD] = 450000;
+    spi_reset();
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+    hipims_menu_position(+1);
+    hipims_menu_enter();
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_PERIOD);
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_PERIOD) == 500000);
+    redraw();
+    assert(strncmp(lcd[1], "10000.000us", 11) == 0);
+    flash[HIPIMS_REG_PERIOD] = 500000;
+    hipims_menu_glue_tick();
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_PERIOD) == 550000);
+    assert(strncmp(lcd[1], "11000.000us", 11) == 0);
+    changes = storage_changes;
+    hipims_menu_enter();
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_PERIOD] == 500000);
+    assert(storage_changes == changes);
+    hipims_menu_enter();
+    hipims_menu_position(+1);
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_PERIOD) == 550050);
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_PERIOD] == 500050);
+    assert(storage_changes == changes + 1);
+
+    /* CH8 (extra register block) width sync on the real menu path. */
+    memset(flash, 0, sizeof flash);
+    flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    flash[HIPIMS_REG_CH_WIDTH(8)] = 300;
+    spi_reset();
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_sync_init();
+    hipims_menu_position(+1);
+    hipims_menu_enter();
+    hipims_menu_position(+11);
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_CH8);
+    hipims_menu_enter();
+    hipims_menu_position(+2);
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_CH8_WIDTH);
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_CH8_WIDTH) == 300);
+    assert(strncmp(lcd[1], "6.000us", 7) == 0);
+    flash[HIPIMS_REG_CH_WIDTH(8)] = 350;
+    hipims_menu_glue_tick();
+    redraw();
+    assert(hipims_menu_get_value(HIPIMS_MENU_ITEM_CH8_WIDTH) == 350);
+    assert(strncmp(lcd[1], "7.000us", 7) == 0);
+    changes = storage_changes;
+    hipims_menu_enter();
+    hipims_menu_back();
+    assert(flash[HIPIMS_REG_CH_WIDTH(8)] == 350);
+    assert(storage_changes == changes);
+}
+
 int main(void)
 {
     memset(flash, 0, sizeof flash);
@@ -629,6 +839,9 @@ int main(void)
     delay_before_confirm_case(ENABLE_TEST, false);
     delay_before_confirm_healthy();
 
-    puts("PASS: menu + sync integration, D! appears/clears, manual restart, reset guard, cache reconcile, delay-before-confirm");
+    field_sync_flow();
+    field_draft_flow();
+
+    puts("PASS: menu + sync integration, D! appears/clears, manual restart, reset guard, cache reconcile, delay-before-confirm, all-fields sync");
     return 0;
 }

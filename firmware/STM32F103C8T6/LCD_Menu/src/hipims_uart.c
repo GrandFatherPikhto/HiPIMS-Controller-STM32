@@ -9,6 +9,7 @@
 #include "hipims_sync.h"
 
 #ifndef HIPIMS_UART_HOST
+#include "stm32f1xx.h"
 #include "stm32f1xx_ll_usart.h"
 #endif
 
@@ -30,23 +31,24 @@ enum { HP_ERR_FORMAT = 1, HP_ERR_RANGE = 2, HP_ERR_UNKNOWN = 3 };
 
 static uint8_t s_rx[HP_RX_SIZE];
 static uint8_t s_tx[HP_TX_SIZE];
-static unsigned s_rx_head, s_rx_tail;
-static unsigned s_tx_head, s_tx_tail;
+static volatile unsigned s_rx_head, s_rx_tail;
+static volatile unsigned s_tx_head, s_tx_tail;
+static volatile uint32_t s_rx_drops, s_tx_drops, s_line_errors;
 
-/* Per-tick work budget: keep the main loop responsive. */
-#define HP_RX_BUDGET 32
+/* Main-loop parse budget (the RX/TX rings themselves are serviced by the
+ * USART1 interrupt, so bytes are not lost during the 10 ms loop delay). */
 #define HP_PARSE_BUDGET 8
-#define HP_TX_BUDGET 32
 
 static unsigned rx_count(void) { return (s_rx_head - s_rx_tail) & HP_MASK_RX; }
 static unsigned tx_count(void) { return (s_tx_head - s_tx_tail) & HP_MASK_TX; }
 static unsigned tx_free(void)  { return HP_TX_SIZE - 1 - tx_count(); }
 
-static void rx_push(uint8_t b)
+static bool rx_push(uint8_t b)
 {
-    if (rx_count() >= HP_RX_SIZE - 1) { return; } /* drop on overflow */
+    if (rx_count() >= HP_RX_SIZE - 1) { return false; } /* drop on overflow */
     s_rx[s_rx_head] = b;
     s_rx_head = (s_rx_head + 1) & HP_MASK_RX;
+    return true;
 }
 
 static uint8_t rx_pop(void)
@@ -62,6 +64,15 @@ static void tx_push(uint8_t b)
     s_tx[s_tx_head] = b;
     s_tx_head = (s_tx_head + 1) & HP_MASK_TX;
 }
+
+#ifndef HIPIMS_UART_HOST
+static void uart_tx_kick(void)
+{
+    if (tx_count() > 0) { USART1->CR1 |= USART_CR1_TXEIE; }
+}
+#else
+static void uart_tx_kick(void) {}
+#endif
 
 static uint16_t crc16_update(uint16_t crc, uint8_t b)
 {
@@ -101,6 +112,11 @@ static void put_s32(uint8_t *buf, unsigned *p, int32_t v)
 
 static void tx_frame(uint8_t type, const uint8_t *payload, unsigned len)
 {
+    if (len > HIPIMS_UART_MAX_PAYLOAD || tx_free() < 5u + len)
+    {
+        ++s_tx_drops; /* never send a truncated frame */
+        return;
+    }
     uint16_t crc = 0xFFFFu;
     tx_push(HP_SYNC);
     tx_push(type);
@@ -114,6 +130,19 @@ static void tx_frame(uint8_t type, const uint8_t *payload, unsigned len)
     }
     tx_push((uint8_t)(crc & 0xFF));
     tx_push((uint8_t)((crc >> 8) & 0xFF));
+    uart_tx_kick();
+}
+
+void hipims_uart_write_raw(const uint8_t *data, unsigned len)
+{
+    if (data == NULL || len == 0) return;
+    if (tx_free() < len)
+    {
+        ++s_tx_drops; /* non-blocking: drop the whole debug message */
+        return;
+    }
+    for (unsigned i = 0; i < len; ++i) tx_push(data[i]);
+    uart_tx_kick();
 }
 
 static void tx_ok(uint8_t type)
@@ -170,8 +199,7 @@ static void handle_set(const uint8_t *payload, unsigned len)
                  ((uint32_t)payload[3] << 16) | ((uint32_t)payload[4] << 24);
     int32_t value = (int32_t)u;
 
-    if (is_delay_reg(addr) &&
-        (value < HIPIMS_TIME_DELAY_MIN || value > HIPIMS_TIME_DELAY_MAX))
+    if (!hipims_spi_value_valid(addr, value))
     {
         tx_err(HP_SET, HP_ERR_RANGE);
         return;
@@ -222,12 +250,24 @@ static void dispatch(uint8_t type, const uint8_t *payload, unsigned len)
 {
     switch (type)
     {
-    case HP_PING:   tx_ok(HP_PING); break;
-    case HP_GET:    handle_get(); break;
+    case HP_PING:
+        if (len != 0) { tx_err(HP_PING, HP_ERR_FORMAT); break; }
+        tx_ok(HP_PING);
+        break;
+    case HP_GET:
+        if (len != 0) { tx_err(HP_GET, HP_ERR_FORMAT); break; }
+        handle_get();
+        break;
     case HP_SET:    handle_set(payload, len); break;
     case HP_MODE:   handle_mode(payload, len); break;
-    case HP_RESET:  handle_reset(); break;
-    case HP_STATUS: handle_status(); break;
+    case HP_RESET:
+        if (len != 0) { tx_err(HP_RESET, HP_ERR_FORMAT); break; }
+        handle_reset();
+        break;
+    case HP_STATUS:
+        if (len != 0) { tx_err(HP_STATUS, HP_ERR_FORMAT); break; }
+        handle_status();
+        break;
     default:        tx_err(type, HP_ERR_UNKNOWN); break;
     }
 }
@@ -239,9 +279,17 @@ enum { PS_SYNC, PS_TYPE, PS_LEN, PS_PAYLOAD, PS_CRC };
 
 static uint8_t s_state = PS_SYNC;
 static uint8_t s_frame[HIPIMS_UART_MAX_PAYLOAD + 3]; /* type, len, payload */
+static uint8_t s_crc[2];                            /* kept across parser_byte calls */
 static unsigned s_got;
+static uint8_t s_idle_ticks;
 
-static void parser_reset(void) { s_state = PS_SYNC; }
+static void parser_reset(void)
+{
+    s_state = PS_SYNC;
+    s_got = 0;
+    s_crc[0] = s_crc[1] = 0;
+    s_idle_ticks = 0;
+}
 
 static void parser_byte(uint8_t b)
 {
@@ -274,13 +322,12 @@ static void parser_byte(uint8_t b)
         break;
     case PS_CRC:
     {
-        uint8_t crc[2];
-        crc[s_got++] = b;
+        s_crc[s_got++] = b;
         if (s_got >= 2)
         {
             uint8_t type = s_frame[0];
             unsigned plen = s_frame[1];
-            uint16_t expected = (uint16_t)(crc[0] | ((uint16_t)crc[1] << 8));
+            uint16_t expected = (uint16_t)(s_crc[0] | ((uint16_t)s_crc[1] << 8));
             uint8_t head[2] = { type, (uint8_t)plen };
             uint16_t actual = crc16_bytes(head, 2);
             for (unsigned i = 0; i < plen; ++i)
@@ -302,33 +349,65 @@ static void parser_byte(uint8_t b)
 
 static void uart_parse(void)
 {
+    bool progressed = false;
     unsigned budget = HP_PARSE_BUDGET;
     while (budget-- && rx_count() > 0)
     {
         parser_byte(rx_pop());
+        progressed = true;
+    }
+    /* A truncated frame must not swallow the next command: after two idle
+     * ticks (about 20 ms, far longer than a 115200-baud frame gap) drop the
+     * partial frame and resynchronise on the next 0xAA. */
+    if (rx_count() > 0 || s_state == PS_SYNC || progressed)
+    {
+        s_idle_ticks = 0;
+    }
+    else if (++s_idle_ticks >= 2)
+    {
+        parser_reset();
     }
 }
 
 /* ---------------------------------------------------------------------------
  * Hardware plumbing (target build only)
+ *
+ * USART1 RXNE interrupt stores received bytes in the RX ring and TXE
+ * interrupt feeds the next byte from the TX ring, so the 10 ms main loop
+ * delay and SPI bursts cannot drop bytes. Both handlers only touch the rings;
+ * protocol parsing and dispatch stay in hipims_uart_tick(). The host protocol
+ * is strictly one request until reply: during a flash erase/program the CPU
+ * may stall for longer than the ring covers, but no new request is sent then.
  * ------------------------------------------------------------------------- */
 #ifndef HIPIMS_UART_HOST
-static void uart_poll_rx(void)
+void USART1_IRQHandler(void)
 {
-    unsigned budget = HP_RX_BUDGET;
-    while (budget-- && LL_USART_IsActiveFlag_RXNE(USART1))
+    uint32_t sr = USART1->SR;
+    if ((sr & (USART_SR_RXNE | USART_SR_ORE | USART_SR_FE | USART_SR_NE)) != 0)
     {
-        rx_push((uint8_t)LL_USART_ReceiveData8(USART1));
+        uint8_t b = (uint8_t)(USART1->DR & 0xFFu);
+        /* Reading SR then DR clears RXNE/ORE/FE/NE. A corrupt byte is
+         * discarded; the parser resynchronises on the next 0xAA. */
+        if ((sr & (USART_SR_ORE | USART_SR_FE | USART_SR_NE)) != 0)
+        {
+            ++s_line_errors;
+        }
+        else if (!rx_push(b))
+        {
+            ++s_rx_drops;
+        }
     }
-}
-
-static void uart_poll_tx(void)
-{
-    unsigned budget = HP_TX_BUDGET;
-    while (budget-- && tx_count() > 0 && LL_USART_IsActiveFlag_TXE(USART1))
+    if ((sr & USART_SR_TXE) != 0 && (USART1->CR1 & USART_CR1_TXEIE) != 0)
     {
-        LL_USART_TransmitData8(USART1, s_tx[s_tx_tail]);
-        s_tx_tail = (s_tx_tail + 1) & HP_MASK_TX;
+        if (tx_count() > 0)
+        {
+            USART1->DR = s_tx[s_tx_tail];
+            s_tx_tail = (s_tx_tail + 1) & HP_MASK_TX;
+        }
+        else
+        {
+            USART1->CR1 &= ~USART_CR1_TXEIE;
+        }
     }
 }
 #endif
@@ -340,23 +419,29 @@ void hipims_uart_init(void)
 {
     s_rx_head = s_rx_tail = 0;
     s_tx_head = s_tx_tail = 0;
+    s_rx_drops = s_tx_drops = s_line_errors = 0;
     parser_reset();
+#ifndef HIPIMS_UART_HOST
+    USART1->CR1 &= ~(USART_CR1_RXNEIE | USART_CR1_TXEIE);
+    (void)USART1->SR;
+    (void)USART1->DR; /* clear stale RXNE/ORE/FE/NE before enabling RX */
+    USART1->CR1 |= USART_CR1_RE | USART_CR1_RXNEIE;
+    NVIC_SetPriority(USART1_IRQn, 1);
+    NVIC_EnableIRQ(USART1_IRQn);
+#endif
 }
 
 void hipims_uart_tick(void)
 {
-#ifndef HIPIMS_UART_HOST
-    uart_poll_rx();
-#endif
     uart_parse();
-#ifndef HIPIMS_UART_HOST
-    uart_poll_tx();
-#endif
 }
 
 void hipims_uart_feed(const uint8_t *data, unsigned n)
 {
-    for (unsigned i = 0; i < n; ++i) rx_push(data[i]);
+    for (unsigned i = 0; i < n; ++i)
+    {
+        if (!rx_push(data[i])) ++s_rx_drops;
+    }
 }
 
 unsigned hipims_uart_take(uint8_t *out, unsigned cap)
@@ -369,3 +454,7 @@ unsigned hipims_uart_take(uint8_t *out, unsigned cap)
     }
     return n;
 }
+
+uint32_t hipims_uart_rx_drops(void) { return s_rx_drops; }
+uint32_t hipims_uart_tx_drops(void) { return s_tx_drops; }
+uint32_t hipims_uart_line_errors(void) { return s_line_errors; }

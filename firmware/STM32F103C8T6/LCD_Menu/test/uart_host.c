@@ -96,6 +96,72 @@ static unsigned drain(uint8_t *out, unsigned cap)
     return hipims_uart_take(out, cap);
 }
 
+static bool roundtrip(const uint8_t *frame, unsigned n, uint8_t *type,
+                      uint8_t *payload, unsigned *plen);
+
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static void stack_fill(void)
+{
+    volatile uint8_t junk[1024];
+    for (unsigned i = 0; i < sizeof junk; ++i) junk[i] = (uint8_t)(i * 7u + 3u);
+    (void)junk[0];
+}
+
+/* Feed one byte per tick with a clobbered stack in between: catches parser
+ * state kept in a local variable across calls (UB at any optimisation). */
+static void send_bytewise(const uint8_t *frame, unsigned n)
+{
+    for (unsigned i = 0; i < n; ++i)
+    {
+        hipims_uart_feed(&frame[i], 1);
+        hipims_uart_tick();
+        stack_fill();
+    }
+}
+
+static void put_value(uint8_t *payload, uint8_t addr, int32_t value)
+{
+    uint32_t u = (uint32_t)value;
+    payload[0] = addr;
+    payload[1] = (uint8_t)(u & 0xFF);
+    payload[2] = (uint8_t)((u >> 8) & 0xFF);
+    payload[3] = (uint8_t)((u >> 16) & 0xFF);
+    payload[4] = (uint8_t)((u >> 24) & 0xFF);
+}
+
+static void expect_format(uint8_t cmd, const uint8_t *payload, unsigned len)
+{
+    uint8_t frame[64], reply[64];
+    unsigned plen, n = make_frame(cmd, payload, len, frame);
+    uint8_t type;
+    assert(roundtrip(frame, n, &type, reply, &plen));
+    assert(type == 0x81 && plen == 2);
+    assert(reply[0] == cmd && reply[1] == 1);
+}
+
+static void set_expect(uint8_t addr, int32_t value, bool ok)
+{
+    uint8_t payload[5], frame[64], reply[64];
+    uint8_t type;
+    unsigned plen, changes = g_storage_changes, pre = g_precommits;
+    put_value(payload, addr, value);
+    unsigned n = make_frame(0x03, payload, 5, frame);
+    assert(roundtrip(frame, n, &type, reply, &plen));
+    if (ok)
+    {
+        assert(type == 0x80 && plen == 1 && reply[0] == 0x03);
+    }
+    else
+    {
+        assert(type == 0x81 && plen == 2);
+        assert(reply[0] == 0x03 && reply[1] == 2);
+        assert(g_storage_changes == changes);
+        assert(g_precommits == pre);
+    }
+}
+
 /* Parse the first CRC-valid frame from a raw reply byte stream. */
 static bool parse_reply(const uint8_t *buf, unsigned n, uint8_t *type,
                         uint8_t *payload, unsigned *plen)
@@ -173,7 +239,7 @@ int main(void)
         assert(reply[11] == 1 && reply[12] == 0);     /* losses */
     }
 
-    /* GET -> DATA: 13-byte header + registers 2..47 (46 x s32 LE). */
+    /* GET -> DATA: 13-byte header + registers 2..48 (47 x s32 LE). */
     memset(g_flash, 0, sizeof g_flash);
     g_flash[2] = 450000;
     g_flash[33] = 250;
@@ -182,7 +248,7 @@ int main(void)
     {
         unsigned n = make_frame(0x02, NULL, 0, frame);
         assert(roundtrip(frame, n, &type, reply, &plen));
-        assert(type == 0x82 && plen == 13 + 46 * 4);
+        assert(type == 0x82 && plen == 13 + 47 * 4);
         assert(reply[0] == 0);                    /* mode */
         int32_t period, anode_delay;
         memcpy(&period, &reply[13 + 0 * 4], 4);
@@ -270,6 +336,232 @@ int main(void)
         assert(drain(buf, sizeof buf) == 0);
     }
 
-    puts("PASS: uart binary link, PING/GET/SET/MODE/RESET/STATUS, CRC, range checks");
+    /* Bytewise delivery with a clobbered stack between parser calls. */
+    {
+        uint8_t buf[128], payload[128], type;
+        unsigned plen;
+        unsigned n = make_frame(0x01, NULL, 0, frame);
+        send_bytewise(frame, n);
+        unsigned got = drain(buf, sizeof buf);
+        assert(parse_reply(buf, got, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+    }
+
+    /* Incomplete frame with a pause, then a valid command in the same stream. */
+    {
+        uint8_t buf[128], payload[128], type;
+        unsigned plen;
+        unsigned n = make_frame(0x01, NULL, 0, frame);
+        hipims_uart_feed(frame, n - 1);
+        for (int i = 0; i < 64; ++i) hipims_uart_tick();
+        assert(drain(buf, sizeof buf) == 0);
+        n = make_frame(0x01, NULL, 0, frame);
+        assert(roundtrip(frame, n, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+    }
+
+    /* Both CRC bytes individually corrupted; then a valid frame still works. */
+    for (int which = 0; which < 3; ++which)
+    {
+        uint8_t buf[128], payload[128], type;
+        unsigned plen;
+        unsigned n = make_frame(0x01, NULL, 0, frame);
+        if (which == 0) frame[n - 2] ^= 0xFF;
+        else if (which == 1) frame[n - 1] ^= 0xFF;
+        else { frame[n - 2] ^= 0xFF; frame[n - 1] ^= 0xFF; }
+        send(frame, n);
+        assert(drain(buf, sizeof buf) == 0);
+        n = make_frame(0x01, NULL, 0, frame);
+        assert(roundtrip(frame, n, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+    }
+
+    /* Bad CRC frame immediately followed by a valid one in the same chunk. */
+    {
+        uint8_t bad[16], good[16], payload[128], type;
+        unsigned plen;
+        unsigned nb = make_frame(0x01, NULL, 0, bad);
+        bad[nb - 1] ^= 0xFF;
+        unsigned ng = make_frame(0x01, NULL, 0, good);
+        uint8_t stream[64];
+        memcpy(stream, bad, nb);
+        memcpy(stream + nb, good, ng);
+        send(stream, nb + ng);
+        uint8_t buf[128];
+        unsigned got = drain(buf, sizeof buf);
+        assert(parse_reply(buf, got, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+    }
+
+    /* Wrong payload lengths must fail before any side effect. */
+    {
+        unsigned resets = g_resets, selects = g_selects, updates = g_updates;
+        unsigned changes = g_storage_changes;
+        uint8_t one[1] = { 0 };
+        uint8_t two[2] = { 0, 0 };
+        uint8_t four[4] = { 33, 0, 0, 0 };
+        uint8_t six[6] = { 33, 0, 0, 0, 0, 0 };
+        expect_format(0x01, one, 1);
+        expect_format(0x02, one, 1);
+        expect_format(0x05, one, 1);
+        expect_format(0x06, one, 1);
+        expect_format(0x04, NULL, 0);
+        expect_format(0x04, two, 2);
+        expect_format(0x03, four, 4);
+        expect_format(0x03, six, 6);
+        assert(g_resets == resets && g_selects == selects);
+        assert(g_updates == updates && g_storage_changes == changes);
+    }
+
+    /* Hardware range boundaries for every writable register. */
+    {
+        set_expect(2, 0, true);
+        set_expect(2, 8338607, true);
+        set_expect(2, -1, false);
+        set_expect(2, 8338608, false);
+        set_expect(3, 0, true);
+        set_expect(3, 8388607, true);
+        set_expect(3, -1, false);
+        set_expect(3, 8388608, false);
+        set_expect(4, 0, true);
+        set_expect(4, 1, true);
+        set_expect(4, 2, false);
+        set_expect(4, -1, false);
+        set_expect(5, -25000, true);
+        set_expect(5, 8363607, true);
+        set_expect(5, -25001, false);
+        set_expect(5, 8363608, false);
+        set_expect(6, 0, true);
+        set_expect(6, 8388607, true);
+        set_expect(6, -1, false);
+        set_expect(31, 0, true);
+        set_expect(31, 1, true);
+        set_expect(31, 2, false);
+        set_expect(32, 0, true);
+        set_expect(32, 8388607, true);
+        set_expect(32, 8388608, false);
+        set_expect(33, -25000, true);
+        set_expect(33, 8363607, true);
+        set_expect(33, 8363608, false);
+        set_expect(34, 0, true);
+        set_expect(34, 8388607, true);
+        set_expect(34, -1, false);
+        set_expect(35, 0, true);
+        set_expect(35, 100, true);
+        set_expect(35, 101, false);
+        set_expect(35, -1, false);
+        for (uint8_t ch = 0; ch < HIPIMS_NUM_PROBE_CH; ++ch)
+        {
+            uint8_t en = (uint8_t)HIPIMS_REG_CH_ENABLE(ch);
+            uint8_t de = (uint8_t)HIPIMS_REG_CH_DELAY(ch);
+            uint8_t wi = (uint8_t)HIPIMS_REG_CH_WIDTH(ch);
+            set_expect(en, 0, true);
+            set_expect(en, 1, true);
+            set_expect(en, 2, false);
+            set_expect(de, -25000, true);
+            set_expect(de, 8363607, true);
+            set_expect(de, 8363608, false);
+            set_expect(wi, 0, true);
+            set_expect(wi, 8388607, true);
+            set_expect(wi, -1, false);
+        }
+        assert(HIPIMS_REG_CH_ENABLE(7) == 28);
+        assert(HIPIMS_REG_CH_ENABLE(8) == 36);
+    }
+
+    /* Raw debug text and protocol frames share the TX ring without splitting. */
+    {
+        uint8_t buf[512], payload[256], type;
+        unsigned plen;
+        static const uint8_t msg[] = "DBG\r\n";
+        hipims_uart_write_raw(msg, sizeof msg - 1);
+        unsigned n = make_frame(0x01, NULL, 0, frame);
+        send(frame, n);
+        unsigned got = drain(buf, sizeof buf);
+        assert(got == sizeof msg - 1 + 6); /* OK echo is 6 bytes */
+        assert(memcmp(buf, msg, sizeof msg - 1) == 0);
+        assert(parse_reply(buf, got, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+
+        n = make_frame(0x01, NULL, 0, frame);
+        send(frame, n);
+        hipims_uart_write_raw(msg, sizeof msg - 1);
+        got = drain(buf, sizeof buf);
+        assert(got == 6 + sizeof msg - 1);
+        assert(parse_reply(buf, got, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+        assert(memcmp(buf + 6, msg, sizeof msg - 1) == 0);
+    }
+
+    /* Whole DATA frames fit; a second one is dropped without a partial tail. */
+    {
+        uint8_t buf[600], payload[256], type;
+        unsigned plen;
+        uint32_t drops = hipims_uart_tx_drops();
+        unsigned n = make_frame(0x02, NULL, 0, frame);
+        send(frame, n);
+        send(frame, n);
+        assert(hipims_uart_tx_drops() == drops + 1);
+        unsigned got = drain(buf, sizeof buf);
+        assert(got == 206); /* 13-byte status + 47*4 + 5-byte frame header */
+        assert(parse_reply(buf, got, &type, payload, &plen));
+        assert(type == 0x82 && plen == 13 + 47 * 4);
+    }
+
+    /* Burst received during a paused main loop: all four frames are parsed
+     * across bounded ticks and every reply fits into the TX ring. */
+    {
+        uint8_t stream[128], buf[256], payload[128], type;
+        unsigned plen, total = 0;
+        for (int k = 0; k < 4; ++k)
+        {
+            uint8_t one[16];
+            unsigned n = make_frame(0x01, NULL, 0, one);
+            memcpy(stream + total, one, n);
+            total += n;
+        }
+        hipims_uart_feed(stream, total);
+        for (int i = 0; i < 8; ++i) hipims_uart_tick();
+        unsigned got = drain(buf, sizeof buf);
+        assert(got == 4 * 6);
+        unsigned pos = 0;
+        int count = 0;
+        while (pos < got)
+        {
+            assert(parse_reply(buf + pos, got - pos, &type, payload, &plen));
+            assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+            pos += 6;
+            ++count;
+        }
+        assert(count == 4);
+    }
+
+    /* Raw debug text is dropped whole when the ring has no room, no blocking. */
+    {
+        uint8_t buf[512];
+        static const uint8_t raw[200] = { 'A' };
+        uint32_t drops = hipims_uart_tx_drops();
+        hipims_uart_write_raw(raw, sizeof raw);
+        hipims_uart_write_raw(raw, 100);
+        assert(hipims_uart_tx_drops() == drops + 1);
+        assert(drain(buf, sizeof buf) == sizeof raw);
+    }
+
+    /* Ring overflow is counted and the parser recovers on the next frame. */
+    {
+        uint8_t noisy[300], payload[128], type;
+        unsigned plen;
+        memset(noisy, 'A', sizeof noisy);
+        hipims_uart_init();
+        assert(hipims_uart_rx_drops() == 0);
+        hipims_uart_feed(noisy, sizeof noisy);
+        assert(hipims_uart_rx_drops() == sizeof noisy - 255);
+        for (int i = 0; i < 40; ++i) hipims_uart_tick();
+        unsigned n = make_frame(0x01, NULL, 0, frame);
+        assert(roundtrip(frame, n, &type, payload, &plen));
+        assert(type == 0x80 && plen == 1 && payload[0] == 0x01);
+    }
+
+    puts("PASS: uart binary link, PING/GET/SET/MODE/RESET/STATUS, CRC, lengths, ranges, TX/RX rings");
     return 0;
 }

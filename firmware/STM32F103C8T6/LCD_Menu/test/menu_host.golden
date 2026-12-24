@@ -7,7 +7,10 @@ rot-1       |Options         |>               |-
 click       |Period (>=1ms)  |10000.000us 1u >|-
 rot-1       |Period (>=1ms)  |10000.000us 1u >|-
 rot+1       |Leg A           |>               |-
-click       |Width           |0.000us 1u     >|-
+click       |Enable          |On             >|-
+rot+1       |Width           |0.000us 1u     >|-
+rot+1       |Enable          |On             >|-
+rot-1       |Width           |0.000us 1u     >|-
 long        |Leg A           |>               |-
 rot+1       |Leg B           |>               |-
 click       |Enable          |Off            >|-

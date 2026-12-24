@@ -101,6 +101,9 @@ void storage_init(void)
 {
     memset(s_cache, 0, sizeof(s_cache));
     s_cache[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    /* Leg A on by default: old flash has no record for the appended enable,
+     * and an upgrade must keep the cathode running as before. */
+    s_cache[HIPIMS_REG_LEGA_ENABLE] = 1;
     s_next_record = 0;
 
     for (uint16_t slot = 0; slot < STORAGE_MAX_RECORDS; slot++)

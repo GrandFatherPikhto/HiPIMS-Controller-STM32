@@ -34,7 +34,10 @@
 #define HIPIMS_REG_ANODE_DEADTIME (HIPIMS_REG_ANODE_BASE + 4) /* addition on top of the 300ns hardwired floor, raw cycles, unsigned */
 
 #define HIPIMS_REG_EXTRA_CH_BASE (HIPIMS_REG_ANODE_DEADTIME + 1) /* 36 */
-#define HIPIMS_NUM_REGS (HIPIMS_REG_EXTRA_CH_BASE + (HIPIMS_NUM_PROBE_CH - HIPIMS_LEGACY_PROBE_CH) * 3)
+/* Leg A (cathode) master enable, appended after CH8..CH11 (2026-12-24) so
+ * the existing addresses 2..47 keep their meaning. 0 = run without cathode. */
+#define HIPIMS_REG_LEGA_ENABLE (HIPIMS_REG_EXTRA_CH_BASE + (HIPIMS_NUM_PROBE_CH - HIPIMS_LEGACY_PROBE_CH) * 3) /* 48 */
+#define HIPIMS_NUM_REGS (HIPIMS_REG_LEGA_ENABLE + 1) /* 49 */
 
 #define HIPIMS_REG_CH_ENABLE(ch) ((ch) < HIPIMS_LEGACY_PROBE_CH ? \
     HIPIMS_REG_CH_BASE + (ch) * 3 : HIPIMS_REG_EXTRA_CH_BASE + ((ch) - HIPIMS_LEGACY_PROBE_CH) * 3)
@@ -43,6 +46,9 @@
 
 /* pulse_gen_pkg.vhd limits — see techdocs/notes/handoff.md. */
 #define HIPIMS_TIME_WIDTH_MAX    8388607 /* 2^23-1 raw cycles: period/width field width */
+/* Anode deadtime is the addition on top of the hardwired floor, raw cycles
+ * (1 LSB = 20 ns); menu and USART accept 0..100. */
+#define HIPIMS_TIME_DEADTIME_MAX 100
 /* Delays are signed cycles relative to the leg A start with no bias in the
  * register. pulse_gen_pkg.resolve_start_time() adds MARGIN_PRE_CYCLES
  * (25000) and keeps the low 23 bits of the sum, so a delay outside this
@@ -54,6 +60,38 @@
  * margins. The LCD displays the full period. */
 #define HIPIMS_PERIOD_OFFSET_CYCLES 50000
 #define HIPIMS_DEFAULT_PERIOD_CYCLES 500000 /* 10000us total */
+
+/* Shared range check for one writable register (addresses 2..48). Used by the
+ * USART SET command before any storage/SPI side effect; the PC GUI and the
+ * simulator mirror exactly these limits.
+ *   HP0 Period raw: 0..8338607 (the LCD adds HIPIMS_PERIOD_OFFSET_CYCLES),
+ *   widths / anode period / anode duration: 0..8388607,
+ *   delays: -25000..8363607, binary enables: 0/1, anode deadtime: 0..100. */
+static inline bool hipims_spi_value_valid(uint8_t addr, int32_t value)
+{
+    if (addr < HIPIMS_REG_PERIOD || addr >= HIPIMS_NUM_REGS) return false;
+    if (addr == HIPIMS_REG_PERIOD)
+        return value >= 0 && value <= HIPIMS_TIME_WIDTH_MAX - HIPIMS_PERIOD_OFFSET_CYCLES;
+    if (addr == HIPIMS_REG_LEGA_WIDTH || addr == HIPIMS_REG_LEGB_WIDTH ||
+        addr == HIPIMS_REG_ANODE_PERIOD || addr == HIPIMS_REG_ANODE_DURATION)
+        return value >= 0 && value <= HIPIMS_TIME_WIDTH_MAX;
+    if (addr == HIPIMS_REG_LEGA_ENABLE || addr == HIPIMS_REG_LEGB_ENABLE ||
+        addr == HIPIMS_REG_ANODE_ENABLE)
+        return value == 0 || value == 1;
+    if (addr == HIPIMS_REG_ANODE_DEADTIME)
+        return value >= 0 && value <= HIPIMS_TIME_DEADTIME_MAX;
+    if (addr == HIPIMS_REG_LEGB_DELAY || addr == HIPIMS_REG_ANODE_DELAY)
+        return value >= HIPIMS_TIME_DELAY_MIN && value <= HIPIMS_TIME_DELAY_MAX;
+    for (uint8_t ch = 0; ch < HIPIMS_NUM_PROBE_CH; ++ch)
+    {
+        if (addr == HIPIMS_REG_CH_ENABLE(ch)) return value == 0 || value == 1;
+        if (addr == HIPIMS_REG_CH_DELAY(ch))
+            return value >= HIPIMS_TIME_DELAY_MIN && value <= HIPIMS_TIME_DELAY_MAX;
+        if (addr == HIPIMS_REG_CH_WIDTH(ch))
+            return value >= 0 && value <= HIPIMS_TIME_WIDTH_MAX;
+    }
+    return false;
+}
 
 /* Status byte read back over MISO on byte 6 of every frame. */
 #define HIPIMS_STATUS_CONFIG_VALID (1u << 5)

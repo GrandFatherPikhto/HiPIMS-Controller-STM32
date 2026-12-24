@@ -391,6 +391,6 @@ int main(void)
     hipims_sync_select(ENABLE_ON);
     assert(hipims_sync_mode() == ENABLE_ON && starts == before + 1);
 
-    puts("PASS: boot, Off/On/Test recovery, watchdog, stale fault reset, 46 failed writes, "
+    puts("PASS: boot, Off/On/Test recovery, watchdog, stale fault reset, 47 failed writes, "
          "legacy FPGA, delay range, invalid settings stop, reset fault guard");
 }

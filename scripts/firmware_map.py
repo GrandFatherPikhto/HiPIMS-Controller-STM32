@@ -75,7 +75,7 @@ def menu_table(fields, source, header):
         label = name.removeprefix("HIPIMS_MENU_ITEM_")
         item_link = link(source, label, text.count("\n", 0, at) + 1)
         rows[tag] = f"| {tag} | {item_link} | {limits} | {step} |"
-    if set(rows) != {0, *range(2, 48)} or "ENABLE" not in rows[0]:
+    if set(rows) != {0, *range(2, 49)} or "ENABLE" not in rows[0]:
         raise ValueError("Unexpected v3 menu coverage. Check the UI and update menu_table().")
     return [rows[i] for i in sorted(rows)]
 

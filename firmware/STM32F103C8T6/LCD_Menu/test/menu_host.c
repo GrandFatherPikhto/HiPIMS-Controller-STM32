@@ -191,6 +191,7 @@ static void boot(void)
 {
     memset(g_flash, 0, sizeof g_flash);
     g_flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    g_flash[HIPIMS_REG_LEGA_ENABLE] = 1; /* storage_init default */
     /* v2-era flash could still hold Enable=On; loading must ignore it. */
     g_flash[HIPIMS_REG_ENABLE] = ENABLE_ON;
 
@@ -213,7 +214,10 @@ static void walk_tree(void)
     do_click();                 /* Period: the first item of Options */
     do_rot(-1);                 /* stays: the Options list is not cyclic */
     do_rot(+1);                 /* Leg A */
-    do_click();                 /* Width */
+    do_click();                 /* Enable */
+    do_rot(+1);                 /* Width */
+    do_rot(+1);                 /* Enable: the submenu is cyclic */
+    do_rot(-1);                 /* Width */
     do_long();                  /* back to Leg A */
     do_rot(+1);                 /* Leg B */
     do_click();                 /* Leg B Enable */
@@ -554,8 +558,9 @@ static uint8_t item_by_tag(uint8_t tag)
 static void invalid_enable_values(void)
 {
     static const int32_t values[] = { 0, 1, 2, -1, INT32_MIN, INT32_MAX };
-    uint8_t tags[14];
+    uint8_t tags[15];
     unsigned n = 0;
+    tags[n++] = HIPIMS_REG_LEGA_ENABLE;
     tags[n++] = HIPIMS_REG_LEGB_ENABLE;
     for (unsigned ch = 0; ch < HIPIMS_NUM_PROBE_CH; ++ch) {
         tags[n++] = (uint8_t)HIPIMS_REG_CH_ENABLE(ch);

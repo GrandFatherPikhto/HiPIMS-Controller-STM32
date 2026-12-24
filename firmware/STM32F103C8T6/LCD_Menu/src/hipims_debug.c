@@ -1,11 +1,16 @@
 #include "hipims_debug.h"
 
+#include <string.h>
+
+#include "hipims_uart.h"
 #include "stm32f1xx_ll_bus.h"
 #include "stm32f1xx_ll_gpio.h"
 #include "stm32f1xx_ll_usart.h"
 
-/* USART1 default pins, no AFIO remap. TX only — RX pin is wired but this
- * console never reads anything back. */
+/* USART1 default pins, no AFIO remap. The same port carries the binary host
+ * protocol (RX in hipims_uart.c); debug text is queued into the protocol TX
+ * ring instead of writing DR directly, so it is non-blocking and cannot split
+ * a protocol frame. */
 #define DEBUG_USART   USART1
 #define DEBUG_PORT    GPIOA
 #define DEBUG_TX_PIN  LL_GPIO_PIN_9
@@ -38,16 +43,13 @@ void debug_init(void)
 
 static void debug_putc(char c)
 {
-    while (!LL_USART_IsActiveFlag_TXE(DEBUG_USART)) {}
-    LL_USART_TransmitData8(DEBUG_USART, (uint8_t)c);
+    uint8_t b = (uint8_t)c;
+    hipims_uart_write_raw(&b, 1);
 }
 
 void debug_str(const char *s)
 {
-    while (*s)
-    {
-        debug_putc(*s++);
-    }
+    hipims_uart_write_raw((const uint8_t *)s, (unsigned)strlen(s));
 }
 
 void debug_hex8(uint8_t v)
@@ -59,6 +61,5 @@ void debug_hex8(uint8_t v)
 
 void debug_newline(void)
 {
-    debug_putc('\r');
-    debug_putc('\n');
+    debug_str("\r\n");
 }

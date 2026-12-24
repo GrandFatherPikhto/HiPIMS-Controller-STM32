@@ -63,3 +63,4 @@
 62 t Duration        0..8388607 factor 50 500 5000 50000 tag 34
 63 d Deadtime        0..100 step 1 tag 35
 64 a Errors          action
+65 c Enable          choice Off On tag 48

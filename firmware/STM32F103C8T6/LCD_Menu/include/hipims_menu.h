@@ -31,7 +31,8 @@ typedef enum {
 
 /* Item ids, in the same order the generated menu used (0..64). The ids are
  * part of the visible ordering and of the menu_host.fields baseline, so
- * insert new items only at the end or regenerate the baseline on purpose. */
+ * insert new items only at the end or regenerate the baseline on purpose.
+ * 65 is the Leg A Enable appended 2026-12-24 under the existing Leg A branch. */
 typedef enum {
     HIPIMS_MENU_ITEM_ROOT = 0,
     HIPIMS_MENU_ITEM_ENABLE = 1,
@@ -98,7 +99,8 @@ typedef enum {
     HIPIMS_MENU_ITEM_ANODE_DURATION = 62,
     HIPIMS_MENU_ITEM_ANODE_DEADTIME = 63,
     HIPIMS_MENU_ITEM_ERRORS = 64,
-    HIPIMS_MENU_ITEM_COUNT = 65
+    HIPIMS_MENU_ITEM_LEG_A_ENABLE = 65,
+    HIPIMS_MENU_ITEM_COUNT = 66
 } hipims_menu_item_t;
 
 /* Read-only view of one menu entry (used by host tests and tooling). */
@@ -160,8 +162,10 @@ bool hipims_menu_edit_changed(uint8_t item);
 
 /* Called when editing starts and before the first value-changing rotation of
  * an edit session. Returns the value the draft should start from: the glue
- * returns storage_get() for the signed delay registers and passes value
- * through unchanged for every other item. */
+ * returns the normalised storage_get() value for every register-backed item
+ * (period offset applied once, invalid Enable choices shown as Off) and
+ * passes value through unchanged for branches, actions and the live Enable
+ * mode item. */
 int32_t hipims_menu_on_read_value(uint8_t item, int32_t value);
 
 /* Called once when an edit is finished (long press) for every register-backed
