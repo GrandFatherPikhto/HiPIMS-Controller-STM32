@@ -379,3 +379,16 @@ def cycles_at_pixel(x: float, x_left: float, x_right: float,
     fraction = (float(x) - float(x_left)) / float(x_right - x_left)
     fraction = min(1.0, max(0.0, fraction))
     return int(start_cycles) + int(round(fraction * span))
+
+
+def window_for_center(period_cycles: int, center_cycles: int,
+                      span_cycles: int) -> tuple[int, int]:
+    """Return a visible window of span_cycles centred on center_cycles.
+
+    The result is clamped to the period bounds like any other explicit window.
+    """
+    if period_cycles <= 0:
+        return 0, 0
+    span = max(1, min(int(period_cycles), int(round(span_cycles))))
+    start = int(round(center_cycles - span / 2.0))
+    return clamp_window(period_cycles, start, span)

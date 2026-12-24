@@ -791,6 +791,55 @@ class TestGuiSim(unittest.TestCase):
         self.assertFalse(panel.scroll.isEnabled())
         self.assertEqual(panel.strip.view_window(), (0, 50000))
 
+    def test_timing_center_on_start(self):
+        window = self.make_window(autoload=False)
+        window.widgets[p.REG_PERIOD].setValue(10000.0)  # 10 ms full period
+        window.widgets[p.REG_LEGA_WIDTH].setValue(20.0)
+        self.app.processEvents()
+        panel = window.timing_panel
+        self.assertEqual(panel.center_btn.text(), "Центр по запуску")
+        self.assertEqual(panel.strip.timeline.period_cycles, 500000)
+        self.assertEqual(panel.strip.view_window(), (0, 500000))
+
+        # At 1x the button selects the 1000 us window around Leg A start.
+        panel.center_btn.click()
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (0, 50000))
+        self.assertAlmostEqual(panel.zoom(), 10.0)
+        self.assertEqual(panel.zoom_label.text(), "×10")
+        self.assertAlmostEqual(panel.end_us(), 1000.0)
+        self.assertEqual(panel.scroll.value(), 0)
+        self.assertAlmostEqual(
+            float(self.settings.value("ui/timing_zoom")), 10.0)
+        self.assertAlmostEqual(
+            float(self.settings.value("ui/timing_scroll")), 0.0, places=3)
+
+        # Zoomed view keeps its span; scrolling away is undone by centering.
+        panel.zoom_slider.setValue(20)
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (12500, 25000))
+        panel.scroll.setValue(800)
+        self.app.processEvents()
+        self.assertNotEqual(panel.strip.view_window(), (12500, 25000))
+        panel.center_btn.click()
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (12500, 25000))
+        self.assertAlmostEqual(panel.zoom(), 20.0)
+        self.assertEqual(panel.zoom_label.text(), "×20")
+        self.assertEqual(panel.scroll.value(), 26)
+        self.assertAlmostEqual(
+            float(self.settings.value("ui/timing_zoom")), 20.0)
+        self.assertAlmostEqual(
+            float(self.settings.value("ui/timing_scroll")), 0.026, places=3)
+
+        # Near the period start a span wider than 1000 us clamps to 0.
+        panel.set_view(2, 1.0, emit=True)
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (250000, 250000))
+        panel.center_btn.click()
+        self.app.processEvents()
+        self.assertEqual(panel.strip.view_window(), (0, 250000))
+
     def test_timing_zoom_settings_persist(self):
         window = self.make_window(autoload=False)
         window.widgets[p.REG_PERIOD].setValue(1000.0)

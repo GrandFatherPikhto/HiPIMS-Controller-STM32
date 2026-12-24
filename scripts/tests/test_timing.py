@@ -15,6 +15,7 @@ from hipims.timing import (
     format_us,
     time_ticks,
     visible_window,
+    window_for_center,
     window_for_end,
     window_ticks,
 )
@@ -248,6 +249,21 @@ class TestTimingGeometry(unittest.TestCase):
         self.assertEqual(cycles_at_pixel(436, 84, 788, 22500, 5000), 25000)
         self.assertEqual(cycles_at_pixel(84, 84, 788, 22500, 5000), 22500)
         self.assertEqual(cycles_at_pixel(788, 84, 788, 22500, 5000), 27500)
+
+    def test_window_for_center(self):
+        # 1000 us span around Leg A start at 500 us -> 0..1000 us.
+        self.assertEqual(window_for_center(500000, 25000, 50000), (0, 50000))
+        # Smaller span is truly centred: 20 000 cycles -> 15 000..35 000.
+        self.assertEqual(window_for_center(500000, 25000, 20000),
+                         (15000, 20000))
+        # Near the period edges the window is clamped into the period.
+        self.assertEqual(window_for_center(500000, 25000, 200000),
+                         (0, 200000))
+        self.assertEqual(window_for_center(500000, 480000, 50000),
+                         (450000, 50000))
+        self.assertEqual(window_for_center(500000, 25000, 500000),
+                         (0, 500000))
+        self.assertEqual(window_for_center(0, 25000, 50000), (0, 0))
 
 
 if __name__ == "__main__":

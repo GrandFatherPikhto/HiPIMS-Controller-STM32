@@ -31,6 +31,7 @@ from hipims.timing import (
     format_us,
     time_ticks,
     visible_window,
+    window_for_center,
     window_for_end,
     window_ticks,
 )
@@ -363,6 +364,12 @@ class TimingPanel(QWidget):
         self.reset_btn = QPushButton("По периоду", self)
         self.reset_btn.setToolTip("Показать весь период (масштаб 1×)")
 
+        self.center_btn = QPushButton("Центр по запуску", self)
+        self.center_btn.setToolTip(
+            "Центрировать окно по запуску плеча A (катода); "
+            "при 1× — окно 1000 мкс вокруг запуска")
+        self.center_btn.setAccessibleName("Центр по запуску")
+
         self.end_slider = QSlider(Qt.Orientation.Horizontal, self)
         self.end_slider.setRange(1, 1)
         self.end_slider.setEnabled(False)
@@ -395,6 +402,7 @@ class TimingPanel(QWidget):
         controls.addWidget(self.zoom_slider, 1)
         controls.addWidget(self.zoom_label)
         controls.addWidget(self.reset_btn)
+        controls.addWidget(self.center_btn)
 
         end_controls = QHBoxLayout()
         end_controls.setContentsMargins(0, 0, 0, 0)
@@ -415,6 +423,7 @@ class TimingPanel(QWidget):
         self.end_slider.valueChanged.connect(self._on_end_changed)
         self.end_spin.valueChanged.connect(self._on_end_spin_changed)
         self.reset_btn.clicked.connect(self.reset_view)
+        self.center_btn.clicked.connect(self.center_on_start)
 
     def set_registers(self, regs: dict[int, int]) -> None:
         self.strip.set_registers(regs)
@@ -473,6 +482,17 @@ class TimingPanel(QWidget):
 
     def reset_view(self) -> None:
         self.set_view(ZOOM_MIN, 0.0, emit=True)
+
+    def center_on_start(self) -> None:
+        """Center the visible window on the Leg A (cathode) start."""
+        period = self._period()
+        if period is None:
+            return
+        _start, span = self.strip.view_window()
+        if span >= period:
+            span = min(period, 2 * MARGIN_PRE)
+        start, span = window_for_center(period, MARGIN_PRE, span)
+        self._apply_window(start, span, emit=True)
 
     def _sync_period_controls(self) -> None:
         period = self._period()
