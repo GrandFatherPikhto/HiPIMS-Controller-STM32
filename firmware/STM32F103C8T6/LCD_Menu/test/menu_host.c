@@ -64,6 +64,7 @@ void storage_set(uint16_t addr, int32_t value)
 static enable_mode_t g_mode = ENABLE_OFF;
 static bool g_ready = true;
 static bool g_accept = true;
+static bool g_settings_ok = true;
 static uint32_t g_losses;
 static uint32_t g_reboots;
 
@@ -86,6 +87,7 @@ void hipims_sync_update(uint8_t addr)
 
 enable_mode_t hipims_sync_mode(void) { return g_mode; }
 bool hipims_sync_ready(void) { return g_ready; }
+bool hipims_sync_settings_ok(void) { return g_settings_ok; }
 uint32_t hipims_sync_losses(void) { return g_losses; }
 uint32_t hipims_sync_reboots(void) { return g_reboots; }
 void hipims_sync_reset_fault(void) { journal("rst"); }
@@ -535,6 +537,180 @@ static void edge_cases(void)
     assert(hipims_menu_current() == HIPIMS_MENU_ITEM_ERRORS);
 }
 
+static uint8_t item_by_tag(uint8_t tag)
+{
+    for (unsigned i = 0; i < hipims_menu_item_count(); ++i) {
+        hipims_menu_info_t info;
+        if (hipims_menu_item_info((uint8_t)i, &info) && info.tag == tag) {
+            return (uint8_t)i;
+        }
+    }
+    return HIPIMS_MENU_NO_ITEM;
+}
+
+/* Out-of-range values for the binary enables (old flash, corruption) must
+ * read as Off and never become On; only exactly 1 is On. */
+static void invalid_enable_values(void)
+{
+    static const int32_t values[] = { 0, 1, 2, -1, INT32_MIN, INT32_MAX };
+    uint8_t tags[14];
+    unsigned n = 0;
+    tags[n++] = HIPIMS_REG_LEGB_ENABLE;
+    for (unsigned ch = 0; ch < HIPIMS_NUM_PROBE_CH; ++ch) {
+        tags[n++] = (uint8_t)HIPIMS_REG_CH_ENABLE(ch);
+    }
+    tags[n++] = HIPIMS_REG_ANODE_ENABLE;
+
+    for (unsigned t = 0; t < n; ++t) {
+        uint8_t item = item_by_tag(tags[t]);
+        assert(item != HIPIMS_MENU_NO_ITEM);
+        for (unsigned v = 0; v < sizeof values / sizeof values[0]; ++v) {
+            memset(g_flash, 0, sizeof g_flash);
+            g_flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+            g_flash[tags[t]] = values[v];
+            hipims_menu_init();
+            hipims_menu_glue_load_from_storage();
+            assert(hipims_menu_get_value(item) == (values[v] == 1 ? 1 : 0));
+            assert(hipims_menu_get_value(item_by_tag(HIPIMS_REG_ENABLE)) == ENABLE_OFF);
+        }
+    }
+}
+
+/* Goes from Enable to HP2 - Anode -> Enable through the same UI paths. */
+static void goto_anode_enable(void)
+{
+    hipims_menu_position(+1);   /* Options */
+    hipims_menu_enter();        /* Period */
+    hipims_menu_position(+15);  /* Leg A .. HP2 - Anode */
+    hipims_menu_enter();        /* Enable */
+}
+
+/* Review reproduction: flash Anode enable = 2, load, open the item, confirm
+ * without rotating: the display is Off and the commit writes 0 (st + up). */
+static void invalid_anode_enable_flow(void)
+{
+    memset(g_flash, 0, sizeof g_flash);
+    g_flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    g_flash[HIPIMS_REG_ANODE_ENABLE] = 2;
+    g_journal[0] = '\0';
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_menu_set_dirty();
+    hipims_menu_glue_draw();
+    goto_anode_enable();
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_ANODE_ENABLE);
+    hipims_menu_set_dirty();
+    hipims_menu_glue_draw();
+    assert(strncmp(g_lcd[1], "Off", 3) == 0);
+    hipims_menu_enter();        /* edit */
+    hipims_menu_back();         /* confirm without rotation */
+    assert(g_flash[HIPIMS_REG_ANODE_ENABLE] == 0);
+    assert(strcmp(g_journal, " st(31,0) up(31)") == 0);
+    hipims_menu_set_dirty();
+    hipims_menu_glue_draw();
+    assert(strncmp(g_lcd[1], "Off", 3) == 0);
+}
+
+/* Goes from Enable to HP2 - Anode -> Delay. */
+static void goto_anode_delay(void)
+{
+    hipims_menu_position(+1);   /* Options */
+    hipims_menu_enter();        /* Period */
+    hipims_menu_position(+15);  /* HP2 - Anode */
+    hipims_menu_enter();        /* Enable */
+    hipims_menu_position(+1);   /* Period */
+    hipims_menu_position(+1);   /* Delay */
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_ANODE_DELAY);
+}
+
+static void init_delay_flash(int32_t value)
+{
+    memset(g_flash, 0, sizeof g_flash);
+    g_flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    g_flash[HIPIMS_REG_ANODE_DELAY] = value;
+    g_journal[0] = '\0';
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+}
+
+/* Old values above the representable start time are kept as stored on load
+ * (the operator can fix them) and one rotate-up clamps to the new max. */
+static void invalid_delay_edit_flow(void)
+{
+    static const int32_t old_high[] = { 8363608, 8380000, 8413607 };
+    uint8_t item = item_by_tag(HIPIMS_REG_ANODE_DELAY);
+    assert(item != HIPIMS_MENU_NO_ITEM);
+
+    for (unsigned i = 0; i < sizeof old_high / sizeof old_high[0]; ++i) {
+        init_delay_flash(old_high[i]);
+        assert(hipims_menu_get_value(item) == old_high[i]);
+        goto_anode_delay();
+        hipims_menu_enter();
+        hipims_menu_position(+1);
+        assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MAX);
+        hipims_menu_back();
+        assert(g_flash[HIPIMS_REG_ANODE_DELAY] == HIPIMS_TIME_DELAY_MAX);
+        assert(strcmp(g_journal, " st(33,8363607) up(33)") == 0);
+    }
+
+    init_delay_flash(-25001);
+    assert(hipims_menu_get_value(item) == -25001);
+    goto_anode_delay();
+    hipims_menu_enter();
+    hipims_menu_position(-1);
+    assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MIN);
+    hipims_menu_back();
+    assert(g_flash[HIPIMS_REG_ANODE_DELAY] == HIPIMS_TIME_DELAY_MIN);
+    assert(strcmp(g_journal, " st(33,-25000) up(33)") == 0);
+
+    /* At the upper bound further rotation stays inside the limits. */
+    init_delay_flash(HIPIMS_TIME_DELAY_MAX);
+    goto_anode_delay();
+    hipims_menu_enter();
+    hipims_menu_position(+127);
+    assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MAX);
+    hipims_menu_position(-128);
+    assert(hipims_menu_get_value(item) == HIPIMS_TIME_DELAY_MAX - 128 * 50);
+    hipims_menu_back();
+}
+
+/* Errors row: D! marks unrepresentable delays; with S! present it is written
+ * as S!D! so A:FLT B:FLT S!D! fits exactly 16 characters. */
+static void errors_delay_flag(void)
+{
+    g_settings_ok = true;
+    g_ready = true;
+    g_tx_failures = 0;
+    g_fault_a = false;
+    g_fault_b = false;
+    memset(g_flash, 0, sizeof g_flash);
+    g_flash[HIPIMS_REG_PERIOD] = HIPIMS_DEFAULT_PERIOD_CYCLES - HIPIMS_PERIOD_OFFSET_CYCLES;
+    g_journal[0] = '\0';
+    hipims_menu_init();
+    hipims_menu_glue_load_from_storage();
+    hipims_menu_position(-1);   /* Errors: previous top-level item */
+    assert(hipims_menu_current() == HIPIMS_MENU_ITEM_ERRORS);
+    hipims_menu_set_dirty();
+    hipims_menu_glue_draw();
+
+    g_settings_ok = false;
+    hipims_menu_glue_tick();
+    hipims_menu_glue_draw();
+    assert(strcmp(g_lcd[1], "A:OK B:OK D!    ") == 0);
+
+    g_fault_a = true;
+    g_fault_b = true;
+    g_tx_failures = 1;
+    hipims_menu_glue_tick();
+    hipims_menu_glue_draw();
+    assert(strcmp(g_lcd[1], "A:FLT B:FLT S!D!") == 0);
+
+    g_settings_ok = true;
+    g_fault_a = false;
+    g_fault_b = false;
+    g_tx_failures = 0;
+}
+
 /* --- golden comparison --------------------------------------------------- */
 static char *read_line(FILE *fh, char *buf, size_t size)
 {
@@ -605,6 +781,10 @@ int main(int argc, char **argv)
     tick_during_edit();
     lcd_recovery();
     edge_cases();
+    invalid_enable_values();
+    invalid_anode_enable_flow();
+    invalid_delay_edit_flow();
+    errors_delay_flag();
 
     for (int i = 0; i < g_trace_len; ++i) { ptrs[i] = g_trace[i]; }
     if (argc > 1 && strcmp(argv[1], "--print") == 0) {

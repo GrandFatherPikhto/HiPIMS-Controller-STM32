@@ -74,9 +74,13 @@ void hipims_menu_on_action_text(char *title, char *value)
     append_str(value, &pos, " B:");
     append_str(value, &pos, hipims_fault_b() ? "FLT" : "OK");
 
-    /* Keep both fault indicators and S! on the value line. */
-    if (hipims_spi_tx_failures() != 0 || !hipims_sync_ready())
-        append_str(value, &pos, " S!");
+    /* Keep both fault indicators, S! and the delay-settings flag D! on the
+     * 16-character value line; S!D! is written without a separator so
+     * A:FLT B:FLT S!D! fits exactly. */
+    const bool spi_flag = (hipims_spi_tx_failures() != 0 || !hipims_sync_ready());
+    if (spi_flag) append_str(value, &pos, " S!");
+    if (!hipims_sync_settings_ok())
+        append_str(value, &pos, spi_flag ? "D!" : " D!");
 
     size_t t = 0;
     append_str(title, &t, "Errors R");
@@ -149,7 +153,8 @@ void hipims_menu_glue_tick(void)
         if (hipims_menu_current() == HIPIMS_MENU_ITEM_ERRORS) hipims_menu_set_dirty();
     }
     uint8_t flags = hipims_fault_a() | (hipims_fault_b() << 1) |
-                    (hipims_sync_ready() << 2) | ((hipims_spi_tx_failures() != 0) << 3);
+                    (hipims_sync_ready() << 2) | ((hipims_spi_tx_failures() != 0) << 3) |
+                    ((!hipims_sync_settings_ok()) << 4);
     if (flags != errors && hipims_menu_current() == HIPIMS_MENU_ITEM_ERRORS) hipims_menu_set_dirty();
     errors = flags;
 }

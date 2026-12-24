@@ -23,18 +23,19 @@ def rtl_files():
 
 def host_checks(work):
     tests = {
-        "sync_host": ([MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"], []),
+        "sync_host": ([MCU / "test/sync_host.c", MCU / "src/hipims_sync.c"], [[]]),
         "menu_host": ([MCU / "test/menu_host.c", MCU / "src/hipims_menu.c",
                        MCU / "src/hipims_menu_glue.c"],
-                      [MCU / "test/menu_host.golden",
-                       "--fields", MCU / "test/menu_host.fields"]),
+                      [[MCU / "test/menu_host.golden"],
+                       ["--fields", MCU / "test/menu_host.fields"]]),
     }
-    for name, (sources, args) in tests.items():
+    for name, (sources, runs) in tests.items():
         print("Host", name, flush=True)
         exe = work / (name + (".exe" if os.name == "nt" else ""))
         subprocess.run([os.getenv("CC", "cc"), "-std=gnu11", "-I", MCU / "include",
                         *sources, "-o", exe], cwd=work, check=True)
-        subprocess.run([exe, *args], cwd=work, check=True, timeout=30)
+        for extra in runs:
+            subprocess.run([exe, *extra], cwd=work, check=True, timeout=30)
 
 
 def simulate(work):

@@ -43,6 +43,13 @@
 
 /* pulse_gen_pkg.vhd limits — see techdocs/notes/handoff.md. */
 #define HIPIMS_TIME_WIDTH_MAX    8388607 /* 2^23-1 raw cycles: period/width field width */
+/* Delays are signed cycles relative to the leg A start with no bias in the
+ * register. pulse_gen_pkg.resolve_start_time() adds MARGIN_PRE_CYCLES
+ * (25000) and keeps the low 23 bits of the sum, so a delay outside this
+ * range wraps to another start time. Older flash may still hold such values;
+ * the menu shows them and hipims_sync refuses to start with them. */
+#define HIPIMS_TIME_DELAY_MIN    (-25000)
+#define HIPIMS_TIME_DELAY_MAX    (HIPIMS_TIME_WIDTH_MAX - 25000) /* 8363607 */
 /* The SPI register and flash log store the period without both 500us
  * margins. The LCD displays the full period. */
 #define HIPIMS_PERIOD_OFFSET_CYCLES 50000

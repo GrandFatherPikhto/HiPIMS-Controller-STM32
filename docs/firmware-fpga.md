@@ -57,8 +57,12 @@ flowchart LR
   `REG_PERIOD + 50 000` cycles.
 * The "conditional zero" (leg A start) is `time_cnt = MARGIN_PRE_CYCLES`.
 * Negative delays are not implemented with modulo arithmetic: the absolute start time of a channel
-  is computed once by `resolve_start_time(delay)` as `MARGIN_PRE_CYCLES + delay`. A channel delay
-  may therefore range from −500 µs to period + 500 µs.
+  is computed once by `resolve_start_time(delay)` as `MARGIN_PRE_CYCLES + delay`. The function adds
+  25 000 and takes the low 23 bits of the sum, so a delay without wrapping is limited to
+  −25 000…8 363 607 cycles (8 388 607 − 25 000); the menu and `hipims_sync.c` hold the same bound.
+  A delay beyond the current period but within this limit simply puts the window past the period
+  end; moving the start to the last active cycle is not allowed. The FPGA does not validate values
+  above the bound (for example 8 380 000 resolves to 16 392); `hipims_sync.c` blocks them.
 * Period register limit: `MAX_PERIOD_CYCLES = 2^23 − 1 − 50 000 = 8 338 607` cycles, so that
   "period + both margins" fits into 23 bits. The FPGA does not validate the value — the STM32
   firmware is responsible for the range.
@@ -124,8 +128,10 @@ Notes:
   `0x54455354` so that old firmware and stored 0/1 values cannot select Test mode by accident.
 * `SPI_IRQ` is tied low on v099: the interrupt from the FPGA is not used, the STM32 polls the
   status over SPI.
-* Keep signed delays within −25 000 .. `REG_PERIOD + 25 000`; the FPGA does not validate values
-  (ACK/NACK only checks transmission integrity, not the meaning of the value).
+* Signed delays must stay within −25 000…8 363 607 cycles: outside that range
+  `resolve_start_time` wraps the start time. The FPGA does not validate values (ACK/NACK only
+  checks transmission integrity, not the meaning of the value); the menu and `hipims_sync.c` hold
+  the bound.
 
 ## 5. SPI protocol (v3)
 
@@ -308,7 +314,9 @@ Verification:
 
 * `SPI_IRQ` is always `0`; event interrupts from the FPGA are not implemented.
 * The FPGA does not validate register ranges: period and delay ranges are the STM32 firmware's
-  responsibility (and, indirectly, the menu's).
+  responsibility (and the menu's). Delays outside −25 000…8 363 607 cycles are never started, and
+  an Off session uploads a temporary 0 instead of the invalid delay while the stored value stays
+  in flash until fixed.
 * After reset (255 cycles) the FPGA waits for CFG1: registers, mode and the received-parameter mask
   are cleared. Mode recovery: Off stays Off; Test is restored with all four RST_N low; On drops to
   Off and requires a new operator command. An STM32 reset or a full power cycle always gives Off.

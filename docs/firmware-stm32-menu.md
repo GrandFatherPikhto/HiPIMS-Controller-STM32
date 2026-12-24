@@ -135,7 +135,13 @@ root
 * **Period** is displayed as the full period, but in the FPGA and in flash it is stored without the
   margins: write `value − 50 000`, load `value + 50 000` (`HIPIMS_PERIOD_OFFSET_CYCLES`). Menu
   minimum — 50 000 cycles (1 ms), maximum — 8 388 607 cycles; the register gets 0..8 338 607.
-* **Delays** — from −25 000 cycles (−500 µs) to 8 413 607 cycles (period + 500 µs), signed.
+* **Delays** — from −25 000 cycles (−500 µs) to 8 363 607 cycles, signed. The FPGA does not
+  shift a delay: `resolve_start_time` adds 25 000 and takes the low 23 bits, so the upper bound is
+  chosen so the sum does not wrap (8 388 607 − 25 000). A delay beyond the current period but
+  within this limit is allowed: the window start falls past the end of the period, so no pulse
+  appears in that period. Old flash values above the bound (for example 8 380 000 or 8 413 607)
+  are kept as stored on load and shown as is; they can be fixed in the menu (one step up clamps
+  to 8 363 607).
 * **Widths** — from 0 to 8 388 607 cycles.
 * **Anode Deadtime** — a separate `HIPIMS_MENU_DEADTIME` kind, 0..100 cycles (0..2000 ns), drawn in
   nanoseconds; in the FPGA this is an addition to the hard 300 ns floor, the sum saturates at
@@ -154,7 +160,9 @@ gives Off.
 ### 4.3. Errors item
 
 * Value row: `A:OK B:OK` (or `FLT`) — live anode channel fault levels from status bits 1 and 2;
-  `S!` is appended when failed writes or an unconfirmed link are present.
+  `S!` is appended when failed writes or an unconfirmed link are present, `D!` when a stored delay
+  is unrepresentable. With both flags they are written together as `S!D!` so `A:FLT B:FLT S!D!`
+  is exactly 16 characters.
 * Title `Errors Rn` shows the number of detected FPGA reboots since the first synchronisation after
   STM32 start. Several resets between polls appear as one. The watchdog does not increment R. A `!`
   in the title means there is no confirmed synchronisation; FLT readings may be stale then.
@@ -176,6 +184,7 @@ These are three independent indicators and should not be confused:
 | `R<n>` in the Errors title | `hipims_sync_reboots()` | number of detected FPGA reboots (0xFD signature: `0xA5` after an FPGA reset, `0x5B` after a watchdog expiry), counted from the first synchronisation after STM32 start; several resets between polls appear as one. The watchdog does not increment R |
 | Link loss `!` | Errors title | no confirmed synchronisation: the state check failed (no ACK, unexpected bits 5..7 or a wrong signature). The loss counter `hipims_sync_losses()` grows when the link leaves the ready state; it is not displayed and is used for redraws. FLT readings may be stale while `!` is shown |
 | SPI errors `S!` | Errors value row | failed writes (`hipims_spi_tx_failures()` ≠ 0) or an unconfirmed link. The number of rejected attempts `hipims_spi_nack_count()` is kept separately. A single NACK may be hidden by a retry and not cause a link loss |
+| Unrepresentable delay `D!` | Errors value row | at least one of the 14 delays (Leg B, CH0…CH11, anode) is outside −25 000…8 363 607. On/Test are refused, a running mode is stopped to Off, a temporary 0 is sent to the FPGA, and the stored value stays in flash until fixed in the menu |
 
 ## 5. SPI master
 
@@ -208,6 +217,9 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   is written last, so a write interrupted by a power failure reads back as "empty" and is ignored.
 * `storage_set(addr, value)` does nothing if the value did not change (no flash wear) and is called
   only when an edit is finished (long press, `hipims_menu_on_commit`), not on every encoder click.
+* Invalid values from old flash are not rewritten on load: binary enables are shown as Off and
+  written as 0 only when the item is confirmed, out-of-range delays are shown as stored until they
+  are fixed (see 4.1 and 7).
 * When the log is full (170 records), the page is erased and the current values of all 48 registers
   are written again (compaction).
 * The default period on a clean flash is 450 000 (500 000 cycles in the menu, 10 ms).
@@ -221,11 +233,20 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   the value in flash (`storage_set`) and queues the register for the FPGA (`hipims_sync_update`).
   Enable is not stored: it calls `hipims_sync_select` and the actual `hipims_sync_mode()` is
   mirrored back onto the screen, including a refusal (then Off).
-* `hipims_menu_on_action_text(title, value)` builds the Errors rows (`Errors R…`, `A:… B:…`, `S!`);
-  `hipims_menu_on_action(item)` performs the manual fault reset (`hipims_sync_reset_fault`, SPI
-  counters cleared only with a healthy link).
+* `hipims_menu_on_action_text(title, value)` builds the Errors rows (`Errors R…`, `A:… B:…`, `S!`,
+  `S!D!` or `D!`); `hipims_menu_on_action(item)` performs the manual fault reset
+  (`hipims_sync_reset_fault`, SPI counters cleared only with a healthy link).
 * `hipims_menu_glue_load_from_storage()` fills the items from flash (adds 50 000 to Period) and
   always starts with Enable = Off; `hipims_menu_glue_tick()` mirrors the mode and diagnostics.
+* Delay validation in `hipims_sync.c` (`hipims_sync_settings_ok()`): all 14 delays (Leg B,
+  CH0…CH11, anode) are checked against −25 000…8 363 607 via `storage_get`. With an invalid delay
+  `hipims_sync_select()` refuses On/Test and keeps a healthy Off session; `configure()` does not
+  set REG_TEST and never sends the start command, and writes a temporary 0 instead of the invalid
+  delay (flash is unchanged). If a delay becomes invalid while On/Test is running or Test is
+  pending, the next `hipims_sync_poll()` or `hipims_sync_update()` cancels the request, writes
+  ENABLE = 0 and drops the state machine to Off. Fixing the delay in the menu writes the new value
+  to flash and the FPGA and clears `D!`, but nothing restarts by itself: On/Test must be selected
+  again.
 
 Start policy is implemented in
 [`hipims_sync.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c). The STM32 stops generation,
@@ -313,15 +334,19 @@ menu_test.exe --fields test/menu_host.fields
 ```
 
 * `sync_host` covers recovery from Off, On and Test, link loss, a single failure of each address
-  2..47, detection of old firmware and separation of the watchdog from a reboot.
+  2..47, detection of old firmware, watchdog versus reboot, the delay bounds −25 000 / 8 363 607,
+  the temporary 0 instead of an invalid delay, and refusal/stop of a start on bad settings without
+  an automatic restart.
 * `menu_host` drives the menu with synthetic encoder events and compares both LCD rows and the
   storage/sync journal with
   [`test/menu_host.golden`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.golden) (218 steps),
   and the item table with
   [`test/menu_host.fields`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.fields) (addresses,
-  ranges, steps, choices). Both baselines were captured from the menu before the native rewrite;
-  assertions in the test check list edges, extreme steps −128/127, loading a stored Enable and a
-  refused mode switch.
+  ranges, steps, choices). The baselines were captured from the old menu; assertions in the test
+  check list edges, extreme steps −128/127, invalid Enable values from flash (0, 1, 2, −1 and int32
+  extremes), loading a stored Enable, a refused mode switch, the delay limit and the `D!` / `S!D!`
+  Errors flags. The combined `check_firmware.py host` run compares both the transcript and the
+  table.
 Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions
@@ -332,6 +357,9 @@ Bench checks are described in [the test plan](hardware-tests.md).
 * Cathode channel (HP0) fault bits are in the status byte but are not shown in the menu.
 * `Anode Deadtime` in the menu is limited to 100 cycles (2 µs), while the FPGA allows a total
   addition of up to 100 µs; the range can be widened in the menu table if needed.
+* Delays from older versions above the representable bound (8 363 607 cycles) do not start the
+  generator: the state machine refuses On/Test and, when detected while running, stops generation
+  and goes to Off; the value can be fixed in the menu (see 4.1 and 7).
 * The item set is defined by the table in `src/hipims_menu.c`; there is no external description or
   generator any more, see section 11.
 
@@ -365,5 +393,9 @@ generator, template or YAML: changing the interface means editing one file.
 * When the item set changes, update the table and then the test baselines: `menu_host --print` and
   `menu_host --fields` show the actual transcript and table used to refresh
   `test/menu_host.golden` and `test/menu_host.fields`. The register address must match
-  `hipims_spi.h`; for an out-of-range choice index from corrupted flash the menu clamps to the last
-  valid choice (the old code indexed without a check).
+  `hipims_spi.h`. A `CHOICE` value outside the list reads as 0 (Off): a corrupted Enable in old
+  flash never becomes On and is written as 0 when confirmed without rotation; the top-level
+  `Enable` is still driven only through sync.
+* The delay upper bound is 8 363 607 cycles (`HIPIMS_TIME_DELAY_MAX` in `hipims_spi.h`, shared with
+  `hipims_sync.c`). This is an intentional range change from the previous 8 413 607 cycles; the new
+  values are reflected in `test/menu_host.fields`.

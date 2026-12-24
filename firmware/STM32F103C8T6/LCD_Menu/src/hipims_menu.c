@@ -37,11 +37,12 @@ static const int32_t k_factors_3[] = { 50, 500, 5000 };
 static const char *const k_choice_enable[] = { "Off", "On", "Test" };
 static const char *const k_choice_switch[] = { "Off", "On" };
 
-/* Time fields store raw 20 ns cycles. Delays are signed and pre-biased by
- * 25000 cycles (500 us) so the register itself stays non-negative; the LCD
- * shows the true signed value. */
-#define HIPIMS_TIME_DELAY_MIN (-25000)
-#define HIPIMS_TIME_DELAY_MAX (HIPIMS_TIME_WIDTH_MAX + 25000)
+/* Time fields store raw 20 ns cycles. Delays are signed cycles relative to
+ * the leg A start with no bias in the register; the FPGA adds
+ * MARGIN_PRE_CYCLES (25000) inside resolve_start_time(), so the delay must
+ * stay inside HIPIMS_TIME_DELAY_MIN..HIPIMS_TIME_DELAY_MAX (hipims_spi.h).
+ * Old flash values outside that range are shown as stored and can be fixed
+ * by editing; hipims_sync refuses to start with them. */
 #define HIPIMS_DEADTIME_MAX   100 /* raw cycles: 0..2000 ns */
 
 /* The four rows of channel n, built once for all 12 channels. The tag
@@ -421,8 +422,10 @@ static uint8_t sibling(uint8_t item, int8_t delta)
 
 static int32_t clamp_choice(const menu_entry_t *e, int32_t value)
 {
-    if (value < 0) { return 0; }
-    if (value >= (int32_t)e->choice_count) { return (int32_t)e->choice_count - 1; }
+    /* Out-of-range data (old or corrupt flash) must never promote a choice
+     * to an active one: anything outside the list reads as index 0. For the
+     * On/Off switches that is Off (the FPGA enables only at exactly 1). */
+    if (value < 0 || value >= (int32_t)e->choice_count) { return 0; }
     return value;
 }
 

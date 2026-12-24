@@ -13,6 +13,12 @@ void hipims_sync_update(uint8_t addr);
 void hipims_sync_reset_fault(void);
 enable_mode_t hipims_sync_mode(void);
 bool hipims_sync_ready(void);
+/* True when every stored delay (Leg B, CH0..CH11, anode) fits the FPGA's
+ * 23-bit absolute start time (HIPIMS_TIME_DELAY_MIN..HIPIMS_TIME_DELAY_MAX).
+ * While false, On/Test are refused, a running On/Test is stopped to Off, an
+ * invalid delay is uploaded as 0 (flash keeps the stored value) and the
+ * Errors screen shows D!. Fixing a delay never starts anything by itself. */
+bool hipims_sync_settings_ok(void);
 uint32_t hipims_sync_losses(void);
 uint32_t hipims_sync_reboots(void);
 
