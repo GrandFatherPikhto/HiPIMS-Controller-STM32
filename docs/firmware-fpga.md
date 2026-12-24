@@ -31,7 +31,7 @@ flowchart LR
     subgraph TOP[Generator top level]
         direction TB
         RG[reset_gen 255 CLK50 cycles] --> SLV[spi_slave_regs]
-        SLV --> REGS[regs 0..47]
+        SLV --> REGS[regs 0..48]
         REGS --> PG[pulse_generator]
         PG --> LEG[legs A and B - pulse_channel x2 + leg_interlock]
         PG --> CH[CH0..CH11 - pulse_channel x12]
@@ -94,8 +94,9 @@ time between the anode legs 0.32 µs. See [bench results](hardware-tests.md).
 
 ## 4. Register map
 
-Addresses are 0-based, `NUM_REGS = 48` (addresses 0..47). Enable registers: `1` means on, anything
-else off. All values are raw 50 MHz cycles.
+Addresses are 0-based, `NUM_REGS = 49` (addresses 0..48). Enable registers: `1` means on, anything
+else off. All values are raw 50 MHz cycles. `REG_LEGA_ENABLE` (address 48) defaults to 1 in
+`storage_init`, so old flash keeps the cathode running; 0 allows runs without the cathode.
 
 | Address | Name | Type | Purpose |
 | --- | --- | --- | --- |
@@ -117,10 +118,11 @@ else off. All values are raw 50 MHz cycles.
 | 36 + 3i | `CH(8+i)_ENABLE` | 0/1 | channels CH8..CH11, i = 0..3 |
 | 37 + 3i | `CH(8+i)_DELAY` | signed | delay |
 | 38 + 3i | `CH(8+i)_WIDTH` | unsigned | width |
+| 48 | `REG_LEGA_ENABLE` | 0/1 | leg A (cathode) enable; 0 = run without cathode |
 
 Notes:
 
-* CH0–CH7 occupy addresses 7..30, the anode channel 31..35, CH8–CH11 36..47. The function
+* CH0–CH7 occupy addresses 7..30, the anode channel 31..35, CH8–CH11 36..47, Leg A enable 48. The function
   `probe_reg_base(channel)` in `spi_regs_pkg.vhd` returns the base address of any of the 12
   channels.
 * `REG_START` no longer exists: it used to be a separate permit output, and v099 has no dedicated
@@ -142,7 +144,7 @@ One transaction is **7 bytes** while `CS_N` is low:
 
 | Byte | Direction | Content |
 | --- | --- | --- |
-| 0 | MOSI | register address 0..47 or a service command 0xFD..0xFF |
+| 0 | MOSI | register address 0..48 or a service command 0xFD..0xFF |
 | 1..4 | MOSI | 32-bit signed value, big-endian |
 | 5 | MOSI | CRC-8 over bytes 0..4: polynomial `0x07`, init `0x00`, no input/output reflection, no final XOR (SMBus PEC variant) |
 | 6 | MOSI → MISO | master sends a dummy byte and reads the status byte |
@@ -155,7 +157,7 @@ sequenceDiagram
     participant S as FPGA spi_slave_regs
     loop up to 10 attempts, each under its own CS_N low
         M->>S: CS_N low
-        M->>S: byte 0 address 0..47 or command 0xFD..0xFF
+        M->>S: byte 0 address 0..48 or command 0xFD..0xFF
         M->>S: bytes 1..4 value, big-endian
         M->>S: byte 5 CRC-8 over bytes 0..4
         M->>S: byte 6 dummy
@@ -180,14 +182,14 @@ edge):
 | 2 | `fault_b_live` — live fault level of anode leg B |
 | 3 | `hp0_fault_a_live` — cathode leg A fault |
 | 4 | `hp0_fault_b_live` — cathode leg B fault |
-| 5 | CONFIG_VALID — all parameters 2..47 have been received after the configuration start |
+| 5 | CONFIG_VALID — all parameters 2..48 have been received after the configuration start |
 | 6 | TEST_ACTIVE — bench mode is selected |
 | 7 | RUN_ACTIVE — the mode logic allows a run. FLT may still block the pulses |
 
 Bits 1..7 reflect the state **before** the command is executed. The exception is the response to a
 correct 0xFD request. ACK (bit 0) only means the CRC matched: it confirms neither command acceptance
 nor start of generation. The actual mode is confirmed by a separate poll (bits 5..7): CONFIG_VALID
-means all 46 parameters 2..47 are loaded, TEST_ACTIVE means Test is selected, RUN_ACTIVE means the
+means all 47 parameters 2..48 are loaded, TEST_ACTIVE means Test is selected, RUN_ACTIVE means the
 mode logic has allowed a run. RUN_ACTIVE does not guarantee pulses: an active FLT fault blocks the
 channel outputs.
 
@@ -196,7 +198,7 @@ channel outputs.
 * `0xFD, 0` returns `0xA5` after reset until the first configuration-start command, then `0x5B`.
   Both signatures have bit 0 (ACK) set.
 * `0xFE, 0x43464731` (CFG1) stops generation and clears the mode selection and the received-parameter
-  mask. Before this command the FPGA ignores parameters. After it, every address 2..47 with a valid
+  mask. Before this command the FPGA ignores parameters. After it, every address 2..48 with a valid
   CRC sets its mask bit. Duplicates do not fill gaps.
 * `0xFF, 0` reads the state and restarts the watchdog. After CFG1 there are 50 000 000 CLK50 cycles
   (1 s) until the next such frame. Other parameter writes and frames with a bad CRC do not extend
@@ -263,6 +265,9 @@ effective_enable = probe_enable  and (test_mode or not cathode_blocked)
   cathode and CH channels.
 * An HP0 fault (`cathode_blocked`) blocks only HP0 (legs A/B); CH channels keep working unless the
   anode channel is faulted. The anode channel is controlled by its own `enable` and its own latch.
+* `leg_a_enable = 0` gates only the Leg A pulse and its interlock request; Leg B, CH and the
+  anode channel are unaffected, so a run without the cathode is possible. In the testbench
+  Leg A Off is checked in Test mode: HP0 A stays low while CH11 keeps pulsing.
 * In Test mode the cross-channel fault interlocks are ignored (the channel is checked with the
   drivers disconnected), but `Enable`, burst settings and the leg interlock still apply.
 * There is no hardware interlock between the anode burst and the cathode pulse: `REG_ANODE_DELAY` is
@@ -302,7 +307,7 @@ Verification:
 * **Simulation.** Testbench
   [`tb/tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) is run in
   GHDL in VHDL-2008 mode. It checks CRC and frame abort on `CS_N`, both legs of each pair, dead
-  time, CH channels (including CH11), fault reset and restart. The watchdog is shortened to 20 ms
+  time, CH channels (including CH11), Leg A Off, fault reset and restart. The watchdog is shortened to 20 ms
   in the testbench. Incomplete parameter sets, boot signatures, timeout in both modes and abort of
   an active pulse are checked as well.
 * **Quartus.** Pin placement (fitter) and internal `CLK50` timing (STA) are checked.

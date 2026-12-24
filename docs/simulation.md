@@ -92,7 +92,7 @@ $files = @(
 The checks no longer live in `simulation/`: after the native menu switch they are in
 [`firmware/STM32F103C8T6/LCD_Menu/test/`](../firmware/STM32F103C8T6/LCD_Menu/test) and build from
 the firmware sources, with no header copies and no MSVC workarounds. From the repository root all
-three are run by `python3 scripts/check_firmware.py host` (requires a C compiler `cc` or `CC`);
+five are run by `python3 scripts/check_firmware.py host` (requires a C compiler `cc` or `CC`);
 manually with `cl` from a Developer Command Prompt:
 
 ```bat
@@ -106,11 +106,11 @@ menu_sync_test.exe
 ```
 
 * `test/sync_host.c` — recovery from Off, On and Test, link loss, a failed write of each address
-  2..47, old FPGA firmware, watchdog versus reboot, a corrupted delay cache before a fault reset and
+  2..48, old FPGA firmware, watchdog versus reboot, a corrupted delay cache before a fault reset and
   before a repeated mode selection.
 * `test/menu_host.c` — the menu with substituted flash, synchronisation, faults, SPI and LCD. The
   transcript (both LCD rows and the storage/sync journal) is compared with `test/menu_host.golden`
-  (218 steps), the item table with `test/menu_host.fields` (addresses, ranges, steps, choices). The
+  (221 steps), the item table with `test/menu_host.fields` (addresses, ranges, steps, choices). The
   coverage of the old `lcd-menu-nav`, `lcd-enable-test` and `menucraft-review` moved here: list
   edges, extreme steps `−128/127`, loading a stored Enable, a refused switch, the period offset,
   two-sided delay clamping, flash untouched without rotation and the `!OVER` / `-!OVER` rows.
@@ -121,7 +121,15 @@ menu_sync_test.exe
   screen, confirm without rotation not writing a stale value, an error appearing during editing
   (untouched draft refreshed, changed draft preserved), cache corruption right before the first
   rotation without `draw()`/`tick()`, two bad delays while `D!` is already set and a manual start;
-  the `storage_set` stub counts only real data changes.
+  the `storage_set` stub counts only real data changes. A separate pass covers all 47
+  register-backed items (Period, CH7/CH8, old invalid Enable, view-and-confirm) and the width/CH8
+  LCD paths.
+* `test/uart_host.c` — USART parser and commands: CRC across splits with a clobbered stack, bad and
+  incomplete frames, payload lengths before side effects, boundaries of all 47 registers, whole-frame
+  TX reservation, debug text in the same ring and loss counters.
+* `test/uart_sync_host.c` — real USART + menu + glue + sync together: a RESET with an extra byte does
+  not restart On, a valid RESET does, a width SET reaches the LCD and survives view-and-confirm, and
+  CH8 synchronises.
 * No board is needed. A `PASS: ...` line means success; details are in "Verification without a
   board" of [`firmware-stm32-menu.md`](firmware-stm32-menu.md).
 

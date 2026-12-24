@@ -33,7 +33,9 @@ Sources: [`firmware/STM32F103C8T6/LCD_Menu/`](../firmware/STM32F103C8T6/LCD_Menu
   after both rows are drawn; on mismatch the driver logs `LCD frame AC`, re-initialises the LCD and
   redraws the menu. The address check does not prove that the characters are visible.
 * **TIM2** — hardware quadrature decoder for the encoder (PA0/PA1); the encoder button is PA2.
-* **USART1** (PA9 TX, PA10 RX) — debug output, 115200 8N1; the firmware only transmits.
+* **USART1** (PA9 TX, PA10 RX) — shared port: the PC binary protocol (see
+  [the USART protocol](uart-protocol.md) and [PC and USART](map/gui.md)) and
+  debug output through the TX ring, 115200 8N1.
 * **PB0** — input connected to the FPGA `SPI_IRQ` output; unused (the FPGA holds it low), the state
   is polled over SPI.
 
@@ -42,7 +44,7 @@ Main loop ([`main.c`](../firmware/STM32F103C8T6/LCD_Menu/src/main.c)):
 ```text
 init (clock, debug, SPI, LCD, fault, encoder, storage, menu)
   -> load stored values into the menu
-  -> hipims_sync_init(): select Off, check 0xFD, CFG1 and load 46 parameters 2..47
+  -> hipims_sync_init(): select Off, check 0xFD, CFG1 and load 47 parameters 2..48
   -> 10 ms loop:
         encoder -> hipims_menu_position()
         button  -> hipims_menu_enter() / hipims_menu_back()
@@ -89,7 +91,7 @@ stateDiagram-v2
     EDIT --> EDIT: rotate changes the value; short press cycles a choice or step
     note right of NAVIGATION
         rotate moves to the next or previous item and stops at the list edge,
-        cyclic lists (top level, Leg B, each Channel, HP2 - Anode) wrap;
+        cyclic lists (top level, Leg A, Leg B, each Channel, HP2 - Anode) wrap;
         short press on a branch enters the child;
         long press goes to the parent, the service root has no screen
     end note
@@ -107,6 +109,7 @@ root
 ├─ Options
 │   ├─ Period (>=1ms)     full period (includes the 500+500 us margins)
 │   ├─ Leg A
+│   │   ├─ Enable         leg A (cathode) On / Off
 │   │   └─ Width          leg A pulse width
 │   ├─ Leg B
 │   │   ├─ Enable
@@ -132,6 +135,9 @@ root
   step label `1u`, `10u`, `100u` or `1m`.
 * The edit step is selected from a list of factors (raw cycles): 50 (1 µs), 500 (10 µs), 5000
   (100 µs), 50 000 (1 ms). Leg A width has no 1 ms step.
+* **Leg A enable** is a 0/1 switch under Leg A; Off stops the cathode pulse (HP0 A) while the
+  substrate and CH channels keep working. `storage_init` defaults it to 1, so old flash keeps
+  the cathode running after an upgrade.
 * **Period** is displayed as the full period, but in the FPGA and in flash it is stored without the
   margins: write `value − 50 000`, load `value + 50 000` (`HIPIMS_PERIOD_OFFSET_CYCLES`). Menu
   minimum — 50 000 cycles (1 ms), maximum — 8 388 607 cycles; the register gets 0..8 338 607.
@@ -144,13 +150,15 @@ root
   the result on both sides: 8 380 000 with a −50 step gives 8 363 607, −26 000 with +50 gives
   −25 000, and a value one step away from a bound moves by that step if it stays in range.
   Opening the item, a zero step and leaving with a long press without rotation do not change flash.
-  On every draw and background tick the menu cache is compared with `storage_get()`: if a stored
-  delay changed or was corrupted after load, the item shows the current stored value, including
-  direct navigation and an already-open screen. A draft already changed by the operator is never
-  overwritten by background polls; an untouched draft follows `storage_get()`, including when the
-  error appears during editing. If the cache is corrupted right before the first rotation (before
-  the next `draw()` or `tick()`), editing starts from the current `storage_get()` value. Confirming
-  a delay without change never writes a stale value to flash. Values too large for the 15 columns of
+  On every draw and background tick every register-backed menu item is reconciled with
+  `storage_get()`: if a stored value changed or was corrupted after load (including a USART SET),
+  the item shows the current stored value, including direct navigation and an already-open screen.
+  A draft already changed by the operator is never overwritten by background polls; an untouched
+  draft follows `storage_get()`, including when the error appears during editing. If the cache is
+  corrupted right before the first rotation (before the next `draw()` or `tick()`), editing starts
+  from the current normalised `storage_get()` value. Confirming without change never writes a stale
+  value to flash; the old invalid Enable (not 0/1) displays Off and is normalised to 0 on confirm.
+  Values too large for the 15 columns of
   "value + step" (for example INT32_MIN, INT32_MAX, 1 073 741 824) are shown as `!OVER` (negative —
   `-!OVER`) with the marker in column 16; the Errors screen shows `D!` in that case.
 * **Widths** — from 0 to 8 388 607 cycles.
@@ -158,7 +166,7 @@ root
   nanoseconds; in the FPGA this is an addition to the hard 300 ns floor, the sum saturates at
   100 µs.
 * Defaults: all zeros except the period — 500 000 cycles in the menu (10 ms full period, 450 000 is
-  written to the register/flash).
+  written to the register/flash); Leg A enable defaults to 1.
 
 ### 4.2. Enable and Test mode
 
@@ -246,24 +254,26 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   register-backed item finishes): takes the address from the item tag, subtracts the period offset
   if required, stores the value in flash (`storage_set`) and queues the register for the FPGA
   (`hipims_sync_update`). `changed` is true when the operator changed the value by rotation or a
-  choice click. For a delay with `changed == false` and a stale cache compared with `storage_get()`,
-  the stale value is not written: the cache is realigned to `storage_get()`,
-  `hipims_sync_update` is called, and flash keeps the stored value. With `changed == true` the
-  clamped draft is written; before replacing a delay `hipims_sync_precommit_check()` validates and
-  stops the OLD stored settings first, so a corrupted value is not erased before the check. Enable
+  choice click. With `changed == false` the stale value is not written: the cache is realigned to
+  `storage_get()` (Period offset and Enable normalisation applied), `hipims_sync_update` is called,
+  and flash keeps the stored value. With `changed == true` the clamped draft is written once; the
+  Period offset is subtracted once; before replacing a delay `hipims_sync_precommit_check()` validates
+  and stops the OLD stored settings first, so a corrupted value is not erased before the check. Enable
   is not stored: it calls `hipims_sync_select` and the actual `hipims_sync_mode()` is mirrored back
-  onto the screen, including a refusal (then Off).
+  onto the screen, including a refusal (then Off). Old invalid Enable values (not 0/1) display Off
+  and are normalised to 0 on confirm.
 * `hipims_menu_on_read_value(item, value)` is called when editing starts and before the first
-  value-changing rotation while `changed` is still false. For the 14 delays it returns
-  `storage_get()`, so a corrupted cache never becomes the starting point of an edit; other items
-  receive `value` unchanged.
+  value-changing rotation while `changed` is still false. For every register-backed item (except the
+  live Enable mode) it returns the normalised `storage_get()`, so a corrupted cache never becomes the
+  starting point of an edit.
 * `hipims_menu_on_action_text(title, value)` builds the Errors rows (`Errors R…`, `A:… B:…`, `S!`,
   `S!D!` or `D!`); `hipims_menu_on_action(item)` performs the manual fault reset
   (`hipims_sync_reset_fault`, SPI counters cleared only with a healthy link).
 * `hipims_menu_glue_load_from_storage()` fills the items from flash (adds 50 000 to Period) and
   always starts with Enable = Off; `hipims_menu_glue_tick()` and `hipims_menu_glue_draw()` mirror
-  the mode and diagnostics and align the 14 delays with `storage_get()` without overwriting a changed
-  draft (an untouched draft follows storage).
+  the mode and diagnostics and align every register-backed item with `storage_get()` without
+  overwriting a changed draft (an untouched draft follows storage). Conflict policy: a changed draft
+  (`edit_changed == true`) is preserved and wins on confirm; otherwise the item follows storage.
 * Delay validation in `hipims_sync.c` (`hipims_sync_settings_ok()`): all 14 delays (Leg B,
   CH0…CH11, anode) are checked against −25 000…8 363 607 via `storage_get`. With an invalid delay
   `hipims_sync_select()` refuses On/Test and keeps a healthy Off session; `configure()` does not
@@ -275,11 +285,17 @@ Implementation — [`hipims_storage.c`](../firmware/STM32F103C8T6/LCD_Menu/src/h
   `hipims_sync_reset_fault()`: a corrupted cache while On stops generation to Off and does not
   send a repeated ENABLE=1. Fixing the delay in the menu writes the new value to flash and the FPGA
   and clears `D!`, but nothing restarts by itself: On/Test must be selected again.
+* USART commands validate the payload length before any side effect (PING/GET/RESET/STATUS — 0
+  bytes, MODE — 1, SET — 5; otherwise `ERR FORMAT`). `SET` checks all 47 registers with the shared
+  `hipims_spi_value_valid()` (Enable 0/1, delays −25 000…8 363 607, widths/period/duration
+  0…8 388 607, HP0 Period raw 0…8 338 607, Deadtime 0…100) and returns `ERR RANGE` without writing on
+  failure. The parser keeps CRC in its state, survives arbitrary splits and drops a truncated frame
+  after two idle ticks; debug output shares the TX ring.
 
 Start policy is implemented in
 [`hipims_sync.c`](../firmware/STM32F103C8T6/LCD_Menu/src/hipims_sync.c). The STM32 stops generation,
 checks the `0xFD` signature and sends CFG1. It then checks that bits 5..7 are cleared, writes all
-46 parameters with ACK checks, checks CONFIG_VALID, selects the mode and verifies the status. On and
+47 parameters with ACK checks, checks CONFIG_VALID, selects the mode and verifies the status. On and
 Test use different start commands, and RUN_ACTIVE is then confirmed by a separate poll. In normal
 operation the status is read every 20 ticks (~200 ms plus processing time). There are no background
 start commands in On.
@@ -298,7 +314,7 @@ stateDiagram-v2
     Test --> Test: link loss or FPGA reset, the Test request is kept and configure is retried
     Off --> Off: link loss or FPGA reset
     note right of Off
-        configure: ENABLE 0, 0xFD signature, CFG1, 46 parameters 2..47,
+        configure: ENABLE 0, 0xFD signature, CFG1, 47 parameters 2..48,
         REG_TEST, then verify bits 5..7
     end note
 ```
@@ -364,15 +380,16 @@ menu_sync_test.exe
 ```
 
 * `sync_host` covers recovery from Off, On and Test, link loss, a single failure of each address
-  2..47, detection of old firmware, watchdog versus reboot, the delay bounds −25 000 / 8 363 607,
+  2..48, detection of old firmware, watchdog versus reboot, the delay bounds −25 000 / 8 363 607,
   the temporary 0 instead of an invalid delay, and refusal/stop of a start on bad settings without
   an automatic restart.
 * `menu_host` drives the menu with synthetic encoder events and compares both LCD rows and the
   storage/sync journal with
-  [`test/menu_host.golden`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.golden) (218 steps),
+  [`test/menu_host.golden`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.golden) (221 lines),
   and the item table with
   [`test/menu_host.fields`](../firmware/STM32F103C8T6/LCD_Menu/test/menu_host.fields) (addresses,
-  ranges, steps, choices). The baselines were captured from the old menu; assertions in the test
+  ranges, steps, choices). The baselines were captured from the old menu and extended for the appended
+  Leg A Enable item (id 65); assertions in the test
   check list edges, extreme steps −128/127, invalid Enable values from flash (0, 1, 2, −1 and int32
   extremes), loading a stored Enable, a refused mode switch, the delay limit, two-sided clamping on
   rotation, flash unchanged without rotation, the `!OVER` / `-!OVER` rows and the `D!` / `S!D!`
@@ -389,7 +406,14 @@ menu_sync_test.exe
   counts only real data changes. It also checks a changed delay confirmed after cache corruption
   before the next poll, in both event orders for On and Test, RUN_ACTIVE and the 0x20/0xA0/0xE0 bits,
   the start count, the written draft, no invalid value on SPI, no automatic Test return, and a healthy
-  delay edit that keeps On running.
+  delay edit that keeps On running. The all-fields flow covers all 47 register-backed items (Period
+  offset, CH7/CH8, invalid Enable, stale/changed commit) and the width/CH8 LCD paths.
+* `uart_host` checks the real parser and command layer: CRC kept across calls (bytewise with a
+  clobbered stack), bad/incomplete frames, strict payload lengths before side effects, range
+  boundaries for all 47 registers, whole-frame TX reservation, debug text in the same ring and
+  RX/TX/line loss counters. `uart_sync_host` links real USART + menu + glue + sync: a malformed
+  RESET with an extra byte does not restart On, a valid RESET still does, and a USART width SET
+  reaches the LCD and survives view-and-confirm.
 Bench checks are described in [the test plan](hardware-tests.md).
 
 ## 10. Known quirks and open questions
@@ -432,8 +456,9 @@ generator, template or YAML: changing the interface means editing one file.
   value. A long press finishes editing and calls `hipims_menu_on_commit(item, value, changed)`; on a
   branch or in navigation it goes to the parent. The service `root` has no screen.
 * When editing starts and before the first value-changing rotation the menu asks for the current
-  value through `hipims_menu_on_read_value(item, value)`; the glue returns `storage_get()` for the
-  14 delays, so a corrupted cache never becomes the starting point of an edit.
+  value through `hipims_menu_on_read_value(item, value)`; the glue returns the normalised
+  `storage_get()` for every register-backed item (except the live Enable mode), so a corrupted cache
+  never becomes the starting point of an edit.
 * Time formatting: the magnitude is computed with unsigned subtraction (INT32_MIN does not overflow),
   microseconds are `mag / 50` and nanoseconds `(mag % 50) * 20`; valid values and long step labels
   are truncated as before, while values that do not fit in the 15 columns of "value + step" are

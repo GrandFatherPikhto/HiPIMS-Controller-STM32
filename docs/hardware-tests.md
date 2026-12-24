@@ -106,7 +106,7 @@ On a standalone board without power modules and with J10/J11 unplugged, connect 
 SCK, MOSI and MISO. Compare against the [frame format](firmware-fpga.md), section 5. Make sure
 both sides run v3. For the initial check load the FPGA into SRAM.
 
-1. On a cold start check `Off`, R0, the CFG1 write, all addresses 2..47 and the mode selection.
+1. On a cold start check `Off`, R0, the CFG1 write, all addresses 2..48 and the mode selection.
 2. In `Test` reload the `.sof` without resetting the STM32. Check that `R` grows by one, CTL return
    low and no RST_N goes high.
 3. In `On` repeat the reload. Check `Off` and that no new start command appears. With cables
@@ -123,10 +123,10 @@ These checks need no board and do not replace bench results:
 * **GHDL.** Testbench
   [`tb_generator_v099.vhd`](../firmware/fpga/HiPIMS-Generator/tb/tb_generator_v099.vhd) (VHDL-2008,
   watchdog shortened to 20 ms in the testbench). It checks CRC and frame abort on `CS_N`, both legs,
-  dead time, CH11, fault reset and restart, incomplete parameter sets, boot signatures, timeout in
+  dead time, CH11, Leg A Off, fault reset and restart, incomplete parameter sets, boot signatures, timeout in
   both modes and abort of an active pulse.
 * **Host synchronisation test.** `src/hipims_sync.c` + `test/sync_host.c` with substituted SPI and
   storage (build instructions in
   [`firmware-stm32-menu.md`](firmware-stm32-menu.md), section 9). It checks recovery from
-  `Off`, `On` and `Test`, link loss, a single failure of each address 2..47, detection of old
+  `Off`, `On` and `Test`, link loss, a single failure of each address 2..48, detection of old
   firmware and separation of the watchdog from an FPGA reboot.

@@ -21,7 +21,8 @@ interface and configuration storage live on an STM32F103C8 (U4). Both run their 
   working one); each leg has its own width, leg B also has a signed delay relative to leg A. Hardware
   interlock makes it impossible to have both legs on at the same time, with at least 1 µs of dead
   time; leg A has priority. Period is adjustable from 1 ms up, pulse widths from tens of ns
-  (20 ns resolution, raw 50 MHz cycles).
+  (20 ns resolution, raw 50 MHz cycles). Leg A (cathode) has its own Enable; switching it Off
+  allows a run without the cathode pulse while the substrate and CH channels keep working.
 * **Anode channel HP1 (J11)** — PWM burst for the anode (SiC) half-bridge. Inside a programmable
   window (start delay, duration) the FPGA produces a 50 % square wave with a programmable PWM period.
   Dead time has a fixed 300 ns floor that cannot be reduced from the firmware, plus a programmable
@@ -57,7 +58,7 @@ interface and configuration storage live on an STM32F103C8 (U4). Both run their 
 | `firmware/STM32F103C8T6/LCD_Menu/` | STM32 firmware (PlatformIO, LL) |
 | `docs/` | firmware documentation, see [Documentation](#documentation) |
 | `docs/img/` | SVG figures for the documentation, built by the script below |
-| `scripts/` | Python helper scripts: `make_period_timing.py` and `make_capture_figure.py` build the SVG figures in `docs/img/`, `capture_summary.py` summarises a logic analyzer CSV |
+| `scripts/` | Python tools: PyQt6 GUI and binary USART protocol for the STM32 ([`scripts/README.md`](scripts/README.md)), plus `make_period_timing.py` and `make_capture_figure.py` that build the SVG figures in `docs/img/`, and `capture_summary.py` that summarises a logic analyzer CSV |
 
 ## Board
 
@@ -251,6 +252,9 @@ with a language switcher.
 * [`docs/notes/2026-12-09-v099-fpga.md`](docs/notes/2026-12-09-v099-fpga.md) — historical
   working note from the v099 FPGA bring-up (SPI v2 era): half-bridges, Test mode, period on the
   LCD. Not a current protocol reference.
+* [`docs/uart-protocol.md`](docs/uart-protocol.md) — binary USART protocol between the PC
+  and the STM32, the Python link, simulator, background worker and the PyQt6 GUI
+  (signal timing strip, TOML, connection icons).
 * [`docs/simulation.md`](docs/simulation.md) — the local `simulation/` scratch area: GHDL testbench
   run, the flash-bridge experiment, and what is tracked in git.
 * [`README_ru.md`](README_ru.md) — Russian version of this file (links to the Russian `docs/*.md`).

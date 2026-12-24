@@ -33,7 +33,8 @@
 ## Итог
 
 Нативное меню — `src/hipims_menu.c` и `include/hipims_menu.h`; эталоны — `test/menu_host.golden`
-(218 шагов) и `test/menu_host.fields` (65 строк). `test/menu_host.c` вобрал покрытие прежних
+(сейчас 221 строка) и `test/menu_host.fields` (сейчас 66 строк; позже добавлен пункт Leg A Enable,
+id 65, и 47-й параметр). `test/menu_host.c` вобрал покрытие прежних
 `lcd-enable-test`, `lcd-menu-nav` и `menucraft-review`. Удалены `src/menu/`, `simulation/lcd-*`,
 `simulation/menucraft-review/`, `simulation/menucraft-hp2/`, `simulation/update-host-headers.cmd`,
 `stm32-hp2/menucraft-hp2.patch` и `docs/MenuCraft/`. Сборка: Flash 10 908 Б вместо 17 164 Б,
