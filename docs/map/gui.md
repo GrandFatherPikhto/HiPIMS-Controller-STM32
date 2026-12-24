@@ -221,7 +221,7 @@ Enable 0/1, задержки −25 000…8 363 607, ширины/период/д
   подтверждение без поворота.
   Оба теста запускаются `python scripts/check_firmware.py host` вместе с `sync_host`,
   `menu_host` и `menu_sync_host` (всего пять C-тестов) и GHDL.
-- Тесты ПК-стороны из `scripts/` (62 тестов):
+- Тесты ПК-стороны из `scripts/` (63 теста):
   `.venv/Scripts/python -m unittest discover -s tests -v`.
 
 ## Что менять вместе

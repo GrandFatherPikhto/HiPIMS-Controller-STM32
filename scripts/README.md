@@ -48,6 +48,10 @@ Qt падает с «no Qt platform plugin could be initialized». `python -m gu
 Внутри уже есть Python, PyQt6/Qt, плагины и SVG-иконки; на целевом ПК
 устанавливать Python не нужно. Каталог `releases/` в `.gitignore`.
 
+Иконка окна и exe — [`gui/icons/app.svg`](gui/icons/app.svg); скрипт
+[`packaging/make_icon.py`](packaging/make_icon.py) рендерит из неё `app.png` и
+многоразмерный `app.ico`, который встраивается в Windows exe.
+
 Отдельные exe для Windows 10 и 11 не нужны — один x64-файл работает на обеих.
 Windows 8/8.1 не поддерживается текущим Python 3.13 + PyQt6 6.12/Qt 6.12;
 если она нужна, потребуется отдельная legacy-сборка на старом Python/Qt.
@@ -142,7 +146,7 @@ print(link.status())
 .venv/Scripts/python -m unittest discover -s tests -v
 ```
 
-62 тестов: `test_protocol`, `test_link`, `test_sim`, `test_timing` (без PyQt6)
+63 теста: `test_protocol`, `test_link`, `test_sim`, `test_timing` (без PyQt6)
 и `test_gui` (Qt offscreen; пропускается, если PyQt6 не установлен). Для
 запуска без дисплея задавай `set "QT_QPA_PLATFORM=offscreen"` в кавычках
 (в отдельном окне cmd, чтобы не влиять на обычный запуск GUI).

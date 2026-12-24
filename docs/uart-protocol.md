@@ -258,7 +258,7 @@ the protocol-level GUI behaviour is summarised below.
   (malformed RESET with an extra byte does not restart `On`, a valid RESET
   does, a width `SET` reaches the LCD and survives view-and-confirm). Both are
   part of `python scripts/check_firmware.py host` (five C tests plus GHDL).
-* PC unit tests (62 tests, PyQt6 tests skipped if Qt is missing) from
+* PC unit tests (63 tests, PyQt6 tests skipped if Qt is missing) from
   `scripts/`:
 
   ```sh

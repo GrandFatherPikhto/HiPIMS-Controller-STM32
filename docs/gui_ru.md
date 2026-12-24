@@ -52,6 +52,11 @@ cd scripts
 PyQt6/Qt и SVG-иконки; Python на целевом ПК не нужен. `scripts/releases/`
 игнорируется git.
 
+Иконка окна и exe — [`app.svg`](../scripts/gui/icons/app.svg); скрипт
+[`make_icon.py`](../scripts/packaging/make_icon.py) рендерит из неё `app.png` и
+многоразмерный `app.ico`. Windows exe встраивает `app.ico`, а иконка окна при
+работе берётся из `app.svg`.
+
 Один x64-файл подходит и для Windows 10, и для Windows 11 — отдельные сборки
 не нужны. Windows 8/8.1 вне поддерживаемого диапазона текущего стека
 Python 3.13 + PyQt6 6.12/Qt 6.12; для неё понадобилась бы отдельная
@@ -318,7 +323,7 @@ set "QT_QPA_PLATFORM=offscreen"
 .venv/Scripts/python -m unittest discover -s tests -v
 ```
 
-В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 62 тестов:
+В Linux/macOS задай `QT_QPA_PLATFORM=offscreen` для команды. Сейчас 63 теста:
 [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),

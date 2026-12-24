@@ -52,6 +52,11 @@ same command produces `HiPIMS-Controller-v099-linux-x64`). Python, PyQt6/Qt
 plugins and the SVG icons are inside; no Python installation is needed on the
 target PC. `scripts/releases/` is ignored by git.
 
+The window and executable icon is [`app.svg`](../scripts/gui/icons/app.svg);
+[`make_icon.py`](../scripts/packaging/make_icon.py) renders `app.png` and the
+multi-size `app.ico` from it. The Windows exe embeds `app.ico`, while the
+window icon at runtime comes from `app.svg`.
+
 One x64 executable covers both Windows 10 and Windows 11; separate builds are
 not needed. Windows 8/8.1 is outside the supported range of the current
 Python 3.13 + PyQt6 6.12/Qt 6.12 stack; supporting it would require a separate
@@ -316,7 +321,7 @@ set "QT_QPA_PLATFORM=offscreen"
 ```
 
 In Linux/macOS set `QT_QPA_PLATFORM=offscreen` for the command. Currently there
-are 62 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
+are 63 tests: [`test_protocol.py`](../scripts/tests/test_protocol.py),
 [`test_link.py`](../scripts/tests/test_link.py),
 [`test_sim.py`](../scripts/tests/test_sim.py),
 [`test_timing.py`](../scripts/tests/test_timing.py) (no Qt), and

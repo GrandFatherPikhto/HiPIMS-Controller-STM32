@@ -261,7 +261,7 @@ MODE — ровно 1 байт, SET — ровно 5 байт; иначе про
   (RESET с лишним байтом не перезапускает `On`, валидный перезапускает, `SET`
   ширины доходит до LCD и переживает подтверждение без поворота). Оба входят
   в `python scripts/check_firmware.py host` (пять C-тестов и GHDL).
-* Unit-тесты ПК (62 тестов, тесты PyQt6 пропускаются без Qt) из `scripts/`:
+* Unit-тесты ПК (63 теста, тесты PyQt6 пропускаются без Qt) из `scripts/`:
 
   ```sh
   .venv/Scripts/python -m unittest discover -s tests -v
