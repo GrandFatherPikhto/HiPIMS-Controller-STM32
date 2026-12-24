@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#223247"/>
+      <stop offset="0.52" stop-color="#101923"/>
+      <stop offset="1" stop-color="#090e14"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="1" stop-color="#f5b942"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="56" fill="url(#bg)"/>
+  <rect x="11" y="11" width="234" height="234" rx="51" fill="none" stroke="#3b4f66" stroke-width="4"/>
+  <path d="M38 176 H74 V78 H152 V176 H218" fill="none" stroke="#f5b942" stroke-opacity="0.18" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 176 H74 V78 H152 V176 H218" fill="none" stroke="#f5b942" stroke-opacity="0.38" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 176 H74 V78 H152 V176 H218" fill="none" stroke="url(#pulse)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 206 H218" fill="none" stroke="#4cc9f0" stroke-width="6" stroke-linecap="round" stroke-opacity="0.8"/>
+</svg>

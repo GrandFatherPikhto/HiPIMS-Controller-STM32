@@ -175,6 +175,15 @@ class TestGuiSim(unittest.TestCase):
         return path
 
     # --- connection and icons ------------------------------------------------
+    def test_app_icon_available(self):
+        window = self.make_window(autoload=False)
+        icons = Path(__file__).parents[1] / "gui/icons"
+        self.assertTrue((icons / "app.svg").exists())
+        self.assertTrue((icons / "app.png").exists())
+        self.assertTrue((icons / "app.ico").exists())
+        self.assertFalse(window.windowIcon().isNull())
+        self.assertFalse(window.windowIcon().pixmap(32, 32).isNull())
+
     def test_connect_sim_mode_and_disconnect_icons(self):
         sim = SimHipims()
         link = LoopbackLink(sim)

@@ -34,6 +34,15 @@ ARCH_TAG = {
 
 APP_NAME = f"HiPIMS-Controller-v099-{OS_TAG}-{ARCH_TAG}"
 
+ICON_ICO = SCRIPTS_DIR / "gui" / "icons" / "app.ico"
+ICON_PNG = SCRIPTS_DIR / "gui" / "icons" / "app.png"
+if sys.platform.startswith("win") and ICON_ICO.exists():
+    APP_ICON = str(ICON_ICO)
+elif ICON_PNG.exists():
+    APP_ICON = str(ICON_PNG)
+else:
+    APP_ICON = None
+
 a = Analysis(
     [str(PACKAGING_DIR / "launcher.py")],
     pathex=[str(SCRIPTS_DIR)],
@@ -67,4 +76,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=APP_ICON,
 )

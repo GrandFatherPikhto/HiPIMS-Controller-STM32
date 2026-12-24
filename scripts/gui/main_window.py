@@ -59,6 +59,7 @@ class MainWindow(QMainWindow):
                  link_factory=None, detector=None, autoload: bool = True) -> None:
         super().__init__()
         self.setWindowTitle("HiPIMS Controller v099")
+        self.setWindowIcon(self._icon("app"))
         self.settings = settings or QSettings("HiPIMS", "Controller")
 
         self.connection_state = "disconnected"

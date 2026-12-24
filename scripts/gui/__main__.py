@@ -49,6 +49,7 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     window = MainWindow()
+    app.setWindowIcon(window.windowIcon())
     window.show()
     return app.exec()
 
